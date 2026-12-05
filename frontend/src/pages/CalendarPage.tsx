@@ -125,8 +125,9 @@ export function CalendarPage() {
         if (!res.ok) throw new Error(res.status === 401 ? '請重新登入' : '載入日曆資料失敗');
         return res.json();
       })
-      .then((data: { month: string; days: MonthSummaryData }) => {
-        setMonthData(data.days || {});
+      .then((data: MonthSummaryData) => {
+        // API returns the day map directly: { 'YYYY-MM-DD': { confirmed_count, ... } }
+        setMonthData(data || {});
       })
       .catch((err) => {
         setError(err.message);
