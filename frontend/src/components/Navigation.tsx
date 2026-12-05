@@ -110,9 +110,9 @@ export function Navigation() {
 
           <div className="flex items-center gap-2">
             <NavLink
-              to="/dev"
+              to={`/settings${search}`}
               className="w-8 h-8 rounded-full bg-[#a93349] flex items-center justify-center shadow-sm text-white hover:opacity-90 transition-opacity"
-              title="個人與測試設定"
+              title="個人設定"
             >
               <span className="material-symbols-outlined text-[18px]">person</span>
             </NavLink>

@@ -12,7 +12,6 @@ import { CalendarPage } from './pages/CalendarPage';
 import { BillingPage } from './pages/BillingPage';
 import { ContractPage } from './pages/ContractPage';
 import { HandoffPage } from './pages/HandoffPage';
-import { DevPage } from './pages/DevPage';
 
 export const AppRoutes: React.FC = () => {
   const { loading, liffStatus, user, login, error } = useAuth();
@@ -48,7 +47,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/contracts" element={<ContractPage />} />
           <Route path="/handoff" element={<HandoffPage />} />
           <Route path="/settings" element={<ChildrenPage />} />
-          <Route path="/dev" element={<DevPage />} />
           <Route path="*" element={<Navigate to="/children" replace />} />
         </Routes>
       </div>

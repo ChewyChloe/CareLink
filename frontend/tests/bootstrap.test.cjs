@@ -92,7 +92,6 @@ for (const [name, auth, expected] of [
       './pages/HandoffPage': { HandoffPage: () => null },
       './pages/AcceptInvitePage': { AcceptInvitePage: () => null },
       './pages/InvitationsPage': { InvitationsPage: () => null },
-      './pages/DevPage': { DevPage: () => null },
       'react-router-dom': {
         BrowserRouter: () => { mounted = true; return null; },
         Routes: () => null, Route: () => null, Navigate: () => null,
