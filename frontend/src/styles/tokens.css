@@ -5,32 +5,42 @@
  */
 :root {
   /*
-   * 聯絡簿: paper, ink and one vermilion seal colour. Everything else is a tinted
-   * neutral. Category colour is gone on purpose: text and position carry meaning,
-   * the accent marks the one thing to act on, alert red is kept for health flags.
+   * 貼紙手帳: cream paper, cocoa ink, a sunny yellow for the one main action,
+   * and four sticker colours (green, blue, orange, yellow) that only ever mark
+   * a care category: dots in the log, icon fills, soft card tints.
+   * Sampled from the owner's mock-ups; text pairs are checked for 4.5:1 on paper.
    */
-  --paper: 247 243 236;        /* page */
-  --paper-raised: 252 250 246; /* grouped list on the page */
-  --well: 238 233 224;         /* tinted well, no border */
-  --rule: 222 214 202;         /* hairlines */
-  --ink: 40 33 29;             /* text, 14:1 on paper */
-  --ink-2: 96 85 78;           /* secondary text, 6.4:1 */
-  --ink-3: 120 108 100;        /* meta text, 4.6:1 */
-  --accent: 176 58 40;         /* 朱 seal, 5.6:1 on paper */
-  --accent-ink: 255 251 247;
-  --accent-soft: 243 225 216;  /* selected state fill */
-  --ok: 58 104 70;
-  --ok-soft: 226 234 222;
+  --paper: 253 249 234;        /* #FDF9EA page */
+  --paper-raised: 254 252 247; /* #FEFCF7 white-ish list card */
+  --well: 249 237 217;         /* #F9EDD9 beige card */
+  --well-2: 243 224 200;       /* #F3E0C8 pills, round buttons */
+  --rule: 232 213 190;         /* #E8D5BE dividers, dashed lines */
+  --ink: 99 58 40;             /* #633A28 cocoa text, 9:1 */
+  --ink-2: 128 94 76;          /* #805E4C secondary, 5.5:1 */
+  --ink-3: 138 106 88;         /* #8A6A58 meta, 4.6:1 */
+  --accent: 168 74 36;         /* #A84A24 links and alerts as text, 5.4:1 */
+  --accent-ink: 99 58 40;      /* text on the sun button */
+  --accent-soft: 254 228 205;  /* #FEE4CD peach tint */
+  --sun: 254 209 57;           /* #FED139 main button */
+  --sun-soft: 254 241 190;     /* #FEF1BE hero card, selected tile */
+  --sun-mid: 253 230 157;      /* #FDE69D active tab, badges */
+  --ok: 47 107 73;             /* #2F6B49 green text */
+  --ok-soft: 227 242 224;      /* #E3F2E0 green card */
+  --ok-chip: 204 231 206;      /* #CCE7CE green badge */
+  --dot-green: 124 206 161;
+  --dot-blue: 86 166 249;
+  --dot-orange: 253 139 88;
+  --dot-yellow: 243 193 62;
 
   /* Legacy role names, mapped onto the palette above so older screens follow it. */
-  --color-primary: var(--accent);
-  --color-on-primary: var(--accent-ink);
-  --color-primary-container: var(--accent-soft);
-  --color-on-primary-container: var(--accent);
-  --color-primary-fixed: var(--accent-soft);
+  --color-primary: var(--sun);
+  --color-on-primary: var(--ink);
+  --color-primary-container: var(--sun-soft);
+  --color-on-primary-container: var(--ink);
+  --color-primary-fixed: var(--sun-soft);
   --color-primary-fixed-dim: var(--rule);
   --color-on-primary-fixed: var(--ink);
-  --color-on-primary-fixed-variant: 142 44 30;
+  --color-on-primary-fixed-variant: var(--ink);
   --color-inverse-primary: var(--accent-soft);
 
   --color-secondary: var(--ink-2);
@@ -52,7 +62,7 @@
   --color-on-tertiary-fixed-variant: var(--ink-2);
 
   --color-error: var(--accent);
-  --color-on-error: var(--accent-ink);
+  --color-on-error: var(--paper);
   --color-error-container: var(--accent-soft);
   --color-on-error-container: 142 44 30;
   --color-success: var(--ok);
@@ -71,7 +81,7 @@
   --color-surface-container-high: var(--rule);
   --color-surface-container-highest: var(--rule);
   --color-surface-variant: var(--well);
-  --color-surface-tint: var(--accent);
+  --color-surface-tint: var(--sun);
   --color-on-surface: var(--ink);
   --color-on-surface-variant: var(--ink-2);
   --color-inverse-surface: var(--ink);
@@ -79,19 +89,19 @@
   --color-outline: var(--ink-3);
   --color-outline-variant: var(--rule);
 
-  /* jf open 粉圓 (Huninn) everywhere. It has one weight: hierarchy is size and ink. */
+  /* jf open 粉圓 (Huninn) everywhere. One weight; .font-heavy thickens titles and figures. */
   --font-sans: 'Huninn', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
 
-  /* Shape and depth: one radius per level, no shadows; hairlines do the separating. */
-  --radius-card: 0.75rem;
-  --radius-control: 0.625rem;
+  /* Shape and depth: soft rounded cards, no shadows; tints and hairlines do the separating. */
+  --radius-card: 1.25rem;
+  --radius-control: 999px;
   --shadow-card: none;
-  --shadow-raised: 0 1px 2px rgb(40 33 29 / 0.06);
-  --shadow-sheet: 0 -1px 0 rgb(var(--rule)), 0 -8px 24px rgb(40 33 29 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(99 58 40 / 0.06);
+  --shadow-sheet: 0 -8px 24px rgb(99 58 40 / 0.10);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Layout */
-  --bottom-nav-height: 3.5rem;
+  --bottom-nav-height: 4.25rem;
 }

@@ -9,24 +9,28 @@ const text = () => document.body.textContent || '';
 const child = { id: 'B', nickname: '合成 B', ageText: '1歲', role: 'CAREGIVER', scopes: ['CARE_READ', 'CARE_WRITE'], todayCareStatus: '今日照護中', latestEventText: '10:00 喝奶', todayRecordCount: 3, pendingHandoffCount: 0 };
 
 describe('home', () => {
-  it('shortcuts carry child_id and empty reminders stay a quiet line', async () => {
-    mockFetch(() => json({ children: [child], reminders: { supplyTasks: [], plannedPickups: [] } }));
+  it("shows the child's day from real counts, with nothing to do when nothing is pending", async () => {
+    const calls = mockFetch((url) => url.endsWith('/summary')
+      ? json({ total_records: 3, feed_count: 1, total_feed_amount_ml: 120, diaper_count: 2, sleep_segments: 0, total_sleep_minutes: 0 })
+      : json({ children: [child], reminders: { supplyTasks: [], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER' }] } });
     await settleAll();
-    expect(screen.getByRole('button', { name: /看今天的日誌/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /記一筆/ })).toBeInTheDocument();
-    expect(text()).toMatch(/今天沒有備品或接送提醒/);
-    expect(text()).not.toMatch(/今日提醒/);
+    expect(calls.map((c) => c.url)).toContain('/api/children/B/summary');
+    expect(screen.getByRole('heading', { name: '合成 B的今天' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /查看今日誌/ })).toBeInTheDocument();
+    expect(text()).toMatch(/今天已記錄3 筆/);
+    expect(text()).toMatch(/120 ml/);
+    expect(text()).toMatch(/2次/);
+    expect(text()).toMatch(/沒有待辦/);
+    expect(text()).not.toMatch(/來接/);
     expect(text()).not.toMatch(/照護邀請/); // guardian-only entry
   });
 
-  it('read-only guardians get no 新增紀錄 shortcut but see invitations and reminders', async () => {
+  it('guardians see supply reminders and invitations', async () => {
     mockFetch(() => json({ children: [{ ...child, role: 'GUARDIAN', scopes: ['CARE_READ'] }], reminders: { supplyTasks: [{ id: 't', childId: 'B', childName: '合成 B', itemName: '尿布', status: 'PENDING' }], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'GUARDIAN' }] } });
     await settleAll();
-    expect(screen.queryByRole('button', { name: /記一筆/ })).toBeNull();
-    expect(text()).toMatch(/今日提醒/);
-    expect(text()).toMatch(/尿布/);
+    expect(text()).toMatch(/請準備尿布/);
     expect(text()).toMatch(/照護邀請/);
   });
 });

@@ -83,21 +83,23 @@ export const DayLog: React.FC<{
         isPreview={isPreview}
       />
 
-      {!isPreview && (
-        <ReadReceipt asGuardian={asGuardian} viewed={Boolean(status?.viewed)} viewedAt={status?.viewed_at} receipt={receipt} onRetry={sendReceipt} />
-      )}
-
-      <section aria-labelledby="timeline-title" className="flex flex-col gap-2">
-        <h2 id="timeline-title" className="flex items-baseline justify-between text-[17px] text-ink">
-          紀錄{items.length > 0 && <span className="text-[14px] text-ink-3">{items.length} 筆，新的在上</span>}
-        </h2>
+      <section aria-labelledby="timeline-title" className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2 border-b-2 border-rule">
+          <h2 id="timeline-title" className="flex items-baseline gap-3">
+            <span className="text-[24px] text-ink font-heavy">{isToday ? '今天發生的事' : '這天發生的事'}</span>
+            {items.length > 0 && <span className="text-[16px] text-ink-2">{items.length}筆紀錄</span>}
+          </h2>
+          {!isPreview && (
+            <ReadReceipt asGuardian={asGuardian} viewed={Boolean(status?.viewed)} viewedAt={status?.viewed_at} receipt={receipt} onRetry={sendReceipt} />
+          )}
+        </div>
         {items.length === 0 ? (
           <EmptyState
             icon="edit_calendar"
             title={isToday ? '今天還沒有已確認的紀錄' : '這天沒有已確認的紀錄'}
             description={canWrite ? '可以手動記一筆，或在 LINE 傳訊息給 CareLink 整理。' : '保母記錄並確認後，會出現在這裡。'}
             action={canWrite ? <Button onClick={onAdd}>記一筆</Button> : undefined}
-            className="py-8 border-y border-rule"
+            className="py-8"
           />
         ) : (
           <EventList

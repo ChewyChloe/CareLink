@@ -8,7 +8,7 @@ import { Tone } from './tone';
  */
 export const StatTile: React.FC<{ icon?: string; label: string; value: React.ReactNode; unit?: string; tone?: Tone; className?: string }> = ({ label, value, unit, tone, className }) => (
   <div className={cx('min-w-0 py-1', className)}>
-    <p className={cx('text-[26px] leading-8 truncate', tone === 'error' ? 'text-accent' : 'text-ink')}>
+    <p className={cx('text-[26px] leading-8 truncate font-heavy', tone === 'error' ? 'text-accent' : 'text-ink')}>
       {value}{unit && <span className="text-[14px] text-ink-2 ml-1">{unit}</span>}
     </p>
     <p className="text-[13px] text-ink-2 truncate">{label}</p>

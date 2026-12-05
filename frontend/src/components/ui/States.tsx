@@ -1,6 +1,7 @@
 import React from 'react';
 import { cx } from '../../lib/cx';
 import { Button } from './Button';
+import { CareIcon } from './CareIcon';
 import { Icon } from './Icon';
 
 export const Skeleton: React.FC<{ className?: string }> = ({ className }) => (
@@ -18,8 +19,8 @@ export const LoadingState: React.FC<{ label?: string; rows?: number }> = ({ labe
 
 export const EmptyState: React.FC<{ icon?: string; title: string; description?: React.ReactNode; action?: React.ReactNode; className?: string }> = ({ icon = 'sentiment_satisfied', title, description, action, className }) => (
   <div className={cx('flex flex-col items-center text-center px-6 py-10 gap-2', className)}>
-    <Icon name={icon} size={28} className="text-ink-3 mb-1" />
-    <p className="text-[17px] text-ink">{title}</p>
+    {icon === 'sentiment_satisfied' || icon === 'child_care' ? <CareIcon name="mascot" size={72} className="mb-1" /> : <Icon name={icon} size={30} className="text-ink-3 mb-1" />}
+    <p className="text-[18px] text-ink font-medium-ink">{title}</p>
     {description && <p className="text-[14px] text-on-surface-variant max-w-xs leading-relaxed">{description}</p>}
     {action && <div className="mt-3">{action}</div>}
   </div>
@@ -28,7 +29,7 @@ export const EmptyState: React.FC<{ icon?: string; title: string; description?: 
 export const ErrorState: React.FC<{ message: string; onRetry?: () => void; className?: string }> = ({ message, onRetry, className }) => (
   <div role="alert" className={cx('flex flex-col items-center text-center px-6 py-10 gap-2', className)}>
     <Icon name="cloud_off" size={28} className="text-ink-3 mb-1" />
-    <p className="text-[17px] text-ink">暫時無法載入</p>
+    <p className="text-[18px] text-ink font-medium-ink">暫時無法載入</p>
     <p className="text-[14px] text-on-surface-variant max-w-xs leading-relaxed">{message}</p>
     {onRetry && <Button variant="tonal" icon="refresh" className="mt-3" onClick={onRetry}>重新載入</Button>}
   </div>

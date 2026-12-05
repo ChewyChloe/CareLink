@@ -1,4 +1,5 @@
 export * from './Icon';
+export * from './CareIcon';
 export * from './tone';
 export * from './Button';
 export * from './Card';

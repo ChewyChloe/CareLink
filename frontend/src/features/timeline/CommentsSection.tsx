@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, ChoiceChips, InlineAlert, Skeleton, TextArea } from '../../components/ui';
+import { Button, CareIcon, ChoiceChips, InlineAlert, Skeleton, TextArea } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import type { GuardianNote } from './types';
 
@@ -74,43 +74,60 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
       ? '只有家長可以在這裡留言，保母可以閱讀。'
       : '保存成功後才會清空文字；這裡不代表 LINE 已送達或保母已讀。';
 
-  return (
-    <section aria-labelledby="comments-title" className="flex flex-col gap-3">
-      <h2 id="comments-title" className="text-[17px] text-ink">給保母的話</h2>
+  const [latest, ...older] = notes;
+  const who = (n: GuardianNote) => (n.author_user_id === userId ? '你' : '家長');
 
-      {loading ? (
-        <div className="flex flex-col gap-2" role="status"><span className="sr-only">留言載入中…</span><Skeleton className="h-16" /></div>
-      ) : loadError ? (
-        <InlineAlert tone="error">{loadError}</InlineAlert>
-      ) : notes.length > 0 ? (
-        <ul className="divide-y divide-rule border-y border-rule">
-          {notes.map((n) => (
-            <li key={n.id} className="py-3">
-              <p className="text-[16px] leading-relaxed text-ink whitespace-pre-wrap break-words">{n.content}</p>
-              <p className="mt-1 text-[13px] text-ink-3">
-                {n.author_user_id === userId ? '你' : '家長'}寫的{typeLabel(n.instruction_type)}，{when(n.created_at)}
-              </p>
+  return (
+    <section aria-labelledby="comments-title" className="rounded-card bg-well px-4 py-4 flex flex-col gap-3">
+      <div className="flex items-center gap-4">
+        <CareIcon name="message" size={64} />
+        <span className="w-px self-stretch bg-rule" aria-hidden />
+        <div className="min-w-0 flex-1">
+          {loading ? (
+            <div role="status"><span className="sr-only">留言載入中…</span><Skeleton className="h-12" /></div>
+          ) : latest ? (
+            <>
+              <h2 id="comments-title" className="text-[19px] text-ink font-heavy">{who(latest)}・{typeLabel(latest.instruction_type)}</h2>
+              <p className="text-[16px] leading-relaxed text-ink whitespace-pre-wrap break-words">{latest.content}</p>
+              <p className="text-[13px] text-ink-3">{when(latest.created_at)}</p>
+            </>
+          ) : (
+            <>
+              <h2 id="comments-title" className="text-[19px] text-ink font-heavy">給保母的話</h2>
+              {!isPreview && !loadError && <p className="text-[14px] text-ink-2">還沒有留言。</p>}
+            </>
+          )}
+        </div>
+      </div>
+
+      {loadError && <InlineAlert tone="error">{loadError}</InlineAlert>}
+      {older.length > 0 && (
+        <ul className="flex flex-col border-t border-rule">
+          {older.map((n) => (
+            <li key={n.id} className="py-2.5 border-b border-rule">
+              <p className="text-[15px] leading-relaxed text-ink whitespace-pre-wrap break-words">{n.content}</p>
+              <p className="mt-0.5 text-[13px] text-ink-3">{who(n)}寫的{typeLabel(n.instruction_type)}，{when(n.created_at)}</p>
             </li>
           ))}
         </ul>
-      ) : !isPreview ? (
-        <p className="text-[14px] text-ink-3">還沒有留言。</p>
-      ) : null}
+      )}
 
-      <div className={'flex flex-col gap-3'}>
+      <div className="flex flex-col gap-3">
         {canComment && <ChoiceChips label="留言類型" columns={2} value={type} options={TYPES.map((t) => ({ ...t }))} onChange={setType} />}
         <TextArea
           aria-label="留言內容"
+          rows={2}
           disabled={!canComment || saving}
           maxLength={2000}
           value={text}
           onChange={(e) => { setText(e.target.value); setFeedback(''); }}
-          placeholder={canComment ? '例：今晚 18:00 由爸爸接回' : isPreview ? '預覽模式無法留言' : '只有家長可以留言'}
+          placeholder={canComment ? '寫給保母的話…' : isPreview ? '預覽模式無法留言' : '只有家長可以留言'}
+          className="rounded-[26px] px-5"
         />
         {canComment && (
           <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5" aria-label="快速插入">
             {QUICK.map((q) => (
-              <button key={q} type="button" onClick={() => insert(q)} disabled={saving} className="shrink-0 h-9 px-3 rounded-control border border-rule text-[14px] text-ink-2 bg-paper-raised hover:bg-well">
+              <button key={q} type="button" onClick={() => insert(q)} disabled={saving} className="shrink-0 h-9 px-3.5 rounded-full text-[14px] text-ink-2 bg-paper-raised hover:bg-well-2">
                 {q}
               </button>
             ))}

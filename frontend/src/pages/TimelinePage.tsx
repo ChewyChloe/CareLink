@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { Button, ChildTabs, EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
+import { CareIcon, ChildTabs, EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
 import { getTodayKey } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
 import { CommentsSection } from '../features/timeline/CommentsSection';
@@ -53,8 +53,8 @@ export function TimelinePage() {
   };
 
   const header = (
-    <div className="flex flex-col gap-1">
-      {children.length > 1 && <ChildTabs items={children.map((c) => ({ id: c.id, name: c.displayAlias }))} value={child?.id} onChange={(id) => setParam('child_id', id)} className="mb-1" />}
+    <div className="flex flex-col gap-2">
+      {children.length > 1 && <ChildTabs items={children.map((c) => ({ id: c.id, name: c.displayAlias }))} value={child?.id} onChange={(id) => setParam('child_id', id)} className="justify-center" />}
       <DateNav date={date} todayKey={todayKey} onChange={(d) => setParam('date', d)} />
     </div>
   );
@@ -93,12 +93,9 @@ export function TimelinePage() {
   return (
     <Page
       title={child ? `${child.displayAlias}的日誌` : '日誌'}
-      actions={
-        <>
-          <IconButton icon="calendar_month" label="月曆" onClick={goCalendar} />
-          {child && canWrite && <Button size="sm" onClick={goEntry}>記一筆</Button>}
-        </>
-      }
+      center
+      back={`/children${isPreview ? '?preview=true' : child ? `?child_id=${encodeURIComponent(child.id)}` : ''}`}
+      actions={<IconButton sticker={<CareIcon name="calendar" size={40} />} label="月曆" onClick={goCalendar} />}
       headerExtra={child ? header : undefined}
     >
       {body()}

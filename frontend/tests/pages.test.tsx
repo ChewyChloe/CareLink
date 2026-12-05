@@ -48,7 +48,7 @@ describe('E: preview numbers come from the displayed events', () => {
     renderPage(<TimelinePage />, { path: '/timeline?preview=true' });
     await settleAll();
     expect(text()).toMatch(/150\s*ml/);
-    expect(text()).toMatch(/85\s*m|1h25m|1 小時 25 分/);
+    expect(text()).toMatch(/85\s*m|1h25m|1 小時 25 分|1:25/);
     expect(text()).toMatch(/36.5\s*°C/);
   });
 });

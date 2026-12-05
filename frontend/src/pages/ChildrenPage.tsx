@@ -1,32 +1,33 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
+import { ChildTabs, EmptyState, ErrorState, LoadingState } from '../components/ui';
+import { getTodayKey } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
-import { ChildCard } from '../features/home/ChildCard';
-import { RemindersSection } from '../features/home/RemindersSection';
+import { ChildToday } from '../features/home/ChildToday';
 import { MoreLinks } from '../features/home/MoreLinks';
-import { formatToday } from '../features/home/greeting';
 import { DEMO_OVERVIEW, OverviewResponse } from '../features/home/types';
 
 const EMPTY_REMINDERS = { supplyTasks: [], plannedPickups: [] };
 
+/** Home: one child's today. Several children switch with pills. */
 export const ChildrenPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { user } = useAuth();
-  const isPreview = !user && (searchParams.get('preview') === 'true' || searchParams.get('demo') === 'true');
+  const isPreview = !user && (params.get('preview') === 'true' || params.get('demo') === 'true');
   const overview = useApi<OverviewResponse>(isPreview ? null : '/api/children/overview');
 
-  const now = useMemo(() => new Date(), []);
   const data = isPreview ? DEMO_OVERVIEW : overview.data;
   const children = data?.children || [];
   const reminders = data?.reminders || EMPTY_REMINDERS;
+  const child = children.find((c) => c.id === params.get('child_id')) || children[0];
   const isGuardian = isPreview || Boolean(user?.grants?.some((g) => g.role === 'GUARDIAN')) || children.some((c) => c.role === 'GUARDIAN');
+  const pick = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
 
   const body = () => {
     if (!isPreview && overview.loading && !overview.data) return <LoadingState label="載入寶寶資料" rows={2} />;
     if (!isPreview && overview.error) return <ErrorState message={`寶寶資料載入失敗：${overview.error.message}`} onRetry={overview.reload} />;
-    if (children.length === 0) {
+    if (!child) {
       return (
         <>
           <EmptyState
@@ -40,21 +41,22 @@ export const ChildrenPage: React.FC = () => {
     }
     return (
       <>
-        <div className="flex flex-col gap-8">
-          {children.map((c) => <ChildCard key={c.id} child={c} />)}
-        </div>
-        <RemindersSection reminders={reminders} showChildName={children.length > 1} />
-        <MoreLinks showInvitations={isGuardian} />
+        <ChildToday
+          key={child.id}
+          child={child}
+          reminders={reminders}
+          todayKey={getTodayKey()}
+          isPreview={isPreview}
+          tabs={children.length > 1 ? <ChildTabs items={children.map((c) => ({ id: c.id, name: c.nickname }))} value={child.id} onChange={pick} /> : undefined}
+        />
+        <MoreLinks showInvitations={isGuardian} childQuery={`?child_id=${encodeURIComponent(child.id)}`} />
       </>
     );
   };
 
   return (
-    <Page
-      title={formatToday(now)}
-      actions={!isPreview && <IconButton icon="refresh" label="重新整理" onClick={overview.reload} disabled={overview.loading} />}
-    >
-      {body()}
-    </Page>
+    <div className="min-h-screen pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+28px)] md:pb-12">
+      <main className="max-w-2xl mx-auto px-4 pt-[calc(env(safe-area-inset-top)+20px)] flex flex-col gap-6">{body()}</main>
+    </div>
   );
 };

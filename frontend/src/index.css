@@ -21,7 +21,7 @@
     -webkit-font-smoothing: antialiased;
   }
   html, body { overflow-x: clip; }
-  ::selection { background: rgb(var(--accent-soft)); color: rgb(var(--ink)); }
+  ::selection { background: rgb(var(--sun-mid)); color: rgb(var(--ink)); }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   /* 16px inputs stop iOS from zooming the page on focus now that pinch zoom is allowed. */
@@ -35,6 +35,11 @@
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
+
+/* Huninn has one weight. A thin stroke in the text colour gives titles and figures the weight the mock-ups have. */
+.font-heavy { -webkit-text-stroke: 0.045em currentColor; paint-order: stroke fill; letter-spacing: 0.01em; }
+.font-medium-ink { -webkit-text-stroke: 0.025em currentColor; paint-order: stroke fill; }
+.dash-rule { background-image: linear-gradient(to right, rgb(var(--rule)) 55%, transparent 0); background-size: 10px 1.5px; background-repeat: repeat-x; }
 
 ::-webkit-scrollbar {
   display: none;

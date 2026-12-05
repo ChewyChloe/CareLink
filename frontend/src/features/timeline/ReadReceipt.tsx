@@ -21,23 +21,25 @@ export const ReadReceipt: React.FC<{
 }> = ({ asGuardian, viewed, viewedAt, receipt, onRetry }) => {
   let icon = 'radio_button_unchecked';
   let text: string;
-  let tone = 'text-ink-2';
+  let tone = 'bg-well-2 text-ink-2';
   if (asGuardian) {
-    if (receipt === 'sent') { icon = 'done_all'; tone = 'text-ok'; text = '已讀，保母可以看到你看過這天的日誌'; }
-    else if (receipt === 'failed') { icon = 'error'; tone = 'text-accent'; text = '已讀狀態送出失敗，保母暫時看不到'; }
+    if (receipt === 'sent') { icon = 'done_all'; tone = 'bg-ok-chip text-ok'; text = '已讀，保母可以看到你看過這天的日誌'; }
+    else if (receipt === 'failed') { icon = 'error'; tone = 'bg-accent-soft text-accent'; text = '已讀狀態送出失敗，保母暫時看不到'; }
     else { icon = 'schedule'; text = '正在標記已讀…'; }
   } else if (viewed) {
-    icon = 'done_all'; tone = 'text-ok';
-    text = viewedAt ? `家長已讀，${when(viewedAt)}` : '家長已讀';
+    icon = 'done_all'; tone = 'bg-ok-chip text-ink';
+    text = viewedAt ? `家長已讀 ${when(viewedAt)}` : '家長已讀';
   } else {
     text = '家長還沒看這天的日誌';
   }
   return (
-    <p className={cx('flex items-center gap-2 text-[14px] min-h-[44px] -my-2', tone)} role="status" aria-live="polite">
-      <Icon name={icon} size={18} />
-      <span className="flex-1">{text}</span>
+    <p className="flex items-center gap-1" role="status" aria-live="polite">
+      <span className={cx('inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1 rounded-full text-[14px] leading-5', tone)}>
+        <Icon name={icon} size={17} />
+        <span>{text}</span>
+      </span>
       {asGuardian && receipt === 'failed' && (
-        <button type="button" onClick={onRetry} className="h-11 px-2 text-accent underline underline-offset-4 decoration-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded-control">再試一次</button>
+        <button type="button" onClick={onRetry} className="h-11 px-2 text-accent underline underline-offset-4 decoration-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-full">再試一次</button>
       )}
     </p>
   );

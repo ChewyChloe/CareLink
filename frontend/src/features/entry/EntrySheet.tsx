@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
-import { BottomSheet, Button, ChoiceChips, InlineAlert, NumberStepper, TextArea, TextInput } from '../../components/ui';
+import { BottomSheet, Button, CareIcon, ChoiceChips, InlineAlert, NumberStepper, TextArea, TextInput } from '../../components/ui';
+import { CATEGORY_STICKER } from '../../lib/care-sticker';
 import { cx } from '../../lib/cx';
 import { EntryCategory, FieldDef, Values, validate } from './categories';
 
@@ -63,6 +64,7 @@ export const EntrySheet: React.FC<{
     <BottomSheet
       open
       onClose={onClose}
+      icon={<CareIcon name={CATEGORY_STICKER[category.key] || 'journal'} size={44} />}
       title={<>{category.label}<span className="text-ink-3 text-[15px] ml-2">{childName}</span></>}
       footer={<Button type="submit" form="entry-form" size="lg" block loading={saving}>儲存紀錄</Button>}
     >

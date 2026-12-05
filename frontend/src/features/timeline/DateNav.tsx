@@ -17,11 +17,11 @@ export const DateNav: React.FC<{ date: string; todayKey: string; onChange: (date
   const isToday = date === todayKey;
   const { main, rel } = label(date, todayKey);
   return (
-    <div className="flex items-center gap-1">
-      <IconButton icon="chevron_left" label="前一天" className="-ml-2" onClick={() => onChange(shiftDateKey(date, -1))} />
-      <label className="relative flex-1 min-w-0 h-11 rounded-control hover:bg-well flex items-baseline justify-center gap-2 px-3 pt-2.5 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-accent">
-        <span className="text-[17px] text-ink whitespace-nowrap">{main}</span>
-        <span className="text-[14px] text-ink-2 whitespace-nowrap">{rel}</span>
+    <div className="flex items-center gap-2">
+      <IconButton icon="chevron_left" tone="soft" label="前一天" onClick={() => onChange(shiftDateKey(date, -1))} />
+      <label className="relative flex-1 min-w-0 max-w-[15rem] mx-auto h-11 rounded-full bg-well-2 flex items-center justify-center gap-2 px-4 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-ink">
+        <span className="text-[18px] text-ink whitespace-nowrap">{main}</span>
+        <span className="text-[17px] text-ink whitespace-nowrap">{rel}</span>
         <input
           type="date"
           aria-label="選擇日期"
@@ -32,8 +32,8 @@ export const DateNav: React.FC<{ date: string; todayKey: string; onChange: (date
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
       </label>
-      <IconButton icon="chevron_right" label="後一天" className="disabled:opacity-30 disabled:pointer-events-none" disabled={isToday || date > todayKey} onClick={() => onChange(shiftDateKey(date, 1))} />
-      {!isToday && <Button variant="ghost" size="sm" className="h-11 shrink-0 -mr-2" onClick={() => onChange(todayKey)}>今天</Button>}
+      <IconButton icon="chevron_right" tone="soft" label="後一天" className="disabled:opacity-30 disabled:pointer-events-none" disabled={isToday || date > todayKey} onClick={() => onChange(shiftDateKey(date, 1))} />
+      {!isToday && <Button variant="tonal" size="sm" className="h-11 shrink-0" onClick={() => onChange(todayKey)}>今天</Button>}
     </div>
   );
 };

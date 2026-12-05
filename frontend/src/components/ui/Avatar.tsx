@@ -1,7 +1,7 @@
 import React from 'react';
 import { cx } from '../../lib/cx';
 
-const palette = ['bg-well text-ink'];
+const palette = ['bg-sun-soft text-ink', 'bg-ok-soft text-ink', 'bg-accent-soft text-ink'];
 
 /** Child avatar: photo if available, otherwise the first character on a paper well. */
 export const ChildAvatar: React.FC<{ name: string; src?: string | null; size?: number; className?: string; ring?: boolean }> = ({ name, src, size = 48, className, ring }) => {

@@ -1,30 +1,32 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '../../components/ui';
+import { CareIcon, CareIconName } from '../../components/ui';
 
-interface Item { to: string; label: string; hint: string }
+interface Item { to: string; label: string; hint: string; icon: CareIconName }
 
-/** Destinations that are not in the bottom navigation, as a ruled list. */
-export const MoreLinks: React.FC<{ showInvitations: boolean }> = ({ showInvitations }) => {
+/** Destinations that are not in the bottom navigation, as one raised list. */
+export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string }> = ({ showInvitations, childQuery = '' }) => {
   const navigate = useNavigate();
   const items: Item[] = [
-    ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給保母，核對後啟用' }] : []),
-    { to: '/contract', label: '托育契約', hint: '紙本契約的照片與收費項目' },
+    { to: `/calendar${childQuery}`, label: '月曆與月報', hint: '每天記了什麼、這個月的成長', icon: 'calendar' },
+    ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給保母，核對後啟用', icon: 'profile' as CareIconName }] : []),
+    { to: '/contract', label: '托育契約', hint: '紙本契約的照片與收費項目', icon: 'download' },
   ];
   return (
-    <nav aria-label="其他功能" className="divide-y divide-rule border-y border-rule">
-      {items.map((it) => (
+    <nav aria-label="其他功能" className="rounded-card bg-paper-raised border border-rule px-4">
+      {items.map((it, i) => (
         <button
           key={it.to}
           type="button"
           onClick={() => navigate(it.to)}
-          className="w-full min-h-[60px] flex items-center gap-3 py-2.5 text-left hover:bg-well/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className={'w-full min-h-[64px] flex items-center gap-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ' + (i ? 'dash-rule bg-top' : '')}
         >
+          <CareIcon name={it.icon} size={36} />
           <span className="flex-1 min-w-0">
-            <span className="block text-[16px] text-ink">{it.label}</span>
+            <span className="block text-[17px] text-ink">{it.label}</span>
             <span className="block text-[14px] text-ink-2 truncate">{it.hint}</span>
           </span>
-          <Icon name="chevron_right" size={20} className="text-ink-3" />
+          <span aria-hidden className="text-[20px] text-ink-2">›</span>
         </button>
       ))}
     </nav>

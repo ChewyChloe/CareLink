@@ -6,7 +6,7 @@
 export type Tone = 'primary' | 'secondary' | 'tertiary' | 'success' | 'error' | 'neutral';
 
 export const toneSoft: Record<Tone, string> = {
-  primary: 'bg-accent-soft text-accent',
+  primary: 'bg-sun-soft text-ink',
   secondary: 'bg-well text-ink-2',
   tertiary: 'bg-well text-ink-2',
   success: 'bg-ok-soft text-ok',
@@ -15,7 +15,7 @@ export const toneSoft: Record<Tone, string> = {
 };
 
 export const toneText: Record<Tone, string> = {
-  primary: 'text-accent',
+  primary: 'text-ink',
   secondary: 'text-ink-2',
   tertiary: 'text-ink-2',
   success: 'text-ok',
