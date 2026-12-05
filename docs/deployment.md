@@ -1,0 +1,45 @@
+# 部署（通用 Docker）
+
+一個映像檔同時提供 NestJS API 與前端（LINE Mini App），前後端同源，session cookie 不需另外架反向代理。任何能跑 Docker 的平台都可用（Render、Fly.io、Cloud Run、Railway、自有 VPS）。
+
+## 建置
+
+```bash
+docker build --build-arg VITE_LIFF_ID=<你的 LIFF ID> -t carelink .
+```
+
+`VITE_LIFF_ID` 在建置時寫進前端，換 LIFF ID 要重新建置。
+
+## 執行
+
+```bash
+docker run --env-file backend/.env -p 3000:3000 carelink
+```
+
+容器啟動時會自動執行 `prisma migrate deploy`。若平台另有 release 步驟負責 migration，設 `RUN_MIGRATIONS=false`。
+
+### 必要環境變數
+
+| 變數 | 說明 |
+|---|---|
+| `DATABASE_URL` | PostgreSQL（Neon 用 pooled 連線） |
+| `DATABASE_URL_UNPOOLED` | 直連 URL，migration 用（非 Neon 可與上面相同） |
+| `FRONTEND_ORIGIN` | 正式 HTTPS 網址，例如 `https://carelink.example.com`；production 必填 |
+| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_PROVIDER_ID`、`LINE_MESSAGING_CHANNEL_ID`、`LINE_MINI_APP_CHANNEL_ID` | LINE Developers Console |
+| `SESSION_SECRET` | 32 字元以上隨機字串 |
+| `MESSAGE_ENCRYPTION_KEY` | 32 位元組金鑰 |
+| `GEMINI_API_KEY`、`GEMINI_MODEL` | Google AI Studio |
+
+映像檔預設 `NODE_ENV=production`、`PORT=3000`、`STATIC_DIR=/app/public`。
+
+## 上線後的 LINE 設定
+
+- Messaging API webhook：`https://<網域>/api/webhooks/line`，按 Verify。
+- LIFF endpoint：`https://<網域>/`。
+- 健康檢查：`https://<網域>/api/health` 應回 `database.status: connected`。
+
+其餘核對項目見 [competition-demo-runbook.md](competition-demo-runbook.md)。
+
+## 本機不用 Docker
+
+照 README 的 Getting started。後端設 `STATIC_DIR=../frontend/dist` 也能由後端直接提供已建置的前端。

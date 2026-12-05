@@ -3,6 +3,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import * as cookieParserModule from 'cookie-parser';
 import { HTTP_PREFIX_OPTIONS } from './http-prefix';
 import { AppModule } from './app.module';
+import { mountStaticFrontend } from './static-frontend';
 
 const cookieParser = (cookieParserModule as any).default || cookieParserModule;
 
@@ -42,6 +43,7 @@ async function bootstrap() {
   );
 
   app.setGlobalPrefix('api', HTTP_PREFIX_OPTIONS);
+  mountStaticFrontend(app, process.env.STATIC_DIR, logger);
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
