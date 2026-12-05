@@ -4,7 +4,7 @@ import { InvitationsPage } from './pages/InvitationsPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Navigation } from './components/Navigation';
-import { Button, Icon, OfflineBanner, ToastProvider } from './components/ui';
+import { Button, OfflineBanner, ToastProvider } from './components/ui';
 import { ChildrenPage } from './pages/ChildrenPage';
 import { NewEntryPage } from './pages/NewEntryPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -22,7 +22,7 @@ export const AppRoutes: React.FC = () => {
     return <Splash><p role="status">正在連線 LINE…</p></Splash>;
   }
   if (!liffStatus.isReady) {
-    return <Splash><p role="alert" className="text-error">LINE 初始化失敗：{liffStatus.error}</p><p className="text-[14px]">請關閉此頁後，從 LINE 重新開啟 CareLink。</p></Splash>;
+    return <Splash><p role="alert" className="text-accent">LINE 初始化失敗：{liffStatus.error}</p><p>請關閉此頁後，從 LINE 重新開啟 CareLink。</p></Splash>;
   }
   if (loading) {
     return <Splash><p role="status">正在確認登入狀態…</p></Splash>;
@@ -33,7 +33,7 @@ export const AppRoutes: React.FC = () => {
     return (
       <Splash>
         <p role="alert">{error || '請以 LINE 帳號登入，查看寶寶今天的紀錄'}</p>
-        <Button size="lg" icon="login" onClick={login} className="mt-2">以 LINE 登入</Button>
+        <Button size="lg" block onClick={login} className="mt-3">以 LINE 登入</Button>
       </Splash>
     );
   }
@@ -42,7 +42,7 @@ export const AppRoutes: React.FC = () => {
       <OfflineBanner />
       <div className="min-h-screen bg-surface md:pl-24">
         <Navigation />
-        {preview && !user && <p role="status" className="sticky top-0 z-[35] bg-secondary-fixed text-on-secondary-container text-[13px] text-center py-1.5">展示模式：以下皆為合成資料</p>}
+        {preview && !user && <p role="status" className="sticky top-0 z-[35] bg-well text-ink-2 border-b border-rule text-[14px] text-center py-1.5">展示模式，以下都是合成資料</p>}
         <Routes>
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
@@ -63,12 +63,14 @@ export const AppRoutes: React.FC = () => {
   );
 };
 
-/** Centered brand screen for start-up, sign-in and fatal states. */
+/** Plain title page for start-up, sign-in and fatal states: the name, a rule, then what is happening. */
 const Splash: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <main className="min-h-screen flex flex-col items-center justify-center gap-3 px-8 text-center text-on-surface-variant">
-    <span className="w-16 h-16 rounded-[22px] bg-primary-fixed text-primary flex items-center justify-center mb-2"><Icon name="child_care" size={34} /></span>
-    <p className="text-[22px] text-on-surface">CareLink</p>
-    {children}
+  <main className="min-h-screen bg-paper flex items-center justify-center px-8">
+    <div className="w-full max-w-xs flex flex-col gap-2 text-[16px] leading-7 text-ink-2">
+      <p className="text-[26px] leading-9 text-ink">CareLink</p>
+      <p className="text-[15px] text-ink-3 pb-4 mb-2 border-b border-rule">托育聯絡簿</p>
+      {children}
+    </div>
   </main>
 );
 

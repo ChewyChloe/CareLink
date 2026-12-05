@@ -1,5 +1,4 @@
 import React from 'react';
-import { Chip } from '../../components/ui';
 
 export interface GrowthMeasurement {
   date: string;
@@ -16,22 +15,29 @@ const fmtDate = (iso: string, fallback: string) => {
   return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric' }).format(d);
 };
 
-/** Measurements exactly as recorded, newest first. No curves, percentiles or judgments. */
+/** Measurements exactly as recorded, newest first, as a ruled list. No curves, percentiles or judgments. */
 export const GrowthList: React.FC<{ items: GrowthMeasurement[] }> = ({ items }) => {
   const sorted = [...items].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   return (
-    <ul className="flex flex-col divide-y divide-surface-container-high">
-      {sorted.map((g, i) => (
-        <li key={`${g.occurred_at}-${i}`} className="py-3 first:pt-0 last:pb-0 flex flex-col gap-1.5">
-          <p className="text-[13px] text-on-surface-variant">{fmtDate(g.occurred_at, g.date)}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {g.height_cm != null && <Chip tone="primary" icon="height">身高 {g.height_cm} cm</Chip>}
-            {g.weight_kg != null && <Chip tone="secondary" icon="scale">體重 {g.weight_kg} kg</Chip>}
-            {g.head_circumference_cm != null && <Chip tone="tertiary" icon="face">頭圍 {g.head_circumference_cm} cm</Chip>}
-          </div>
-          {g.note && <p className="text-[14px] text-on-surface leading-relaxed">{g.note}</p>}
-        </li>
-      ))}
+    <ul className="divide-y divide-rule border-y border-rule">
+      {sorted.map((g, i) => {
+        const parts = [
+          g.height_cm != null && `身高 ${g.height_cm} cm`,
+          g.weight_kg != null && `體重 ${g.weight_kg} kg`,
+          g.head_circumference_cm != null && `頭圍 ${g.head_circumference_cm} cm`,
+        ].filter(Boolean);
+        return (
+          <li key={`${g.occurred_at}-${i}`} className="py-3 grid grid-cols-[6.5rem_1fr] gap-x-2 items-baseline">
+            <time className="pl-1 text-[14px] text-ink-2 tabular-nums">{fmtDate(g.occurred_at, g.date)}</time>
+            <div className="min-w-0 pr-1">
+              <p className="text-[16px] leading-6 text-ink tabular-nums">
+                {parts.map((t, j) => <React.Fragment key={j}>{j > 0 && '，'}<span className="whitespace-nowrap">{t}</span></React.Fragment>)}
+              </p>
+              {g.note && <p className="text-[14px] text-ink-2 leading-relaxed">{g.note}</p>}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 };

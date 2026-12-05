@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom';
-import { Card, EmptyState, ErrorState, InlineAlert, LoadingState, Page, Skeleton, StatTile } from '../components/ui';
+import { EmptyState, ErrorState, Figures, LoadingState, Page, Skeleton, StatTile } from '../components/ui';
 import { MonthSummaryData } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
 import { InsightsHeaderExtra, ViewSwitch } from '../features/insights/InsightsHeader';
-import { MonthGrid, MonthLegend } from '../features/insights/MonthGrid';
+import { MonthGrid } from '../features/insights/MonthGrid';
 import { monthTotals, previewMonthSummary } from '../features/insights/month';
 import { isDemoChild, useInsights } from '../features/insights/useInsights';
 
@@ -36,41 +36,34 @@ export function CalendarPage() {
 
     return (
       <>
-        {isPreview && (
-          <InlineAlert tone="info" title="合成預覽資料">這些數字是示範用的假資料，不是真實紀錄。</InlineAlert>
-        )}
 
-        <section aria-label="本月統計" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <section aria-label="本月統計">
           {loading ? (
-            Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[76px]" />)
+            <Figures>{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</Figures>
           ) : (
-            <>
-              <StatTile icon="edit_note" label="紀錄" value={totals.records} unit="筆" />
-              <StatTile icon="water_drop" tone="secondary" label="喝奶" value={totals.feeds} unit="次" />
-              <StatTile icon="bedtime" tone="tertiary" label="睡眠" value={totals.sleeps} unit="次" />
-              <StatTile icon="event_available" tone="success" label="有紀錄的天數" value={totals.days} unit="天" />
-            </>
+            <Figures>
+              <StatTile label="紀錄" value={totals.records} unit="筆" />
+              <StatTile label="喝奶" value={totals.feeds} unit="次" />
+              <StatTile label="睡眠" value={totals.sleeps} unit="次" />
+              <StatTile label="有紀錄的天數" value={totals.days} unit="天" />
+            </Figures>
           )}
         </section>
 
-        <Card className="flex flex-col gap-3 px-2.5 sm:px-4">
+        <section aria-label="每日紀錄" className="flex flex-col gap-3">
           {loading ? (
             <div role="status" className="flex flex-col gap-2">
               <span className="sr-only">載入月曆…</span>
-              <Skeleton className="h-6" />
-              <Skeleton className="h-72" />
+              <Skeleton className="h-80" />
             </div>
           ) : (
             <MonthGrid month={month} data={monthData} selectedDate={ins.selectedDate} onSelectDay={openDay} />
           )}
-          {!loading && totals.records === 0 && (
-            <p className="text-[13px] text-on-surface-variant text-center px-2">這個月還沒有已確認的紀錄。</p>
-          )}
-          <div className="border-t border-surface-container-high pt-3 px-1.5">
-            <MonthLegend />
-          </div>
-        </Card>
-        <p className="text-[13px] text-on-surface-variant px-1">點日期可以查看當天的日誌。</p>
+          <p className="text-[14px] leading-relaxed text-ink-2">
+            {!loading && totals.records === 0 && '這個月還沒有已確認的紀錄。'}
+            格子裡的數字是當天已確認的紀錄筆數，標「<span className="text-accent">交班</span>」的那天有交班還沒確認。點日期可以看那天的日誌。
+          </p>
+        </section>
       </>
     );
   };
@@ -78,7 +71,7 @@ export function CalendarPage() {
   return (
     <Page
       title="月曆"
-      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join(' · ') : undefined}
+      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('，') : undefined}
       actions={<ViewSwitch current="calendar" hrefFor={ins.hrefFor} />}
       headerExtra={(
         <InsightsHeaderExtra

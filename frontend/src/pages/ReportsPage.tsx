@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorState, Icon, InlineAlert, LoadingState, Page, SectionTitle, StatTile } from '../components/ui';
+import { Button, EmptyState, ErrorState, Figures, LoadingState, Page, StatTile } from '../components/ui';
 import { useApi } from '../lib/useApi';
 import { InsightsHeaderExtra, ViewSwitch } from '../features/insights/InsightsHeader';
 import { DailyBarChart } from '../features/insights/DailyBarChart';
@@ -10,8 +10,14 @@ import { GrowthReportData, previewReport, toDayMap } from '../features/insights/
 import { useInsights } from '../features/insights/useInsights';
 
 const nf = new Intl.NumberFormat('zh-TW');
-const quietEmpty = (text: string) => (
-  <p className="py-6 text-center text-[14px] text-on-surface-variant bg-surface-container-low rounded-2xl">{text}</p>
+const quiet = (text: string) => <p className="text-[15px] text-ink-2">{text}</p>;
+
+/** Section heading with an optional ink-3 note and trailing link on the right. */
+const Heading: React.FC<{ title: string; note?: React.ReactNode; action?: React.ReactNode }> = ({ title, note, action }) => (
+  <div className="flex items-baseline justify-between gap-3">
+    <h2 className="text-[17px] text-ink">{title}</h2>
+    {(note || action) && <div className="flex items-baseline gap-3 text-[14px] text-ink-3 tabular-nums">{note}{action}</div>}
+  </div>
 );
 
 export const ReportsPage: React.FC = () => {
@@ -38,61 +44,62 @@ export const ReportsPage: React.FC = () => {
 
     return (
       <>
-        {isPreview && <InlineAlert tone="info" title="合成預覽資料">這些數字是示範用的假資料，不是真實紀錄。</InlineAlert>}
 
         {report.total_records === 0 ? (
-          <Card>
-            <EmptyState
-              icon="event_busy"
-              title={`${monthLabel}還沒有紀錄`}
-              description="保母記錄喝奶、睡眠後，這裡會整理成每天的趨勢。"
-              action={<Button variant="tonal" size="sm" icon="calendar_month" onClick={() => navigate(ins.hrefFor('calendar'))}>看月曆</Button>}
-              className="py-6"
-            />
-          </Card>
+          <EmptyState
+            icon="event_busy"
+            title={`${monthLabel}還沒有紀錄`}
+            description="保母記錄喝奶、睡眠後，這裡會整理成每天的趨勢。"
+            action={<Button variant="outline" size="sm" onClick={() => navigate(ins.hrefFor('calendar'))}>看月曆</Button>}
+            className="py-6"
+          />
         ) : (
           <>
-            <section aria-label={`${monthLabel}統計`} className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <StatTile icon="edit_note" label="紀錄" value={nf.format(report.total_records)} unit="筆" />
-              <StatTile icon="event_available" tone="success" label="有紀錄的天數" value={report.attendance_days} unit="天" />
-              <StatTile icon="water_drop" tone="secondary" label="喝奶總量" value={nf.format(report.milk_total_volume_ml)} unit="ml" />
-              <StatTile icon="bedtime" tone="tertiary" label="每段睡眠平均" value={report.nap_average_minutes > 0 ? formatMinutes(report.nap_average_minutes) : '—'} />
+            <section aria-label={`${monthLabel}統計`}>
+              <Figures>
+                <StatTile label="紀錄" value={nf.format(report.total_records)} unit="筆" />
+                <StatTile label="有紀錄的天數" value={report.attendance_days} unit="天" />
+                <StatTile label={`喝奶總量，共 ${report.milk_total_count} 次`} value={nf.format(report.milk_total_volume_ml)} unit="ml" />
+                <StatTile
+                  label="每段睡眠平均"
+                  value={report.nap_average_minutes > 0 ? formatMinutes(report.nap_average_minutes) : <span className="text-ink-3 text-[20px]">未記錄</span>}
+                />
+              </Figures>
             </section>
 
-            <Card as="section" className="flex flex-col gap-4">
-              <SectionTitle
-                title="每天喝奶量"
-                subtitle={`共 ${report.milk_total_count} 次喝奶 · ${milkDays} 天有記錄奶量`}
-              />
+            <section aria-label="每天喝奶量" className="flex flex-col gap-3">
+              <Heading title="每天喝奶量" note={milkDays > 0 ? `${milkDays} 天有奶量` : undefined} />
               {milkDays > 0
-                ? <DailyBarChart month={month} values={milk} tone="secondary" format={(v) => `${nf.format(v)} ml`} label={`${monthLabel}每天喝奶量`} />
-                : quietEmpty(report.milk_total_count > 0 ? `有 ${report.milk_total_count} 次喝奶，但沒有填寫奶量` : '這個月沒有喝奶紀錄')}
-            </Card>
+                ? <DailyBarChart month={month} values={milk} format={(v) => `${nf.format(v)} ml`} label={`${monthLabel}每天喝奶量`} />
+                : quiet(report.milk_total_count > 0 ? `有 ${report.milk_total_count} 次喝奶，但沒有填寫奶量。` : '這個月沒有喝奶紀錄。')}
+            </section>
 
-            <Card as="section" className="flex flex-col gap-4">
-              <SectionTitle title="每天睡眠時間" subtitle={`${sleepDays} 天有睡眠紀錄`} />
+            <section aria-label="每天睡眠時間" className="flex flex-col gap-3">
+              <Heading title="每天睡眠時間" note={sleepDays > 0 ? `${sleepDays} 天有睡眠紀錄` : undefined} />
               {sleepDays > 0
-                ? <DailyBarChart month={month} values={sleep} tone="tertiary" format={formatMinutes} label={`${monthLabel}每天睡眠時間`} />
-                : quietEmpty('這個月沒有睡眠紀錄')}
-            </Card>
+                ? <DailyBarChart month={month} values={sleep} format={formatMinutes} label={`${monthLabel}每天睡眠時間`} />
+                : quiet('這個月沒有睡眠紀錄。')}
+            </section>
           </>
         )}
 
-        <Card as="section" className="flex flex-col gap-4">
-          <SectionTitle
+        <section aria-label="身高體重" className="flex flex-col gap-3">
+          <Heading
             title="身高體重"
-            subtitle="所有量測紀錄，不限本月"
+            note="全部量測，不限本月"
             action={!isPreview && (
-              <Link to={`/entry?child_id=${child.id}&tab=growth`} className="h-9 px-3 -mr-1 rounded-full inline-flex items-center gap-1 text-[14px] text-primary hover:bg-primary-fixed/40">
-                <Icon name="add" size={18} />新增
+              <Link
+                to={`/entry?child_id=${child.id}&tab=growth`}
+                className="inline-block py-2.5 -my-2.5 px-1 -mx-1 text-[15px] text-accent underline underline-offset-4 decoration-accent/30 hover:decoration-accent rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                新增
               </Link>
             )}
           />
-          {growth.length > 0 ? <GrowthList items={growth} /> : quietEmpty('還沒有身高、體重或頭圍紀錄')}
-        </Card>
+          {growth.length > 0 ? <GrowthList items={growth} /> : quiet('還沒有身高、體重或頭圍紀錄。')}
+        </section>
 
-        <p className="flex gap-1.5 text-[12px] leading-relaxed text-on-surface-variant px-1">
-          <Icon name="info" size={14} className="mt-0.5" />
+        <p className="text-[13px] leading-relaxed text-ink-3">
           數字都來自托育現場的手動紀錄，不含生長曲線推算或醫療建議。
         </p>
       </>
@@ -102,7 +109,7 @@ export const ReportsPage: React.FC = () => {
   return (
     <Page
       title="月報"
-      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join(' · ') : undefined}
+      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('，') : undefined}
       actions={<ViewSwitch current="reports" hrefFor={ins.hrefFor} />}
       headerExtra={(
         <InsightsHeaderExtra

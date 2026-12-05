@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Card, Icon, useToast } from '../../components/ui';
+import { Button, Card, useToast } from '../../components/ui';
 import { liffService } from '../../lib/liff/liff';
 
 async function copyText(text: string): Promise<boolean> {
@@ -31,18 +31,15 @@ export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ u
   };
 
   return (
-    <Card className="flex flex-col gap-3 border-primary/40 bg-primary-fixed/30">
-      <div className="flex items-start gap-2">
-        <Icon name="link" size={20} className="text-primary mt-0.5" />
-        <div className="min-w-0">
-          <p className="text-[17px] text-on-surface">邀請連結已建立</p>
-          <p className="text-[13px] text-on-surface-variant">連結只會顯示這一次，請直接傳給你要邀請的保母。</p>
-        </div>
+    <Card as="section" aria-label="新的邀請連結" className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[17px] text-ink">邀請連結已建立</h2>
+        <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的保母。</p>
       </div>
-      <a href={url} className="block rounded-2xl bg-surface-container-lowest border border-surface-container-high px-3 py-2.5 text-[13px] text-on-surface-variant break-all select-all">{url}</a>
-      <div className="grid grid-cols-2 gap-2">
-        <Button icon="send" onClick={share} loading={sharing}>用 LINE 傳送</Button>
-        <Button variant="outline" icon="content_copy" onClick={copy}>複製連結</Button>
+      <a href={url} className="block border-y border-rule py-2.5 text-[14px] text-ink-2 break-all select-all">{url}</a>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={share} loading={sharing}>用 LINE 傳送</Button>
+        <Button variant="outline" onClick={copy}>複製連結</Button>
       </div>
     </Card>
   );

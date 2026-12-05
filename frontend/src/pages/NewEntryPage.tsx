@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChildAvatar, Chip, ErrorState, Icon, IconBadge, LoadingState, Page, Card, useToast, EmptyState, Button } from '../components/ui';
+import { ChildTabs, ErrorState, LoadingState, Page, useToast, EmptyState } from '../components/ui';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { cx } from '../lib/cx';
@@ -8,6 +8,10 @@ import { CATEGORIES, DailySummary, EntryCategory } from '../features/entry/categ
 import { EntrySheet, EntrySubmission } from '../features/entry/EntrySheet';
 
 interface ChildInfo { id: string; displayAlias: string }
+
+const linkClass =
+  'h-11 inline-flex items-center text-[15px] text-accent underline underline-offset-4 decoration-accent/30 hover:decoration-accent ' +
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded-control';
 
 export const NewEntryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -48,18 +52,19 @@ export const NewEntryPage: React.FC = () => {
     const s = summary.data;
     return (
       <>
-        <Card className="flex items-center gap-3">
-          <ChildAvatar name={child.displayAlias} size={44} />
-          <div className="flex-1 min-w-0">
-            <p className="text-[13px] text-on-surface-variant">{today}</p>
-            <p className="text-[17px] text-on-surface">{summary.loading ? '讀取今天的紀錄…' : `今天已記錄 ${s?.total_records ?? 0} 筆`}</p>
-          </div>
-          <Button variant="ghost" size="sm" icon="auto_stories" onClick={() => navigate(`/timeline?child_id=${child.id}`)}>看日誌</Button>
-        </Card>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p className="text-[16px] leading-7 text-ink-2">
+            {today}，{summary.loading ? <span>讀取今天的紀錄…</span> : <span>今天已記錄 {s?.total_records ?? 0} 筆</span>}
+          </p>
+          <button type="button" className={linkClass} onClick={() => navigate(`/timeline?child_id=${child.id}`)}>看日誌</button>
+        </div>
 
-        <section aria-labelledby="cat-heading" className="flex flex-col gap-3">
-          <h2 id="cat-heading" className="text-[15px] text-on-surface-variant px-1">選擇要記錄的項目</h2>
-          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <section aria-labelledby="cat-heading" className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between">
+            <h2 id="cat-heading" className="text-[17px] text-ink">要記什麼</h2>
+            <span className="text-[14px] text-ink-3">今天</span>
+          </div>
+          <ul className="divide-y divide-rule border-y border-rule">
             {CATEGORIES.map((c) => {
               const info = s && c.summary?.(s);
               return (
@@ -68,28 +73,20 @@ export const NewEntryPage: React.FC = () => {
                     type="button"
                     onClick={() => setActive(c)}
                     className={cx(
-                      'w-full h-full min-h-[104px] text-left rounded-card bg-surface-container-lowest border border-surface-container-high/70 shadow-card',
-                      'p-3.5 flex flex-col gap-2 transition-all active:scale-[0.98] hover:shadow-raised',
-                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+                      'w-full min-h-[52px] py-3 flex items-baseline gap-3 text-left hover:bg-well/60',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
                     )}
                   >
-                    <span className="flex items-start justify-between gap-2">
-                      <IconBadge icon={c.icon} tone={c.tone} />
-                      {info && <Chip tone={c.tone}>{info}</Chip>}
-                    </span>
-                    <span>
-                      <span className="block text-[17px] text-on-surface">{c.label}</span>
-                      <span className="block text-[12px] text-on-surface-variant">{c.hint}</span>
-                    </span>
+                    <span className="text-[17px] text-ink shrink-0">{c.label}</span>
+                    <span className="flex-1 min-w-0 truncate text-[14px] text-ink-3">{c.hint}</span>
+                    <span className={cx('shrink-0 text-[15px] tabular-nums', info ? 'text-ink-2' : 'text-ink-3')}>{info || ''}</span>
                   </button>
                 </li>
               );
             })}
           </ul>
+          <p className="text-[14px] leading-6 text-ink-3">也可以在 LINE 直接傳訊息給 CareLink，例如「10:30 喝奶 150ml」。</p>
         </section>
-        <p className="flex items-center gap-1.5 text-[13px] text-on-surface-variant px-1">
-          <Icon name="lightbulb" size={16} />也可以直接在 LINE 傳訊息給 CareLink，例如「10:30 喝奶 150ml」
-        </p>
       </>
     );
   };
@@ -97,15 +94,9 @@ export const NewEntryPage: React.FC = () => {
   return (
     <Page
       title="新增紀錄"
-      subtitle={child ? child.displayAlias : undefined}
+      subtitle={list.length > 1 ? undefined : child?.displayAlias}
       headerExtra={list.length > 1 ? (
-        <div className="flex gap-2 overflow-x-auto -mx-1 px-1" role="tablist" aria-label="選擇孩子">
-          {list.map((c) => (
-            <button key={c.id} role="tab" aria-selected={c.id === child?.id} onClick={() => selectChild(c.id)} className={cx('shrink-0 h-9 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-[14px] border transition', c.id === child?.id ? 'bg-primary-fixed border-primary text-on-primary-fixed-variant' : 'bg-surface-container-lowest border-surface-container-high text-on-surface')}>
-              <ChildAvatar name={c.displayAlias} size={28} />{c.displayAlias}
-            </button>
-          ))}
-        </div>
+        <ChildTabs items={list.map((c) => ({ id: c.id, name: c.displayAlias }))} value={child?.id} onChange={selectChild} />
       ) : undefined}
     >
       {body()}

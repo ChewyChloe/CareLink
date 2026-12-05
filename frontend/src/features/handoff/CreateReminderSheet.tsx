@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BottomSheet, Button, Field, IconBadge, InlineAlert, TextInput } from '../../components/ui';
+import { BottomSheet, Button, Field, InlineAlert, TextInput } from '../../components/ui';
 import { cx } from '../../lib/cx';
 import { ITEM_SUGGESTIONS } from './types';
 
@@ -46,9 +46,8 @@ export const CreateReminderSheet: React.FC<{
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={<>提醒家長準備<span className="text-on-surface-variant text-[14px] ml-2">{childName}</span></>}
-      icon={<IconBadge icon="inventory_2" tone="secondary" />}
-      footer={<Button type="submit" form="handoff-create-form" size="lg" block loading={saving} icon="send">送出提醒</Button>}
+      title={<>提醒家長準備<span className="text-ink-3 text-[15px] ml-2">{childName}</span></>}
+      footer={<Button type="submit" form="handoff-create-form" size="lg" block loading={saving}>送出提醒</Button>}
     >
       <form id="handoff-create-form" onSubmit={submit} className="flex flex-col gap-5 pt-2" noValidate>
         <Field label="用品" error={nameError}>
@@ -58,15 +57,16 @@ export const CreateReminderSheet: React.FC<{
               <div className="flex flex-wrap gap-2" aria-label="常用品項">
                 {ITEM_SUGGESTIONS.map((s) => (
                   <button key={s} type="button" aria-pressed={itemName === s} onClick={() => { setItemName(s); setNameError(''); }} className={cx(
-                    'h-9 px-3.5 rounded-full text-[14px] border transition',
-                    itemName === s ? 'bg-primary-fixed border-primary text-on-primary-fixed-variant' : 'bg-surface-container-low border-transparent text-on-surface hover:bg-surface-container-high',
+                    'min-h-[44px] px-3.5 rounded-control text-[15px] border transition-colors',
+                    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+                    itemName === s ? 'bg-accent-soft border-accent text-accent' : 'bg-paper-raised border-rule text-ink hover:bg-well',
                   )}>{s}</button>
                 ))}
               </div>
             </div>
           )}
         </Field>
-        <Field label="數量或尺寸（選填）" hint="例如：M 號一包">
+        <Field label="數量或尺寸（選填）">
           {(id) => <TextInput id={id} value={quantity} maxLength={40} onChange={(e) => setQuantity(e.target.value)} placeholder="M 號一包" />}
         </Field>
         <Field label="什麼時候提醒家長" hint="到時間會用 LINE 通知家長">

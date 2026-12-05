@@ -1,35 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BottomSheet, Button, Card, Chip, EmptyState, ErrorState, Icon, IconBadge, LoadingState, Tone } from '../../components/ui';
+import { BottomSheet, Button, EmptyState, ErrorState, Icon, LoadingState } from '../../components/ui';
 import { api } from '../../lib/api';
+import { textLink } from './TaskCard';
 import { CommerceRecommendationResult, RecommendedOption, SupplyReminder, itemTitle } from './types';
 
-const badgeTone = (b: string): Tone => (b.includes('最快') ? 'primary' : b.includes('最低') || b.includes('單價') ? 'success' : 'tertiary');
-
-const OptionCard: React.FC<{ opt: RecommendedOption }> = ({ opt }) => {
+/** One product as a line in a ruled list: what it is, price, why, and a link to the shop. */
+const OptionRow: React.FC<{ opt: RecommendedOption }> = ({ opt }) => {
   const p = opt.product;
+  const meta = [p.brand, p.merchant, p.estimatedDelivery].filter(Boolean).join('，');
   return (
-    <Card className="flex flex-col gap-3 shadow-none">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[16px] leading-6 text-on-surface">{p.productName}</p>
-          <p className="text-[13px] text-on-surface-variant mt-0.5">{[p.brand, p.merchant, p.estimatedDelivery].filter(Boolean).join(' · ')}</p>
-        </div>
-        {opt.badge && <Chip tone={badgeTone(opt.badge)}>{opt.badge}</Chip>}
+    <li className="py-3 flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[16px] leading-6 text-ink min-w-0">{p.productName}</p>
+        {opt.badge && <span className="text-[14px] text-ink-2 shrink-0">{opt.badge}</span>}
       </div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[20px] text-on-surface">NT$ {p.price}</span>
-        {p.unitPrice != null && p.unitPriceUnit && <span className="text-[13px] text-on-surface-variant">每{p.unitPriceUnit} NT$ {p.unitPrice}</span>}
-      </div>
-      {opt.reason && <p className="text-[13px] text-on-surface-variant flex gap-1.5"><Icon name="lightbulb" size={16} className="mt-0.5" />{opt.reason}</p>}
-      <a
-        href={p.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="h-11 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[15px] inline-flex items-center justify-center gap-1.5 hover:bg-primary-fixed/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        到 {p.merchant} 查看<Icon name="open_in_new" size={18} />
+      {meta && <p className="text-[14px] text-ink-2">{meta}</p>}
+      <p className="text-[16px] text-ink">
+        NT$ {p.price}
+        {p.unitPrice != null && p.unitPriceUnit && <span className="ml-2 text-[14px] text-ink-2">每{p.unitPriceUnit} NT$ {p.unitPrice}</span>}
+      </p>
+      {opt.reason && <p className="text-[14px] text-ink-2">{opt.reason}</p>}
+      <a href={p.url} target="_blank" rel="noopener noreferrer" className={`${textLink} self-start gap-1`}>
+        到 {p.merchant} 查看<Icon name="open_in_new" size={16} />
       </a>
-    </Card>
+    </li>
   );
 };
 
@@ -55,8 +49,7 @@ export const RecommendationSheet: React.FC<{ task: SupplyReminder | null; onClos
     <BottomSheet
       open
       onClose={onClose}
-      title={<>購買選項<span className="text-on-surface-variant text-[14px] ml-2">{itemTitle(task)}</span></>}
-      icon={<IconBadge icon="shopping_bag" tone="tertiary" />}
+      title={<>購買選項<span className="text-ink-3 text-[15px] ml-2">{itemTitle(task)}</span></>}
       footer={<Button variant="outline" block onClick={onClose}>關閉</Button>}
     >
       <div className="flex flex-col gap-3 pt-2">
@@ -65,10 +58,11 @@ export const RecommendationSheet: React.FC<{ task: SupplyReminder | null; onClos
           : options.length === 0 ? <EmptyState icon="search_off" title="目前找不到符合的商品" description="可以直接到常用的商店購買。" />
           : (
             <>
-              {options.map((o) => <OptionCard key={o.product.id} opt={o} />)}
-              <p className="text-[12px] text-on-surface-variant leading-relaxed flex gap-1.5 px-1">
-                <Icon name="verified_user" size={16} className="mt-0.5" />
-                <span>{state.data?.disclaimer ? `${state.data.disclaimer} ` : ''}只用品項與尺寸查詢，不會把孩子的姓名或照護紀錄給商家；CareLink 不代收款項。</span>
+              <ul className="divide-y divide-rule border-y border-rule">
+                {options.map((o) => <OptionRow key={o.product.id} opt={o} />)}
+              </ul>
+              <p className="text-[13px] text-ink-3 leading-relaxed">
+                {state.data?.disclaimer || ''}只用品項與尺寸查詢，不會把孩子的姓名或照護紀錄給商家。CareLink 不代收款項。
               </p>
             </>
           )}
