@@ -12,7 +12,7 @@ const RETRYABLE_STATUS = new Set([502, 503, 504]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function messageFor(status: number, body: any): string {
-  if (status === 401) return '登入已過期，請重新開啟 CareLink';
+  if (status === 401) return '登入已過期，請重新登入';
   if (status === 403 || status === 404) return body?.message && typeof body.message === 'string' && /[一-鿿]/.test(body.message) ? body.message : '找不到資料，或你沒有檢視權限';
   if (status === 409) return '資料已被其他人更新，請重新整理後再試';
   if (status >= 500) return '伺服器暫時無法回應，請稍後再試';

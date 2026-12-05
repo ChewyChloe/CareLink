@@ -4,6 +4,7 @@ import { InvitationsPage } from './pages/InvitationsPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Navigation } from './components/Navigation';
+import { Button, Icon, OfflineBanner, ToastProvider } from './components/ui';
 import { ChildrenPage } from './pages/ChildrenPage';
 import { NewEntryPage } from './pages/NewEntryPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -18,22 +19,30 @@ export const AppRoutes: React.FC = () => {
 
   // BrowserRouter itself and Navigate must not alter the LIFF callback URL.
   if (!liffStatus) {
-    return <main role="status" className="p-8 text-center text-sm text-on-surface-variant">正在初始化 LINE，請稍候…</main>;
+    return <Splash><p role="status">正在連線 LINE…</p></Splash>;
   }
   if (!liffStatus.isReady) {
-    return <main role="alert" className="p-8 text-center text-sm text-red-600">LINE 初始化失敗：{liffStatus.error}。請關閉此頁後重新開啟。</main>;
+    return <Splash><p role="alert" className="text-error">LINE 初始化失敗：{liffStatus.error}</p><p className="text-[14px]">請關閉此頁後，從 LINE 重新開啟 CareLink。</p></Splash>;
   }
   if (loading) {
-    return <main role="status" className="p-8 text-center text-sm text-on-surface-variant">正在確認登入狀態…</main>;
+    return <Splash><p role="status">正在確認登入狀態…</p></Splash>;
   }
 
   const preview = new URLSearchParams(window.location.search).get('preview') === 'true' || new URLSearchParams(window.location.search).get('demo') === 'true';
-  if (!user && !preview && window.location.pathname !== '/accept-invite') return <main className="p-8 pt-24"><p role="alert">{error || '請以 LINE 登入'}</p><button onClick={login}>以 LINE 登入</button></main>;
+  if (!user && !preview && window.location.pathname !== '/accept-invite') {
+    return (
+      <Splash>
+        <p role="alert">{error || '請以 LINE 帳號登入，查看寶寶今天的紀錄'}</p>
+        <Button size="lg" icon="login" onClick={login} className="mt-2">以 LINE 登入</Button>
+      </Splash>
+    );
+  }
   return (
     <BrowserRouter>
-      <div className="cl-app-root min-h-screen bg-surface">
+      <OfflineBanner />
+      <div className="min-h-screen bg-surface md:pl-24">
         <Navigation />
-        {preview && !user && <p role="status" className="fixed top-16 left-0 z-40 bg-amber-100 w-full text-center">DEMO / 合成資料</p>}
+        {preview && !user && <p role="status" className="sticky top-0 z-[35] bg-secondary-fixed text-on-secondary-container text-[13px] text-center py-1.5">展示模式：以下皆為合成資料</p>}
         <Routes>
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
@@ -54,8 +63,19 @@ export const AppRoutes: React.FC = () => {
   );
 };
 
+/** Centered brand screen for start-up, sign-in and fatal states. */
+const Splash: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <main className="min-h-screen flex flex-col items-center justify-center gap-3 px-8 text-center text-on-surface-variant">
+    <span className="w-16 h-16 rounded-[22px] bg-primary-fixed text-primary flex items-center justify-center mb-2"><Icon name="child_care" size={34} /></span>
+    <p className="text-[22px] text-on-surface">CareLink</p>
+    {children}
+  </main>
+);
+
 export const App: React.FC = () => (
   <AuthProvider>
-    <AppRoutes />
+    <ToastProvider>
+      <AppRoutes />
+    </ToastProvider>
   </AuthProvider>
 );
