@@ -158,7 +158,7 @@ model Consent {
 }
 
 model AuthSession {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   session_id  String    @unique
   user_id     String    @db.Uuid
   line_sub    String
