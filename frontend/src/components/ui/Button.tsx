@@ -6,16 +6,16 @@ type Variant = 'primary' | 'tonal' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-on-primary shadow-card hover:bg-on-primary-fixed-variant active:scale-[0.98]',
-  tonal: 'bg-primary-fixed text-on-primary-fixed-variant hover:bg-primary-fixed/70 active:scale-[0.98]',
-  outline: 'border border-outline-variant text-on-surface bg-surface-container-lowest hover:bg-surface-container-low',
-  ghost: 'text-primary hover:bg-primary-fixed/40',
-  danger: 'bg-error text-on-error hover:bg-on-error-container',
+  primary: 'bg-accent text-accent-ink hover:bg-on-primary-fixed-variant',
+  tonal: 'border border-rule bg-paper-raised text-ink hover:bg-well',
+  outline: 'border border-rule bg-paper-raised text-ink hover:bg-well',
+  ghost: 'text-accent hover:bg-well',
+  danger: 'border border-accent/40 text-accent bg-paper-raised hover:bg-accent-soft',
 };
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3.5 text-sm gap-1.5',
-  md: 'h-11 px-5 text-[15px] gap-2',
-  lg: 'h-13 min-h-[52px] px-6 text-base gap-2',
+  sm: 'h-9 px-3 text-[14px] gap-1.5',
+  md: 'h-11 px-4 text-[15px] gap-2',
+  lg: 'min-h-[48px] px-5 text-[16px] gap-2',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,9 +33,9 @@ export const Button: React.FC<ButtonProps> = ({ variant = 'primary', size = 'md'
     disabled={disabled || loading}
     aria-busy={loading || undefined}
     className={cx(
-      'inline-flex items-center justify-center rounded-full font-medium transition-all duration-150 select-none',
-      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-      'disabled:opacity-50 disabled:pointer-events-none',
+      'inline-flex items-center justify-center rounded-control whitespace-nowrap transition-colors duration-150 select-none',
+      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+      'disabled:opacity-50 disabled:cursor-not-allowed',
       variants[variant], sizes[size], block && 'w-full', className,
     )}
   >
@@ -52,9 +52,9 @@ export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> 
     title={label}
     {...rest}
     className={cx(
-      'w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors text-on-surface',
-      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
-      tone === 'soft' ? 'bg-surface-container-low hover:bg-surface-container-high' : 'hover:bg-surface-container-high',
+      'w-11 h-11 rounded-control inline-flex items-center justify-center transition-colors text-ink',
+      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+      tone === 'soft' ? 'border border-rule hover:bg-well' : 'hover:bg-well',
       className,
     )}
   >

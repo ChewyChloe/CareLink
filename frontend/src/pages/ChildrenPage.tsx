@@ -6,7 +6,7 @@ import { useApi } from '../lib/useApi';
 import { ChildCard } from '../features/home/ChildCard';
 import { RemindersSection } from '../features/home/RemindersSection';
 import { MoreLinks } from '../features/home/MoreLinks';
-import { formatToday, greetingFor } from '../features/home/greeting';
+import { formatToday } from '../features/home/greeting';
 import { DEMO_OVERVIEW, OverviewResponse } from '../features/home/types';
 
 const EMPTY_REMINDERS = { supplyTasks: [], plannedPickups: [] };
@@ -40,7 +40,7 @@ export const ChildrenPage: React.FC = () => {
     }
     return (
       <>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-8">
           {children.map((c) => <ChildCard key={c.id} child={c} />)}
         </div>
         <RemindersSection reminders={reminders} showChildName={children.length > 1} />
@@ -49,11 +49,9 @@ export const ChildrenPage: React.FC = () => {
     );
   };
 
-  const subtitle = `${formatToday(now)}${children.length > 0 ? `・${children.length} 位寶寶` : ''}`;
   return (
     <Page
-      title={greetingFor(now)}
-      subtitle={subtitle}
+      title={formatToday(now)}
       actions={!isPreview && <IconButton icon="refresh" label="重新整理" onClick={overview.reload} disabled={overview.loading} />}
     >
       {body()}

@@ -11,3 +11,4 @@ export * from './Toast';
 export * from './OfflineBanner';
 export * from './Avatar';
 export * from './StatTile';
+export * from './ChildTabs';

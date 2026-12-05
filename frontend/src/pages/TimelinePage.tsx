@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { Button, ChildAvatar, EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
+import { Button, ChildTabs, EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
 import { getTodayKey } from '../lib/calendar-utils';
-import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { CommentsSection } from '../features/timeline/CommentsSection';
 import { DateNav } from '../features/timeline/DateNav';
@@ -54,16 +53,8 @@ export function TimelinePage() {
   };
 
   const header = (
-    <div className="flex flex-col gap-3">
-      {children.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto -mx-1 px-1" role="tablist" aria-label="選擇孩子">
-          {children.map((c) => (
-            <button key={c.id} role="tab" aria-selected={c.id === child?.id} onClick={() => setParam('child_id', c.id)} className={cx('shrink-0 h-9 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-[14px] border transition', c.id === child?.id ? 'bg-primary-fixed border-primary text-on-primary-fixed-variant' : 'bg-surface-container-lowest border-surface-container-high text-on-surface')}>
-              <ChildAvatar name={c.displayAlias} size={28} />{c.displayAlias}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-1">
+      {children.length > 1 && <ChildTabs items={children.map((c) => ({ id: c.id, name: c.displayAlias }))} value={child?.id} onChange={(id) => setParam('child_id', id)} className="mb-1" />}
       <DateNav date={date} todayKey={todayKey} onChange={(d) => setParam('date', d)} />
     </div>
   );
@@ -105,7 +96,7 @@ export function TimelinePage() {
       actions={
         <>
           <IconButton icon="calendar_month" label="月曆" onClick={goCalendar} />
-          {child && canWrite && <Button size="sm" icon="add" onClick={goEntry}>記一筆</Button>}
+          {child && canWrite && <Button size="sm" onClick={goEntry}>記一筆</Button>}
         </>
       }
       headerExtra={child ? header : undefined}

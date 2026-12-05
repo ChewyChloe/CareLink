@@ -26,10 +26,10 @@ describe('insights: calendar', () => {
     await settle();
     expect(calls.some((c) => c.url === '/api/children/B/calendar?month=2026-10')).toBe(true);
     const stats = screen.getByLabelText('本月統計').textContent || '';
-    expect(stats).toMatch(/紀錄7筆/);
-    expect(stats).toMatch(/喝奶3次/);
-    expect(stats).toMatch(/睡眠3次/);
-    expect(stats).toMatch(/有紀錄的天數2天/);
+    expect(stats).toMatch(/7筆紀錄/);
+    expect(stats).toMatch(/3次喝奶/);
+    expect(stats).toMatch(/3次睡眠/);
+    expect(stats).toMatch(/2天有紀錄的天數/);
     fireEvent.click(screen.getByRole('button', { name: /10 月 2 日/ }));
     await settle();
     expect(screen.getByTestId('where').textContent).toBe('/timeline?date=2026-10-02&child_id=B');

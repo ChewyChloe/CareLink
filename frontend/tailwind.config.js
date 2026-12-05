@@ -5,6 +5,18 @@ export default {
   theme: {
     extend: {
       colors: {
+        'paper': 'rgb(var(--paper) / <alpha-value>)',
+        'paper-raised': 'rgb(var(--paper-raised) / <alpha-value>)',
+        'well': 'rgb(var(--well) / <alpha-value>)',
+        'rule': 'rgb(var(--rule) / <alpha-value>)',
+        'ink': 'rgb(var(--ink) / <alpha-value>)',
+        'ink-2': 'rgb(var(--ink-2) / <alpha-value>)',
+        'ink-3': 'rgb(var(--ink-3) / <alpha-value>)',
+        'accent': 'rgb(var(--accent) / <alpha-value>)',
+        'accent-ink': 'rgb(var(--accent-ink) / <alpha-value>)',
+        'accent-soft': 'rgb(var(--accent-soft) / <alpha-value>)',
+        'ok': 'rgb(var(--ok) / <alpha-value>)',
+        'ok-soft': 'rgb(var(--ok-soft) / <alpha-value>)',
         'background': 'rgb(var(--color-background) / <alpha-value>)',
         'error': 'rgb(var(--color-error) / <alpha-value>)',
         'error-container': 'rgb(var(--color-error-container) / <alpha-value>)',
@@ -59,6 +71,7 @@ export default {
       },
       borderRadius: {
         card: 'var(--radius-card)',
+        control: 'var(--radius-control)',
         DEFAULT: '0.25rem',
         lg: '0.5rem',
         xl: '0.75rem',

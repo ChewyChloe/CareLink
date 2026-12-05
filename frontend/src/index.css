@@ -15,8 +15,15 @@
     background-color: rgb(var(--color-background));
     color: rgb(var(--color-on-background));
     font-family: var(--font-sans);
-    font-synthesis: weight;
+    font-synthesis: none;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
+  html, body { overflow-x: clip; }
+  ::selection { background: rgb(var(--accent-soft)); color: rgb(var(--ink)); }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   /* 16px inputs stop iOS from zooming the page on focus now that pinch zoom is allowed. */
   input, select, textarea {
     font-size: max(16px, 1em);

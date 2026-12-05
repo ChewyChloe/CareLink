@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChildAvatar, Chip, ErrorState, Icon, IconBadge, LoadingState, Page, Card, useToast, EmptyState, Button } from '../components/ui';
 import { api } from '../lib/api';
@@ -18,6 +18,16 @@ export const NewEntryPage: React.FC = () => {
   const child = list.find((c) => c.id === params.get('child_id')) || list[0];
   const summary = useApi<DailySummary>(child ? `/api/children/${child.id}/summary` : null);
   const [active, setActive] = useState<EntryCategory | null>(null);
+
+  // Links like /entry?tab=growth open that category's form directly, once.
+  const tab = params.get('tab');
+  useEffect(() => {
+    if (!tab || !child) return;
+    const match = CATEGORIES.find((c) => c.key.toLowerCase().startsWith(tab.toLowerCase()));
+    if (match) setActive(match);
+    const p = new URLSearchParams(params); p.delete('tab'); setParams(p, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, child?.id]);
 
   const today = useMemo(() => new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()), []);
 

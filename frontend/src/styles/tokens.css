@@ -4,75 +4,94 @@
  * Tailwind maps every colour name in tailwind.config.js to these variables.
  */
 :root {
-  /* Brand: warm rose */
-  --color-primary: 169 51 73;              /* #a93349 */
-  --color-on-primary: 255 255 255;
-  --color-primary-container: 251 113 133;  /* #fb7185 */
-  --color-on-primary-container: 111 1 34;
-  --color-primary-fixed: 255 218 220;      /* #ffdadc soft rose */
-  --color-primary-fixed-dim: 255 178 185;
-  --color-on-primary-fixed: 64 0 16;
-  --color-on-primary-fixed-variant: 137 25 51; /* #891933 pressed */
-  --color-inverse-primary: 255 178 185;
+  /*
+   * 聯絡簿: paper, ink and one vermilion seal colour. Everything else is a tinted
+   * neutral. Category colour is gone on purpose: text and position carry meaning,
+   * the accent marks the one thing to act on, alert red is kept for health flags.
+   */
+  --paper: 247 243 236;        /* page */
+  --paper-raised: 252 250 246; /* grouped list on the page */
+  --well: 238 233 224;         /* tinted well, no border */
+  --rule: 222 214 202;         /* hairlines */
+  --ink: 40 33 29;             /* text, 14:1 on paper */
+  --ink-2: 96 85 78;           /* secondary text, 6.4:1 */
+  --ink-3: 120 108 100;        /* meta text, 4.6:1 */
+  --accent: 176 58 40;         /* 朱 seal, 5.6:1 on paper */
+  --accent-ink: 255 251 247;
+  --accent-soft: 243 225 216;  /* selected state fill */
+  --ok: 58 104 70;
+  --ok-soft: 226 234 222;
 
-  /* Secondary: honey (feeding, meals) */
-  --color-secondary: 133 83 22;
-  --color-on-secondary: 255 255 255;
-  --color-secondary-container: 255 188 118;
-  --color-on-secondary-container: 121 73 11;
-  --color-secondary-fixed: 255 220 189;
-  --color-secondary-fixed-dim: 252 185 115;
-  --color-on-secondary-fixed: 44 22 0;
-  --color-on-secondary-fixed-variant: 104 60 0;
+  /* Legacy role names, mapped onto the palette above so older screens follow it. */
+  --color-primary: var(--accent);
+  --color-on-primary: var(--accent-ink);
+  --color-primary-container: var(--accent-soft);
+  --color-on-primary-container: var(--accent);
+  --color-primary-fixed: var(--accent-soft);
+  --color-primary-fixed-dim: var(--rule);
+  --color-on-primary-fixed: var(--ink);
+  --color-on-primary-fixed-variant: 142 44 30;
+  --color-inverse-primary: var(--accent-soft);
 
-  /* Tertiary: sky (sleep, rest) */
-  --color-tertiary: 0 102 138;
-  --color-on-tertiary: 255 255 255;
-  --color-tertiary-container: 4 169 227;
-  --color-on-tertiary-container: 0 57 80;
-  --color-tertiary-fixed: 196 231 255;
-  --color-tertiary-fixed-dim: 123 208 255;
-  --color-on-tertiary-fixed: 0 30 44;
-  --color-on-tertiary-fixed-variant: 0 76 105;
+  --color-secondary: var(--ink-2);
+  --color-on-secondary: var(--paper);
+  --color-secondary-container: var(--well);
+  --color-on-secondary-container: var(--ink-2);
+  --color-secondary-fixed: var(--well);
+  --color-secondary-fixed-dim: var(--rule);
+  --color-on-secondary-fixed: var(--ink);
+  --color-on-secondary-fixed-variant: var(--ink-2);
 
-  /* Status */
-  --color-error: 186 26 26;
-  --color-on-error: 255 255 255;
-  --color-error-container: 255 218 214;
-  --color-on-error-container: 147 0 10;
-  --color-success: 46 125 50;
-  --color-on-success: 255 255 255;
-  --color-success-container: 232 245 233;
-  --color-on-success-container: 27 94 32;
+  --color-tertiary: var(--ink-2);
+  --color-on-tertiary: var(--paper);
+  --color-tertiary-container: var(--well);
+  --color-on-tertiary-container: var(--ink-2);
+  --color-tertiary-fixed: var(--well);
+  --color-tertiary-fixed-dim: var(--rule);
+  --color-on-tertiary-fixed: var(--ink);
+  --color-on-tertiary-fixed-variant: var(--ink-2);
 
-  /* Surfaces: warm milk */
-  --color-background: 251 249 245;
-  --color-on-background: 27 28 26;
-  --color-surface: 251 249 245;
-  --color-surface-bright: 251 249 245;
-  --color-surface-dim: 219 218 214;
-  --color-surface-container-lowest: 255 255 255;
-  --color-surface-container-low: 245 243 239;
-  --color-surface-container: 239 238 234;
-  --color-surface-container-high: 234 232 228;
-  --color-surface-container-highest: 228 226 222;
-  --color-surface-variant: 228 226 222;
-  --color-surface-tint: 169 51 73;
-  --color-on-surface: 27 28 26;
-  --color-on-surface-variant: 87 65 67;
-  --color-inverse-surface: 48 49 46;
-  --color-inverse-on-surface: 242 240 237;
-  --color-outline: 138 113 115;
-  --color-outline-variant: 222 191 193;
+  --color-error: var(--accent);
+  --color-on-error: var(--accent-ink);
+  --color-error-container: var(--accent-soft);
+  --color-on-error-container: 142 44 30;
+  --color-success: var(--ok);
+  --color-on-success: var(--paper);
+  --color-success-container: var(--ok-soft);
+  --color-on-success-container: var(--ok);
 
-  /* Typography: jf open 粉圓 (Huninn) everywhere, one weight; hierarchy comes from size and colour */
+  --color-background: var(--paper);
+  --color-on-background: var(--ink);
+  --color-surface: var(--paper);
+  --color-surface-bright: var(--paper-raised);
+  --color-surface-dim: var(--rule);
+  --color-surface-container-lowest: var(--paper-raised);
+  --color-surface-container-low: var(--well);
+  --color-surface-container: var(--well);
+  --color-surface-container-high: var(--rule);
+  --color-surface-container-highest: var(--rule);
+  --color-surface-variant: var(--well);
+  --color-surface-tint: var(--accent);
+  --color-on-surface: var(--ink);
+  --color-on-surface-variant: var(--ink-2);
+  --color-inverse-surface: var(--ink);
+  --color-inverse-on-surface: var(--paper);
+  --color-outline: var(--ink-3);
+  --color-outline-variant: var(--rule);
+
+  /* jf open 粉圓 (Huninn) everywhere. It has one weight: hierarchy is size and ink. */
   --font-sans: 'Huninn', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
 
-  /* Shape and depth */
-  --radius-card: 1.25rem;
-  --shadow-card: 0 4px 20px -2px rgb(251 113 133 / 0.08), 0 2px 6px -1px rgb(0 0 0 / 0.03);
-  --shadow-raised: 0 10px 25px -3px rgb(251 113 133 / 0.14), 0 4px 6px -2px rgb(0 0 0 / 0.05);
+  /* Shape and depth: one radius per level, no shadows; hairlines do the separating. */
+  --radius-card: 0.75rem;
+  --radius-control: 0.625rem;
+  --shadow-card: none;
+  --shadow-raised: 0 1px 2px rgb(40 33 29 / 0.06);
+  --shadow-sheet: 0 -1px 0 rgb(var(--rule)), 0 -8px 24px rgb(40 33 29 / 0.08);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Layout */
-  --bottom-nav-height: 4rem;
+  --bottom-nav-height: 3.5rem;
 }

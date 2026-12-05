@@ -13,8 +13,8 @@ describe('home', () => {
     mockFetch(() => json({ children: [child], reminders: { supplyTasks: [], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER' }] } });
     await settleAll();
-    expect(screen.getByRole('button', { name: /今日日誌/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /新增紀錄/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /看今天的日誌/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /記一筆/ })).toBeInTheDocument();
     expect(text()).toMatch(/今天沒有備品或接送提醒/);
     expect(text()).not.toMatch(/今日提醒/);
     expect(text()).not.toMatch(/照護邀請/); // guardian-only entry
@@ -24,7 +24,7 @@ describe('home', () => {
     mockFetch(() => json({ children: [{ ...child, role: 'GUARDIAN', scopes: ['CARE_READ'] }], reminders: { supplyTasks: [{ id: 't', childId: 'B', childName: '合成 B', itemName: '尿布', status: 'PENDING' }], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'GUARDIAN' }] } });
     await settleAll();
-    expect(screen.queryByRole('button', { name: /新增紀錄/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /記一筆/ })).toBeNull();
     expect(text()).toMatch(/今日提醒/);
     expect(text()).toMatch(/尿布/);
     expect(text()).toMatch(/照護邀請/);

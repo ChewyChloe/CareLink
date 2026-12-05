@@ -1,17 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Card, ChoiceChips, Icon, InlineAlert, SectionTitle, Skeleton, TextArea } from '../../components/ui';
+import { Button, ChoiceChips, InlineAlert, Skeleton, TextArea } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { cx } from '../../lib/cx';
 import type { GuardianNote } from './types';
 
 const TYPES = [
-  { value: 'COMMENT', label: '一般留言', icon: 'chat' },
-  { value: 'PICKUP_NOTE', label: '接送叮嚀', icon: 'directions_walk' },
+  { value: 'COMMENT', label: '留言' },
+  { value: 'PICKUP_NOTE', label: '接送叮嚀' },
 ] as const;
 type NoteType = (typeof TYPES)[number]['value'];
 const typeLabel = (t: string) => TYPES.find((x) => x.value === t)?.label || '留言';
 
-const QUICK = ['謝謝老師照顧！', '今天會晚一點接', '已放備用衣物在包包', '晚餐前請不要再喝奶'];
+const QUICK = ['謝謝照顧', '今天會晚一點接', '已放備用衣物在包包', '晚餐前請不要再喝奶'];
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
@@ -76,30 +75,29 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
       : '保存成功後才會清空文字；這裡不代表 LINE 已送達或保母已讀。';
 
   return (
-    <Card as="section" aria-labelledby="comments-title" className="flex flex-col gap-4">
-      <div id="comments-title"><SectionTitle title="家長留言" subtitle="給保母的話與接送叮嚀，雙方都看得到" /></div>
+    <section aria-labelledby="comments-title" className="flex flex-col gap-3">
+      <h2 id="comments-title" className="text-[17px] text-ink">給保母的話</h2>
 
       {loading ? (
         <div className="flex flex-col gap-2" role="status"><span className="sr-only">留言載入中…</span><Skeleton className="h-16" /></div>
       ) : loadError ? (
         <InlineAlert tone="error">{loadError}</InlineAlert>
       ) : notes.length > 0 ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-rule border-y border-rule">
           {notes.map((n) => (
-            <li key={n.id} className="rounded-2xl bg-surface-container-low p-3">
-              <p className="flex items-center gap-1.5 text-[12px] text-on-surface-variant">
-                <Icon name={n.instruction_type === 'PICKUP_NOTE' ? 'directions_walk' : 'chat'} size={14} />
-                {typeLabel(n.instruction_type)} · {n.author_user_id === userId ? '你' : '家長'} · {when(n.created_at)}
+            <li key={n.id} className="py-3">
+              <p className="text-[16px] leading-relaxed text-ink whitespace-pre-wrap break-words">{n.content}</p>
+              <p className="mt-1 text-[13px] text-ink-3">
+                {n.author_user_id === userId ? '你' : '家長'}寫的{typeLabel(n.instruction_type)}，{when(n.created_at)}
               </p>
-              <p className="mt-1 text-[15px] leading-relaxed text-on-surface whitespace-pre-wrap break-words">{n.content}</p>
             </li>
           ))}
         </ul>
       ) : !isPreview ? (
-        <p className="text-[14px] text-on-surface-variant">還沒有留言。</p>
+        <p className="text-[14px] text-ink-3">還沒有留言。</p>
       ) : null}
 
-      <div className={cx('flex flex-col gap-3', notes.length > 0 && 'pt-3 border-t border-surface-container-high')}>
+      <div className={'flex flex-col gap-3'}>
         {canComment && <ChoiceChips label="留言類型" columns={2} value={type} options={TYPES.map((t) => ({ ...t }))} onChange={setType} />}
         <TextArea
           aria-label="留言內容"
@@ -112,7 +110,7 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
         {canComment && (
           <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5" aria-label="快速插入">
             {QUICK.map((q) => (
-              <button key={q} type="button" onClick={() => insert(q)} disabled={saving} className="shrink-0 h-9 px-3 rounded-full border border-outline-variant text-[13px] text-on-surface bg-surface-container-lowest hover:bg-surface-container-low">
+              <button key={q} type="button" onClick={() => insert(q)} disabled={saving} className="shrink-0 h-9 px-3 rounded-control border border-rule text-[14px] text-ink-2 bg-paper-raised hover:bg-well">
                 {q}
               </button>
             ))}
@@ -121,12 +119,12 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
         {saveError && <InlineAlert tone="error">{saveError}</InlineAlert>}
         {feedback && <InlineAlert tone="success">{feedback}</InlineAlert>}
         <div className="flex items-center gap-3">
-          <p className="flex-1 text-[12px] leading-relaxed text-outline">{hint}</p>
-          <Button icon={isPreview ? 'lock' : 'send'} loading={saving} disabled={!canComment || saving || !text.trim()} onClick={save}>
+          <p className="flex-1 text-[13px] leading-relaxed text-ink-3">{hint}</p>
+          <Button loading={saving} disabled={!canComment || saving || !text.trim()} onClick={save}>
             {isPreview ? '預覽不可保存' : saving ? '保存中…' : '保存留言'}
           </Button>
         </div>
       </div>
-    </Card>
+    </section>
   );
 };

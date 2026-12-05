@@ -3,8 +3,8 @@ import { cx } from '../../lib/cx';
 import { Icon } from './Icon';
 
 const inputBase =
-  'w-full rounded-2xl bg-surface-container-low border border-transparent px-4 h-12 text-on-surface placeholder:text-outline ' +
-  'focus:outline-none focus:border-primary focus:bg-surface-container-lowest focus:ring-4 focus:ring-primary/10 transition';
+  'w-full rounded-control bg-paper-raised border border-rule px-3.5 h-12 text-ink placeholder:text-ink-3 ' +
+  'focus:outline focus:outline-2 focus:outline-offset-0 focus:outline-accent focus:border-transparent';
 
 export const Field: React.FC<{ label: string; hint?: string; error?: string; children: (id: string) => React.ReactNode; className?: string }> = ({ label, hint, error, children, className }) => {
   const id = useId();
@@ -45,9 +45,9 @@ export function ChoiceChips<T extends string>({ value, options, onChange, label,
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cx(
-              'min-h-[48px] px-2 rounded-2xl border text-[14px] flex items-center justify-center gap-1.5 transition-all',
+              'min-h-[44px] px-2 rounded-control border text-[15px] flex items-center justify-center gap-1.5 transition-colors',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
-              on ? 'bg-primary-fixed border-primary text-on-primary-fixed-variant' : 'bg-surface-container-low border-transparent text-on-surface hover:bg-surface-container-high',
+              on ? 'bg-accent-soft border-accent text-accent' : 'bg-paper-raised border-rule text-ink hover:bg-well',
             )}
           >
             {o.icon && <Icon name={o.icon} size={18} />}
@@ -69,12 +69,12 @@ export const NumberStepper: React.FC<{ id?: string; value: string; onChange: (v:
   };
   return (
     <div className="flex items-center gap-2">
-      <button type="button" aria-label="減少" onClick={() => set((Number.isFinite(n) ? n : 0) - step)} className="w-12 h-12 rounded-2xl bg-surface-container-low text-on-surface hover:bg-surface-container-high flex items-center justify-center"><Icon name="remove" /></button>
+      <button type="button" aria-label="減少" onClick={() => set((Number.isFinite(n) ? n : 0) - step)} className="w-12 h-12 rounded-control border border-rule bg-paper-raised text-ink hover:bg-well flex items-center justify-center"><Icon name="remove" /></button>
       <div className="relative flex-1">
         <input id={id} inputMode={decimals ? 'decimal' : 'numeric'} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} className={cx(inputBase, 'text-center text-[20px] pr-12')} />
         {unit && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[14px] pointer-events-none">{unit}</span>}
       </div>
-      <button type="button" aria-label="增加" onClick={() => set((Number.isFinite(n) ? n : 0) + step)} className="w-12 h-12 rounded-2xl bg-surface-container-low text-on-surface hover:bg-surface-container-high flex items-center justify-center"><Icon name="add" /></button>
+      <button type="button" aria-label="增加" onClick={() => set((Number.isFinite(n) ? n : 0) + step)} className="w-12 h-12 rounded-control border border-rule bg-paper-raised text-ink hover:bg-well flex items-center justify-center"><Icon name="add" /></button>
     </div>
   );
 };

@@ -19,7 +19,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div className="fixed left-0 right-0 top-[calc(env(safe-area-inset-top)+12px)] z-[80] flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={cx(
-            'pointer-events-auto max-w-sm w-fit flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] shadow-raised animate-[sheetUp_200ms_ease-out]',
+            'pointer-events-auto max-w-sm w-fit flex items-center gap-2 rounded-control px-4 py-2.5 text-[14px] animate-[sheetUp_200ms_var(--ease-out)]',
             t.tone === 'error' ? 'bg-error text-on-error' : 'bg-inverse-surface text-inverse-on-surface',
           )}>
             <Icon name={t.tone === 'error' ? 'error' : t.tone === 'info' ? 'info' : 'check_circle'} size={18} />

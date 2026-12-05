@@ -29,7 +29,7 @@ const META: Record<string, Meta> = {
 export const eventMeta = (type: string): Meta => META[type] || { label: '紀錄', icon: 'edit_note', tone: 'neutral' };
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v).trim());
-const join = (...parts: unknown[]) => parts.map(str).filter(Boolean).join(' · ');
+const join = (...parts: unknown[]) => parts.map(str).filter(Boolean).join('，');
 
 const MILK: Record<string, string> = { FORMULA: '配方奶', BREAST_MILK: '母乳', OTHER: '其他' };
 const DIAPER: Record<string, string> = { WET: '尿濕', SOILED: '便便', MIXED: '尿＋便', DRY: '乾爽' };

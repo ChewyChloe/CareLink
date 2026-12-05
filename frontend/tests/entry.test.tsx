@@ -62,3 +62,14 @@ describe('new entry', () => {
     expect(within(dialog).getByText(/還沒儲存/)).toBeInTheDocument();
   });
 });
+
+describe('deep link', () => {
+  it('?tab=growth opens the growth form', async () => {
+    const { mockFetch, json, renderPage } = await import('./utils');
+    const { NewEntryPage } = await import('../src/pages/NewEntryPage');
+    const { screen, waitFor } = await import('@testing-library/react');
+    mockFetch((url) => json(url === '/api/children' ? [{ id: 'B', displayAlias: '合成 B' }] : { total_records: 0 }));
+    renderPage(<NewEntryPage />, { path: '/entry?child_id=B&tab=growth', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER', scopes: ['CARE_WRITE'] }] } });
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/頭圍/));
+  });
+});

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, EmptyState, ErrorState, LoadingState, SectionTitle, useToast } from '../../components/ui';
+import { Button, EmptyState, ErrorState, LoadingState, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { confirmedSummary } from '../../lib/confirmed-summary';
 import { useApi } from '../../lib/useApi';
@@ -87,17 +87,17 @@ export const DayLog: React.FC<{
         <ReadReceipt asGuardian={asGuardian} viewed={Boolean(status?.viewed)} viewedAt={status?.viewed_at} receipt={receipt} onRetry={sendReceipt} />
       )}
 
-      <Card as="section" aria-labelledby="timeline-title" className="flex flex-col gap-4">
-        <div id="timeline-title">
-          <SectionTitle title="時間軸" subtitle={items.length ? `${items.length} 筆紀錄，最新的在上面` : undefined} />
-        </div>
+      <section aria-labelledby="timeline-title" className="flex flex-col gap-2">
+        <h2 id="timeline-title" className="flex items-baseline justify-between text-[17px] text-ink">
+          紀錄{items.length > 0 && <span className="text-[14px] text-ink-3">{items.length} 筆，新的在上</span>}
+        </h2>
         {items.length === 0 ? (
           <EmptyState
             icon="edit_calendar"
             title={isToday ? '今天還沒有已確認的紀錄' : '這天沒有已確認的紀錄'}
             description={canWrite ? '可以手動記一筆，或在 LINE 傳訊息給 CareLink 整理。' : '保母記錄並確認後，會出現在這裡。'}
-            action={canWrite ? <Button icon="add" onClick={onAdd}>記一筆</Button> : undefined}
-            className="py-6"
+            action={canWrite ? <Button onClick={onAdd}>記一筆</Button> : undefined}
+            className="py-8 border-y border-rule"
           />
         ) : (
           <EventList
@@ -108,7 +108,8 @@ export const DayLog: React.FC<{
             onVoid={(it) => setEditing({ item: it, action: 'VOID' })}
           />
         )}
-      </Card>
+        {isPreview && <p className="text-[13px] text-ink-3">摘要依上面的合成紀錄計算。</p>}
+      </section>
 
       <CorrectionSheet editing={editing} onClose={() => setEditing(null)} onSaved={onSaved} />
       {!isPreview && <HistorySheet item={historyOf} onClose={() => setHistoryOf(null)} />}

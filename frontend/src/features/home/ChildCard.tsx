@@ -1,71 +1,38 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, ChildAvatar, Chip, Icon, IconBadge, Tone } from '../../components/ui';
-import { cx } from '../../lib/cx';
+import { Button } from '../../components/ui';
 import type { ChildOverviewItem } from './types';
 
-const statusTone = (s: string): { tone: Tone; icon: string } => {
-  if (s.includes('照護中')) return { tone: 'success', icon: 'favorite' };
-  if (s.includes('已完成')) return { tone: 'tertiary', icon: 'home' };
-  return { tone: 'neutral', icon: 'schedule' };
-};
+const linkClass =
+  'h-11 inline-flex items-center text-[15px] text-accent underline underline-offset-4 decoration-accent/30 hover:decoration-accent ' +
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded-control';
 
-interface Shortcut { label: string; icon: string; tone: Tone; to: string }
-
+/** One child's day in a sentence, with the two things people do next and two quieter links. */
 export const ChildCard: React.FC<{ child: ChildOverviewItem }> = ({ child }) => {
   const navigate = useNavigate();
   const q = `?child_id=${encodeURIComponent(child.id)}`;
   const canWrite = child.scopes?.includes('CARE_WRITE');
-  const shortcuts: Shortcut[] = [
-    { label: '今日日誌', icon: 'auto_stories', tone: 'primary', to: `/timeline${q}` },
-    ...(canWrite ? [{ label: '新增紀錄', icon: 'add_circle', tone: 'secondary' as Tone, to: `/entry${q}` }] : []),
-    { label: '日曆', icon: 'calendar_month', tone: 'tertiary', to: `/calendar${q}` },
-    { label: '報表', icon: 'bar_chart', tone: 'success', to: `/reports${q}` },
-  ];
-  const status = statusTone(child.todayCareStatus);
+  const n = child.todayRecordCount;
+  const status = child.todayCareStatus.replace(/^今日/, "");
+  const day = n > 0 ? `${status}，今天記了 ${n} 筆。` : `${status}，今天還沒有紀錄。`;
 
   return (
-    <Card as="article" padded={false} aria-label={child.nickname} className="overflow-hidden">
-      <div className="p-4 flex items-start gap-3">
-        <ChildAvatar name={child.nickname} src={child.avatarUrl} size={56} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h2 className="text-[19px] leading-7 text-on-surface truncate">{child.nickname}</h2>
-            {child.ageText && <span className="text-[13px] text-on-surface-variant shrink-0">{child.ageText}</span>}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <Chip tone={status.tone} icon={status.icon}>{child.todayCareStatus}</Chip>
-            {child.pendingHandoffCount > 0 && <Chip tone="secondary" icon="notifications">{child.pendingHandoffCount} 項提醒</Chip>}
-          </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[26px] leading-8 text-primary tabular-nums">{child.todayRecordCount}</p>
-          <p className="text-[12px] text-on-surface-variant">今日紀錄</p>
-        </div>
+    <article aria-label={child.nickname} className="flex flex-col gap-3">
+      <header className="flex items-baseline gap-3">
+        <h2 className="text-[26px] leading-9 text-ink">{child.nickname}</h2>
+        {child.ageText && <span className="text-[15px] text-ink-2">{child.ageText}</span>}
+      </header>
+      <div className="text-[16px] leading-7 text-ink-2">
+        <p>{day}</p>
+        {child.latestEventText && <p>最近一筆是 {child.latestEventText}。</p>}
+        {child.pendingHandoffCount > 0 && <p className="text-accent">交班有 {child.pendingHandoffCount} 項等處理。</p>}
       </div>
-
-      <div className="mx-4 mb-3 flex items-center gap-2 rounded-2xl bg-surface-container-low px-3 py-2.5 text-[14px] min-w-0">
-        <Icon name="history" size={18} className="text-on-surface-variant" />
-        {child.latestEventText ? (
-          <p className="truncate text-on-surface"><span className="text-on-surface-variant">最近 </span>{child.latestEventText}</p>
-        ) : (
-          <p className="truncate text-on-surface-variant">今天還沒有紀錄</p>
-        )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Button variant="outline" onClick={() => navigate(`/timeline${q}`)}>看今天的日誌</Button>
+        {canWrite && <Button variant="outline" onClick={() => navigate(`/entry${q}`)}>記一筆</Button>}
+        <button type="button" className={linkClass} onClick={() => navigate(`/calendar${q}`)}>月曆</button>
+        <button type="button" className={linkClass} onClick={() => navigate(`/reports${q}`)}>月報</button>
       </div>
-
-      <nav aria-label={`${child.nickname}的功能`} className={cx('grid border-t border-surface-container-high/70', shortcuts.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
-        {shortcuts.map((s) => (
-          <button
-            key={s.label}
-            type="button"
-            onClick={() => navigate(s.to)}
-            className="min-h-[72px] flex flex-col items-center justify-center gap-1 py-2.5 transition-colors hover:bg-surface-container-low active:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-          >
-            <IconBadge icon={s.icon} tone={s.tone} size="sm" />
-            <span className="text-[13px] text-on-surface">{s.label}</span>
-          </button>
-        ))}
-      </nav>
-    </Card>
+    </article>
   );
 };
