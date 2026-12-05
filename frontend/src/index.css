@@ -1,17 +1,25 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html, body {
-    width: 100vw;
+    width: 100%;
     margin: 0;
     padding: 0;
   }
   body {
     overscroll-behavior: none;
-    background-color: #fbf9f5;
-    color: #1b1c1a;
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-on-background));
+    font-family: var(--font-sans);
+    font-synthesis: weight;
+  }
+  /* 16px inputs stop iOS from zooming the page on focus now that pinch zoom is allowed. */
+  input, select, textarea {
+    font-size: max(16px, 1em);
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);

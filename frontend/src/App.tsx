@@ -18,20 +18,20 @@ export const AppRoutes: React.FC = () => {
 
   // BrowserRouter itself and Navigate must not alter the LIFF callback URL.
   if (!liffStatus) {
-    return <main role="status" className="p-8 text-center text-sm text-[#574143]">正在初始化 LINE，請稍候…</main>;
+    return <main role="status" className="p-8 text-center text-sm text-on-surface-variant">正在初始化 LINE，請稍候…</main>;
   }
   if (!liffStatus.isReady) {
     return <main role="alert" className="p-8 text-center text-sm text-red-600">LINE 初始化失敗：{liffStatus.error}。請關閉此頁後重新開啟。</main>;
   }
   if (loading) {
-    return <main role="status" className="p-8 text-center text-sm text-[#574143]">正在確認登入狀態…</main>;
+    return <main role="status" className="p-8 text-center text-sm text-on-surface-variant">正在確認登入狀態…</main>;
   }
 
   const preview = new URLSearchParams(window.location.search).get('preview') === 'true' || new URLSearchParams(window.location.search).get('demo') === 'true';
   if (!user && !preview && window.location.pathname !== '/accept-invite') return <main className="p-8 pt-24"><p role="alert">{error || '請以 LINE 登入'}</p><button onClick={login}>以 LINE 登入</button></main>;
   return (
     <BrowserRouter>
-      <div className="cl-app-root min-h-screen bg-[#fbf9f5]">
+      <div className="cl-app-root min-h-screen bg-surface">
         <Navigation />
         {preview && !user && <p role="status" className="fixed top-16 left-0 z-40 bg-amber-100 w-full text-center">DEMO / 合成資料</p>}
         <Routes>

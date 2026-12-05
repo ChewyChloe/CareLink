@@ -82,7 +82,7 @@ export function ContractPage() {
   };
 
   return (
-    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-[#fbf9f5]">
+    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-surface">
       <div className="flex flex-col w-full gap-4">
         {allowDevFallback && <p role="status">DEMO / 合成資料</p>}
         {/* Top Header */}
@@ -110,13 +110,13 @@ export function ContractPage() {
         ) : contract ? (
           <>
             {/* Primary Contract Card */}
-            <section className="w-full bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-[#eae8e4] flex flex-col gap-4">
+            <section className="w-full bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-surface-container-high flex flex-col gap-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-[#fb7185]/15 text-[#a93349] text-xs font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary text-xs font-bold">
                     目前契約
                   </span>
-                  <h2 className="text-base font-bold text-[#1b1c1a]">
+                  <h2 className="text-base font-bold text-on-surface">
                     日間托育服務契約書
                   </h2>
                 </div>
@@ -126,22 +126,22 @@ export function ContractPage() {
               </div>
 
               {/* Terms Details Grid */}
-              <div className="p-4 rounded-xl bg-[#f7f5f0] text-xs text-[#574143] flex flex-col gap-2.5">
-                <div className="flex justify-between items-center py-1 border-b border-[#eae8e4]/60">
+              <div className="p-4 rounded-xl bg-surface-container-low text-xs text-on-surface-variant flex flex-col gap-2.5">
+                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
                   <span className="text-stone-500">受託幼兒</span>
                   <strong className="text-stone-900 font-semibold text-sm">{contract.child_alias}</strong>
                 </div>
-                <div className="flex justify-between items-center py-1 border-b border-[#eae8e4]/60">
+                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
                   <span className="text-stone-500">托育人員 / 機構</span>
                   <strong className="text-stone-900 font-semibold">{contract.caregiver_name}</strong>
                 </div>
-                <div className="flex justify-between items-center py-1 border-b border-[#eae8e4]/60">
+                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
                   <span className="text-stone-500">約定托育時間</span>
-                  <strong className="text-stone-900 font-bold text-sm text-[#a93349]">
+                  <strong className="text-stone-900 font-bold text-sm text-primary">
                     {contract.scheduled_start} – {contract.scheduled_end}
                   </strong>
                 </div>
-                <div className="flex justify-between items-center py-1 border-b border-[#eae8e4]/60">
+                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
                   <span className="text-stone-500">常規月費</span>
                   <strong className="text-stone-900 font-semibold">
                     NT$ {contract.base_monthly_amount.toLocaleString()} / 月
@@ -149,7 +149,7 @@ export function ContractPage() {
                 </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-stone-500">逾時計費標準</span>
-                  <strong className="text-[#a93349] font-bold text-sm">
+                  <strong className="text-primary font-bold text-sm">
                     每 {contract.overtime_unit_minutes} 分鐘 NT$ {contract.overtime_unit_price} (不足以一單位計)
                   </strong>
                 </div>

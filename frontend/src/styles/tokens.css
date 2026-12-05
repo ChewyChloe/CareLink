@@ -1,65 +1,78 @@
+/*
+ * CareLink design tokens — the single source of truth.
+ * Colours are RGB channels so Tailwind opacity modifiers work: bg-primary/20.
+ * Tailwind maps every colour name in tailwind.config.js to these variables.
+ */
 :root {
-  /* Tender Bloom Design System Palette */
-  --cl-bg: #fbf9f5;
-  --cl-surface: #ffffff;
-  --cl-surface-soft: #f5f3ef;
-  --cl-surface-container: #efeeea;
-  --cl-surface-container-high: #eae8e4;
-  --cl-surface-container-highest: #e4e2de;
-  --cl-surface-dim: #dbdad6;
-  
-  --cl-text: #1b1c1a;
-  --cl-text-secondary: #574143;
-  --cl-text-muted: #8a7173;
-  --cl-border: rgba(222, 191, 193, 0.45);
-  --cl-border-subtle: #eae8e4;
+  /* Brand: warm rose */
+  --color-primary: 169 51 73;              /* #a93349 */
+  --color-on-primary: 255 255 255;
+  --color-primary-container: 251 113 133;  /* #fb7185 */
+  --color-on-primary-container: 111 1 34;
+  --color-primary-fixed: 255 218 220;      /* #ffdadc soft rose */
+  --color-primary-fixed-dim: 255 178 185;
+  --color-on-primary-fixed: 64 0 16;
+  --color-on-primary-fixed-variant: 137 25 51; /* #891933 pressed */
+  --color-inverse-primary: 255 178 185;
 
-  --cl-primary: #a93349;
-  --cl-primary-hover: #891933;
-  --cl-primary-container: #fb7185;
-  --cl-primary-soft: #ffdadc;
-  --cl-on-primary: #ffffff;
-  --cl-on-primary-container: #6f0122;
+  /* Secondary: honey (feeding, meals) */
+  --color-secondary: 133 83 22;
+  --color-on-secondary: 255 255 255;
+  --color-secondary-container: 255 188 118;
+  --color-on-secondary-container: 121 73 11;
+  --color-secondary-fixed: 255 220 189;
+  --color-secondary-fixed-dim: 252 185 115;
+  --color-on-secondary-fixed: 44 22 0;
+  --color-on-secondary-fixed-variant: 104 60 0;
 
-  --cl-secondary: #855316;
-  --cl-secondary-container: #ffbc76;
-  --cl-secondary-soft: #ffdcbd;
-  --cl-on-secondary: #ffffff;
-  --cl-on-secondary-container: #79490b;
+  /* Tertiary: sky (sleep, rest) */
+  --color-tertiary: 0 102 138;
+  --color-on-tertiary: 255 255 255;
+  --color-tertiary-container: 4 169 227;
+  --color-on-tertiary-container: 0 57 80;
+  --color-tertiary-fixed: 196 231 255;
+  --color-tertiary-fixed-dim: 123 208 255;
+  --color-on-tertiary-fixed: 0 30 44;
+  --color-on-tertiary-fixed-variant: 0 76 105;
 
-  --cl-tertiary: #00668a;
-  --cl-tertiary-container: #04a9e3;
-  --cl-tertiary-soft: #c4e7ff;
-  --cl-on-tertiary: #ffffff;
-  --cl-on-tertiary-container: #003950;
+  /* Status */
+  --color-error: 186 26 26;
+  --color-on-error: 255 255 255;
+  --color-error-container: 255 218 214;
+  --color-on-error-container: 147 0 10;
+  --color-success: 46 125 50;
+  --color-on-success: 255 255 255;
+  --color-success-container: 232 245 233;
+  --color-on-success-container: 27 94 32;
 
-  --cl-danger: #ba1a1a;
-  --cl-danger-soft: #ffdad6;
-  --cl-warning: #855316;
-  --cl-warning-soft: #ffdcbd;
+  /* Surfaces: warm milk */
+  --color-background: 251 249 245;
+  --color-on-background: 27 28 26;
+  --color-surface: 251 249 245;
+  --color-surface-bright: 251 249 245;
+  --color-surface-dim: 219 218 214;
+  --color-surface-container-lowest: 255 255 255;
+  --color-surface-container-low: 245 243 239;
+  --color-surface-container: 239 238 234;
+  --color-surface-container-high: 234 232 228;
+  --color-surface-container-highest: 228 226 222;
+  --color-surface-variant: 228 226 222;
+  --color-surface-tint: 169 51 73;
+  --color-on-surface: 27 28 26;
+  --color-on-surface-variant: 87 65 67;
+  --color-inverse-surface: 48 49 46;
+  --color-inverse-on-surface: 242 240 237;
+  --color-outline: 138 113 115;
+  --color-outline-variant: 222 191 193;
 
-  --cl-radius-sm: 8px;
-  --cl-radius-md: 12px;
-  --cl-radius-lg: 16px;
-  --cl-radius-xl: 24px;
-  --cl-radius-pill: 9999px;
+  /* Typography: jf open 粉圓 (Huninn) everywhere, one weight; hierarchy comes from size and colour */
+  --font-sans: 'Huninn', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
 
-  --cl-space-1: 4px;
-  --cl-space-2: 8px;
-  --cl-space-3: 12px;
-  --cl-space-4: 16px;
-  --cl-space-6: 24px;
-  --cl-space-8: 32px;
+  /* Shape and depth */
+  --radius-card: 1.25rem;
+  --shadow-card: 0 4px 20px -2px rgb(251 113 133 / 0.08), 0 2px 6px -1px rgb(0 0 0 / 0.03);
+  --shadow-raised: 0 10px 25px -3px rgb(251 113 133 / 0.14), 0 4px 6px -2px rgb(0 0 0 / 0.05);
 
-  --cl-display: 1.875rem; /* 30px */
-  --cl-title: 1.375rem;   /* 22px */
-  --cl-subtitle: 1.125rem;/* 18px */
-  --cl-body: 0.9375rem;   /* 15px */
-  --cl-caption: 0.8125rem;/* 13px */
-  --cl-label-sm: 0.6875rem;/* 11px */
-
-  --cl-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --cl-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
-  --cl-shadow-card: 0 4px 20px -2px rgba(251, 113, 133, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
-  --cl-shadow-hover: 0 10px 25px -3px rgba(251, 113, 133, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  /* Layout */
+  --bottom-nav-height: 4rem;
 }

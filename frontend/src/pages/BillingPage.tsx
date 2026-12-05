@@ -123,7 +123,7 @@ export function BillingPage() {
 
   if (loading) {
     return (
-      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-[#fbf9f5]">
+      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-surface">
         <div className="p-8 text-center text-xs text-stone-500 bg-white rounded-2xl shadow-sm border border-stone-100">
           正在核對 100% 確定性計費引擎結算單…
         </div>
@@ -134,7 +134,7 @@ export function BillingPage() {
   if (!error && !settlement) return <main className="p-8 pt-24">尚無費用結算資料。</main>;
   if (error || !settlement) {
     return (
-      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-[#fbf9f5]">
+      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-surface">
         <div className="p-4 rounded-xl bg-red-50 text-red-700 text-xs shadow-sm">
           {error || '找不到結算單資料'}
         </div>
@@ -147,7 +147,7 @@ export function BillingPage() {
   const blockingReason = settlement.blocking_reasons?.[0]?.reason || '缺少有效接回紀錄，暫無法完成計算。';
 
   return (
-    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-[#fbf9f5]">
+    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-surface">
       <div className="flex flex-col w-full gap-4">
         {allowDevFallback && <p role="status">DEMO / 合成資料</p>}
         {/* Top Header */}
@@ -164,17 +164,17 @@ export function BillingPage() {
           <button
             type="button"
             onClick={() => navigate(targetChildId ? `/contract?child_id=${targetChildId}` : '/contract')}
-            className="text-xs font-semibold text-[#a93349] hover:underline"
+            className="text-xs font-semibold text-primary hover:underline"
           >
             目前契約 ↗
           </button>
         </div>
 
         {/* 1. Top Hero: 2026 年 9 月 本月托育費 */}
-        <section className="w-full bg-gradient-to-br from-white to-[#fff5f6] rounded-2xl p-5 shadow-sm border border-[#fb7185]/20 flex flex-col gap-3">
+        <section className="w-full bg-gradient-to-br from-white to-primary-fixed/30 rounded-2xl p-5 shadow-sm border border-primary-container/20 flex flex-col gap-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-[#fb7185]/15 text-[#a93349] text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary text-xs font-bold">
                 {settlement.period.slice(0, 4)} 年 {parseInt(settlement.period.slice(5), 10)} 月
               </span>
               <h1 className="text-base font-bold text-stone-900">
@@ -185,7 +185,7 @@ export function BillingPage() {
               className={`px-3 py-1 rounded-full text-xs font-bold shadow-sm ${
                 isBlocked
                   ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                  : 'bg-rose-100 text-[#a93349] border border-rose-200'
+                  : 'bg-rose-100 text-primary border border-rose-200'
               }`}
             >
               {isBlocked ? '待補資料 (BLOCKED)' : '待家長核對'}
@@ -200,7 +200,7 @@ export function BillingPage() {
             </div>
             <div className="text-right">
               <span className="text-xs font-semibold text-stone-500 mr-1.5">應付總金額</span>
-              <span className="text-3xl font-black text-[#a93349] font-mono">
+              <span className="text-3xl font-black text-primary font-mono">
                 NT$ {settlement.total_amount.toLocaleString()}
               </span>
             </div>
@@ -219,7 +219,7 @@ export function BillingPage() {
         )}
 
         {/* 2. Breakdown Categories: 5 Standard Categories */}
-        <section className="w-full bg-white rounded-2xl p-4 shadow-sm border border-[#eae8e4] flex flex-col gap-3">
+        <section className="w-full bg-white rounded-2xl p-4 shadow-sm border border-surface-container-high flex flex-col gap-3">
           <h2 className="text-xs font-bold text-stone-700 uppercase tracking-wider">
             費用項目明細
           </h2>
@@ -249,13 +249,13 @@ export function BillingPage() {
               className="py-3 flex items-center justify-between cursor-pointer group hover:bg-rose-50/50 rounded-xl px-2 -mx-2 transition-all"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#fb7185]/20 flex items-center justify-center text-[#a93349]">
+                <div className="w-8 h-8 rounded-full bg-primary-container/20 flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-[18px]">schedule</span>
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-[#a93349]">逾時托育</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-[#a93349] font-semibold">
+                    <span className="text-sm font-bold text-primary">逾時托育</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-primary font-semibold">
                       點擊查看依據
                     </span>
                   </div>
@@ -265,10 +265,10 @@ export function BillingPage() {
                 </div>
               </div>
               <div className="text-right">
-                <strong className="text-base font-black text-[#a93349] font-mono">
+                <strong className="text-base font-black text-primary font-mono">
                   NT$ {settlement.overtime_amount.toLocaleString()}
                 </strong>
-                <span className="block text-[10px] text-stone-400 group-hover:text-[#a93349] transition-colors">
+                <span className="block text-[10px] text-stone-400 group-hover:text-primary transition-colors">
                   計算依據 ↗
                 </span>
               </div>
@@ -295,7 +295,7 @@ export function BillingPage() {
               {/* Modal Header */}
               <div className="flex items-center justify-between pb-2 border-b border-stone-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-[#fb7185]/20 flex items-center justify-center text-[#a93349]">
+                  <div className="w-7 h-7 rounded-full bg-primary-container/20 flex items-center justify-center text-primary">
                     <span className="material-symbols-outlined text-[16px]">calculate</span>
                   </div>
                   <h3 className="text-sm font-bold text-stone-900">計算依據 (Evidence Detail)</h3>
@@ -317,7 +317,7 @@ export function BillingPage() {
                 </div>
                 <div className="flex justify-between items-center py-0.5">
                   <span className="text-stone-500">實際接回</span>
-                  <strong className="text-[#a93349] font-bold">{ev.actual_checkout}</strong>
+                  <strong className="text-primary font-bold">{ev.actual_checkout}</strong>
                 </div>
                 <div className="flex justify-between items-center py-0.5">
                   <span className="text-stone-500">逾時</span>
@@ -337,18 +337,18 @@ export function BillingPage() {
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-stone-200">
                   <span className="text-stone-700 font-bold">本筆金額</span>
-                  <strong className="text-base font-black text-[#a93349] font-mono">
+                  <strong className="text-base font-black text-primary font-mono">
                     NT$ {ev.overtime_fee}
                   </strong>
                 </div>
               </div>
 
               {/* Provenance & Sourcing Box (Section L) */}
-              <div className="p-3 rounded-xl bg-[#fff9fa] border border-[#fb7185]/20 flex flex-col gap-1.5 text-[11px] text-stone-600">
+              <div className="p-3 rounded-xl bg-primary-fixed/20 border border-primary-container/20 flex flex-col gap-1.5 text-[11px] text-stone-600">
                 <div className="flex items-center justify-between">
                   <span className="text-stone-500">紀錄來源</span>
                   <span className="font-semibold text-stone-800 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px] text-[#a93349]">auto_awesome</span>
+                    <span className="material-symbols-outlined text-[14px] text-primary">auto_awesome</span>
                     {formatProvenanceSource(ev.source_type)}
                   </span>
                 </div>
@@ -364,7 +364,7 @@ export function BillingPage() {
                         setShowEvidenceModal(false);
                         navigate(`/timeline?child_id=${childIdParam}`);
                       }}
-                      className="text-[#a93349] hover:underline font-bold flex items-center gap-0.5"
+                      className="text-primary hover:underline font-bold flex items-center gap-0.5"
                     >
                       <span>前往時間軸查看該筆簽退紀錄</span>
                       <span className="material-symbols-outlined text-[13px]">arrow_forward</span>

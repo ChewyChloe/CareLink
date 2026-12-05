@@ -7,15 +7,15 @@ export function Navigation() {
   return (
     <>
       {/* Top Header - Tender Bloom Style */}
-      <header className="fixed top-0 w-full z-50 pt-safe bg-[#fbf9f5]/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-[#eae8e4]">
+      <header className="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-surface-container-high">
         <div className="max-w-[1080px] mx-auto h-16 px-4 flex items-center justify-between">
           <NavLink to={`/children${search}`} className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-full bg-[#fb7185]/20 flex items-center justify-center text-[#a93349] group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-full bg-primary-container/20 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
               <span className="material-symbols-outlined text-[20px]">child_care</span>
             </div>
             <div>
-              <p className="text-[10px] font-semibold text-[#a93349] tracking-wide uppercase">CareLink 智慧托育</p>
-              <h1 className="text-base font-bold text-[#1b1c1a] tracking-tight leading-tight">透明記錄平台</h1>
+              <p className="text-[10px] font-semibold text-primary tracking-wide uppercase">CareLink 智慧托育</p>
+              <h1 className="text-base font-bold text-on-surface tracking-tight leading-tight">透明記錄平台</h1>
             </div>
           </NavLink>
 
@@ -27,8 +27,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -39,8 +39,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -51,8 +51,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -63,8 +63,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -75,8 +75,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -87,8 +87,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -99,8 +99,8 @@ export function Navigation() {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#a93349] text-[#ffffff] shadow-sm'
-                    : 'text-[#574143] hover:bg-[#eae8e4]'
+                    ? 'bg-primary text-surface-container-lowest shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'
                 }`
               }
             >
@@ -111,7 +111,7 @@ export function Navigation() {
           <div className="flex items-center gap-2">
             <NavLink
               to={`/settings${search}`}
-              className="w-8 h-8 rounded-full bg-[#a93349] flex items-center justify-center shadow-sm text-white hover:opacity-90 transition-opacity"
+              className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-sm text-white hover:opacity-90 transition-opacity"
               title="個人設定"
             >
               <span className="material-symbols-outlined text-[18px]">person</span>
@@ -121,13 +121,13 @@ export function Navigation() {
       </header>
 
       {/* Mobile Bottom Navigation Bar - Tender Bloom Floating Style */}
-      <nav className="md:hidden fixed bottom-0 w-full z-50 pb-safe bg-[#ffffff]/95 backdrop-blur-xl shadow-[0_-2px_16px_rgba(251,113,133,0.08)] border-t border-[#eae8e4]">
+      <nav className="md:hidden fixed bottom-0 w-full z-50 pb-safe bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_-2px_16px_rgba(251,113,133,0.08)] border-t border-surface-container-high">
         <div className="max-w-[760px] mx-auto h-16 px-2 flex items-center justify-around">
           <NavLink
             to={`/children${search}`}
             className={({ isActive }) =>
               `min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#a93349] font-bold' : 'text-[#574143] hover:text-[#a93349]'
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
               }`
             }
           >
@@ -139,7 +139,7 @@ export function Navigation() {
             to={`/timeline${search}`}
             className={({ isActive }) =>
               `min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#a93349] font-bold' : 'text-[#574143] hover:text-[#a93349]'
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
               }`
             }
           >
@@ -151,7 +151,7 @@ export function Navigation() {
             to={`/contract${search}`}
             className={({ isActive }) =>
               `min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#a93349] font-bold' : 'text-[#574143] hover:text-[#a93349]'
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
               }`
             }
           >
@@ -163,7 +163,7 @@ export function Navigation() {
             to={`/billing${search}`}
             className={({ isActive }) =>
               `min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#a93349] font-bold' : 'text-[#574143] hover:text-[#a93349]'
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
               }`
             }
           >
@@ -175,7 +175,7 @@ export function Navigation() {
             to={`/reports${search}`}
             className={({ isActive }) =>
               `min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#a93349] font-bold' : 'text-[#574143] hover:text-[#a93349]'
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
               }`
             }
           >
