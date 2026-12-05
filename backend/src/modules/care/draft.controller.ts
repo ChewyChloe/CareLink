@@ -1,3 +1,4 @@
+import { IsArray, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Controller,
   Get,
@@ -15,8 +16,11 @@ import { DraftService } from './draft.service';
 import { FlexMessageBuilder } from '../line/flex/flex-message.builder';
 
 export class ConfirmDraftRequestBody {
+  @IsOptional() @IsInt()
   expected_version?: number;
+  @IsOptional() @IsString() @MaxLength(200)
   idempotency_key?: string;
+  @IsOptional() @IsArray()
   items?: Array<{
     item_index?: number;
     event_type: string;

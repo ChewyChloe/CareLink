@@ -1,3 +1,4 @@
+import { IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Controller,
   Get,
@@ -13,18 +14,27 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SupplyReminderService, CreateReminderInput } from './supply-reminder.service';
 import { CommerceLinkResolver } from './commerce-link.resolver';
 
-class CreateSupplyReminderBody {
+export class CreateSupplyReminderBody {
+  @IsString() @IsNotEmpty()
   child_id: string;
+  @IsString() @IsNotEmpty() @MaxLength(80)
   item_name: string;
+  @IsOptional() @IsString() @MaxLength(40)
   quantity?: string;
+  @IsISO8601()
   due_at: string;
-  guardian_user_id: string;
+  @IsOptional() @IsString()
+  guardian_user_id?: string;
 }
 
-class ConfirmSupplyDraftBody {
+export class ConfirmSupplyDraftBody {
+  @IsOptional() @IsISO8601()
   due_at?: string;
+  @IsOptional() @IsString() @MaxLength(40)
   quantity?: string;
+  @IsOptional() @IsString() @MaxLength(40)
   size?: string;
+  @IsOptional() @IsString()
   guardian_user_id?: string;
 }
 

@@ -1,3 +1,4 @@
+import { IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Controller,
   Post,
@@ -15,7 +16,9 @@ import { CsrfOriginGuard } from '../../common/guards/csrf-origin.guard';
 import { AccessGrantGuard } from './guards/access-grant.guard';
 
 export class CreateChildDto {
+  @IsString() @IsNotEmpty() @MaxLength(40)
   displayAlias!: string;
+  @IsOptional() @IsISO8601()
   birthDate?: string;
 }
 

@@ -1,3 +1,4 @@
+import { IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 export interface TimelineQueryDto {
   from?: string;
   to?: string;
@@ -65,10 +66,15 @@ export interface EventRevisionHistoryDto {
 }
 
 export class CreateEventCorrectionDto {
+  @IsIn(['CORRECT', 'VOID'])
   action!: 'CORRECT' | 'VOID';
+  @IsOptional() @IsObject()
   payload?: Record<string, any>;
+  @IsOptional() @IsISO8601()
   occurred_at?: string;
+  @IsString() @MaxLength(500)
   reason!: string;
+  @IsInt() @Min(0)
   expected_revision_no!: number;
 }
 
