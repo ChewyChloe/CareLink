@@ -86,7 +86,7 @@ describe('帳單', () => {
     expect(text()).toMatch(/約好的臨托 09:00–13:00/);
     fireEvent.click(screen.getByRole('button', { name: /^12月1日，有來 08:00–18:31，延托/ }));
     fireEvent.click(screen.getByRole('button', { name: /^12月14日/ }));
-    expect(text()).toMatch(/沒有紀錄/);
+    expect(text()).toMatch(/無紀錄/);
     fireEvent.click(screen.getByRole('button', { name: '病假・有收據' }));
     await settleAll();
     const put = calls.find((c) => c.url === '/api/children/A/absences/2026-12-14')!;

@@ -301,13 +301,13 @@ const DaySheet: React.FC<{
         <div className="flex flex-col gap-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[16px]">
             <dt className="text-ink-2">到達・離開</dt>
-            <dd className="text-ink">{c.stays.length ? c.stays.map(stayText).join('、') : '沒有紀錄'}</dd>
+            <dd className="text-ink">{c.stays.length ? c.stays.map(stayText).join('、') : '無紀錄'}</dd>
             {c.absence && (<><dt className="text-ink-2">請假</dt><dd className="text-ink">{leaveText}</dd></>)}
             {c.arrangements.length > 0 && (<><dt className="text-ink-2">約好的</dt><dd className="text-ink">{c.arrangements.map((a) => `${KIND[a.kind]}${a.start_time ? ` ${a.start_time}` : ''}${a.end_time ? `–${a.end_time}` : ''}`).join('、')}</dd></>)}
           </dl>
           <div>
             <p className="text-[15px] text-ink-2 mb-1">這天另外算的錢</p>
-            {mine.length === 0 ? <p className="text-[16px] text-ink">沒有{c.stays.length ? '（在月費裡）' : ''}</p> : (
+            {mine.length === 0 ? <p className="text-[16px] text-ink">無{c.stays.length ? '（在月費裡）' : ''}</p> : (
               <ul className="rounded-[18px] bg-paper border border-rule px-3">
                 {mine.map((l, i) => (
                   <li key={l.key} className={cx('py-2', i > 0 && 'dash-rule bg-top')}>
