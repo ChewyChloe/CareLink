@@ -128,16 +128,16 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
   if (p.days?.length) {
     const colW = width / 7;
     const rows = Math.ceil((new Date(`${p.period}-01T00:00:00Z`).getUTCDay() + p.days.length) / 7);
-    const cellH = 64;
-    const need = 26 + 18 + rows * cellH + 84;
+    const cellH = 72;
+    const need = 32 + 22 + rows * cellH + 100;
     top += 18;
     if (top + need > doc.page.height - 90) { doc.addPage(); doc.font('huninn'); top = 48; }
-    doc.fillColor(INK).fontSize(14).text(`${m} 月的每一天`, left, top);
-    top += 26;
+    doc.fillColor(INK).fontSize(20).text(`${m} 月`, left, top);
+    top += 32;
     ['日', '一', '二', '三', '四', '五', '六'].forEach((w, i) => {
-      doc.fillColor(i === 0 || i === 6 ? '#C0533A' : INK2).fontSize(10).text(w, left + i * colW, top, { width: colW, align: 'center' });
+      doc.fillColor(i === 0 || i === 6 ? '#C0533A' : INK2).fontSize(12).text(w, left + i * colW, top, { width: colW, align: 'center' });
     });
-    top += 18;
+    top += 22;
     const lead = new Date(`${p.period}-01T00:00:00Z`).getUTCDay();
     p.days.forEach((d, i) => {
       const slot = lead + i;
@@ -146,23 +146,23 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
       const came = d.stays.length > 0;
       doc.roundedRect(x + 2, y0 + 4, colW - 4, cellH - 8, 6).fill(came ? OK : d.holiday ? SOFT : '#FFFDF6');
       doc.roundedRect(x + 2, y0 + 4, colW - 4, cellH - 8, 6).lineWidth(0.5).strokeColor(RULE).stroke();
-      doc.fillColor(d.holiday ? '#C0533A' : INK).fontSize(11).text(String(Number(d.date.slice(8))), x + 7, y0 + 10);
+      doc.fillColor(d.holiday ? '#C0533A' : INK).fontSize(14).text(String(Number(d.date.slice(8))), x + 7, y0 + 9);
       const marks = dayMarks(d, p.bill.lines);
-      if (marks.length) doc.fillColor(INK).fontSize(9).text(marks.join(' '), x + 7, y0 + 11, { width: colW - 14, align: 'right' });
+      if (marks.length) doc.fillColor(INK).fontSize(12).text(marks.join(' '), x + 7, y0 + 10, { width: colW - 14, align: 'right' });
       if (came) {
         const s = d.stays[0];
-        doc.fillColor(INK2).fontSize(7.5).text(`${hm(s.start)}–${s.end >= 1440 ? '隔天' : ''}${hm(s.end)}`, x + 5, y0 + 32, { width: colW - 10, align: 'center' });
-        if (d.stays.length > 1) doc.text(`另 ${d.stays.length - 1} 次`, x + 5, y0 + 43, { width: colW - 10, align: 'center' });
+        doc.fillColor(INK2).fontSize(9).text(`${hm(s.start)}–${s.end >= 1440 ? '隔天' : ''}${hm(s.end)}`, x + 3, y0 + 36, { width: colW - 6, align: 'center' });
+        if (d.stays.length > 1) doc.text(`另 ${d.stays.length - 1} 次`, x + 3, y0 + 49, { width: colW - 10, align: 'center' });
       } else if (d.holiday && d.holiday_name) {
-        doc.fillColor(INK2).fontSize(7.5).text(d.holiday_name, x + 5, y0 + 32, { width: colW - 10, align: 'center', height: 20, ellipsis: true });
+        doc.fillColor(INK2).fontSize(9).text(d.holiday_name, x + 5, y0 + 36, { width: colW - 10, align: 'center', height: 20, ellipsis: true });
       }
     });
     top += rows * cellH + 10;
-    doc.fillColor(INK2).fontSize(10)
+    doc.fillColor(INK2).fontSize(12)
       .text('綠底：有來，寫到達到離開的時間', left, top, { width })
-      .text('米色：放假', left, top + 18, { width })
-      .text('延：延托　臨：臨托　夜：夜托', left, top + 36, { width })
-      .text('病：病假　事：事假　約：約好的托育', left, top + 54, { width });
+      .text('米色：放假', left, top + 22, { width })
+      .text('延：延托　臨：臨托　夜：夜托', left, top + 44, { width })
+      .text('病：病假　事：事假　約：約好的托育', left, top + 66, { width });
   }
 
   // Footnote
