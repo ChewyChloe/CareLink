@@ -10,7 +10,7 @@ import type { Invitation } from '../features/home/invitations';
 
 interface Created { inviteUrl: string; invitationId: string; targetRole: string; expiresAt: string }
 
-const STEPS = ['建立邀請連結，用 LINE 傳給家長。', '家長打開連結，按下接受。', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌。'];
+const STEPS = ['建立連結，用 LINE 傳給家長。', '家長打開連結，按下接受。', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌。'];
 
 /** The caregiver owns each child and invites the parents; only they create and activate invitations. */
 export function InvitationsPage() {
@@ -74,9 +74,9 @@ export function InvitationsPage() {
             <h2 id="inv-new" className="flex-1 text-[24px] leading-8 text-ink font-heavy">邀請家長查看{childName}的日誌</h2>
             <CareIcon name="message" size={84} />
           </div>
-          <ol className="flex flex-col">
+          <ol className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
             {STEPS.map((s, i) => (
-              <li key={s} className={'flex items-center gap-4 py-3 text-[17px] leading-7 text-ink ' + (i ? 'border-t border-rule' : '')}>
+              <li key={s} className={'flex items-center gap-3.5 py-3.5 text-[17px] leading-7 text-ink ' + (i ? 'dash-rule bg-top' : '')}>
                 <span className="shrink-0 w-10 h-10 rounded-full bg-accent-soft flex items-center justify-center text-[19px] font-heavy tabular-nums">{i + 1}</span>
                 <span className="w-px self-stretch bg-rule" aria-hidden />
                 <span>{s}</span>
