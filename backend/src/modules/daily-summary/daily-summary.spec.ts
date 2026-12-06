@@ -45,18 +45,21 @@ describe('buildDailySummaryCarousel', () => {
   const flex = buildDailySummaryCarousel({ childAlias: '湯圓', digest, appUrl: 'https://liff.line.me/x/timeline', assetBase: 'https://app.example.com' });
   const json = JSON.stringify(flex);
 
-  it('is a carousel: cover, one card per kind of record, then the journal', () => {
+  it('is a few full cards: overview, 吃喝睡, 照護與活動, then the journal', () => {
     expect(flex.type).toBe('carousel');
     const titles = flex.contents.map((b: any) => b.body.contents[1].contents.at(-1).contents[0].text);
-    expect(titles).toEqual(['湯圓今天的一天', '270 ml', '1 小時 25 分', '1 餐', '1 次', '36.8°C', '1 個活動', '看完整日誌']);
-    expect(flex.contents.length).toBeLessThanOrEqual(12);
+    expect(titles).toEqual(['湯圓今天的一天', '吃喝睡', '照護與活動', '看完整日誌']);
+    // the overview has the 2×2 of the day's numbers
+    for (const v of ['270 ml', '1h25m', '1 餐', '1 次']) expect(JSON.stringify(flex.contents[0])).toContain(`"text":"${v}"`);
+    // milk, meals and naps share one timeline, in time order
+    expect(JSON.stringify(flex.contents[1]).match(/"text":"\d\d:\d\d"/g)).toEqual(['"text":"09:30"', '"text":"10:40"', '"text":"12:30"', '"text":"14:00"']);
     expect(json).toContain('08:05 到・17:40 媽媽接回');
     expect(json).toContain('https://app.example.com/line/milk.png');
     expect(flex.contents.at(-1).footer.contents[0].action).toEqual({ type: 'uri', label: '打開今日日誌', uri: 'https://liff.line.me/x/timeline' });
   });
   it('leaves out cards with nothing to show, and images without an HTTPS origin', () => {
     const only = buildDailySummaryCarousel({ childAlias: '湯圓', digest: buildDayDigest([day[1]], DAY), assetBase: null });
-    expect(only.contents).toHaveLength(2); // cover + milk; no journal card without a link
+    expect(only.contents).toHaveLength(2); // overview + 吃喝睡; no journal card without a link
     expect(JSON.stringify(only)).not.toContain('"type":"image"');
   });
   it('makes no judgements and shows no prices', () => {

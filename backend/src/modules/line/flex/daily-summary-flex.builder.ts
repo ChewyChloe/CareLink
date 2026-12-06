@@ -1,16 +1,19 @@
 import { DayDigest, fmtDuration } from '../../daily-summary/day-digest';
 
 /**
- * The evening summary as a swipeable LINE carousel: a cover card, one card per kind of
- * record that happened today, and a last card that opens the day's journal.
- * Cream / cocoa / sun palette and the app's stickers. Only cards with records are shown.
+ * The evening summary as a swipeable LINE carousel of a few full cards:
+ *   1. 今天的一天 – drop-off and pickup, and a 2×2 of the day's main numbers
+ *   2. 吃喝睡     – milk, meals and naps on one timeline
+ *   3. 照護與活動 – temperature, medicine, diapers and what the child did
+ *   4. 記事       – the caregiver's notes and the button to the journal
+ * Cream / cocoa / sun palette and the app's stickers. A card with nothing in it is left out.
  */
 const C = {
   ink: '#633A28', ink2: '#805E4C', ink3: '#8A6A58', rule: '#E8D5BE',
   raised: '#FEFCF7', paper: '#FDF9EA', sun: '#FED139', sunSoft: '#FEF1BE', sunMid: '#FDE69D',
-  okSoft: '#E3F2E0', okChip: '#CCE7CE', ok: '#2F6B49', sky: '#E0ECFD', peach: '#FEE4CD',
+  okSoft: '#E3F2E0', sky: '#E0ECFD', peach: '#FEE4CD',
 };
-const MAX_ROWS = 5;
+const MAX_ROWS = 8;
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 export interface DailySummaryInput {
@@ -22,6 +25,8 @@ export interface DailySummaryInput {
   assetBase?: string | null;
 }
 
+type Row = { time: string; icon: string; text: string };
+
 const md = (date: string) => {
   const [y, m, d] = date.split('-').map(Number);
   return `${m}/${d}（${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`;
@@ -32,143 +37,132 @@ const pill = (t: string, bg: string, color = C.ink) => ({
   paddingStart: 'md', paddingEnd: 'md', paddingTop: 'xs', paddingBottom: 'xs',
   contents: [text(t, { size: 'xs', color, wrap: false })],
 });
+const img = (base: string | null, name: string, size: string) =>
+  base ? [{ type: 'image', url: `${base}/line/${name}.png`, size, aspectMode: 'fit', aspectRatio: '1:1', flex: 0 }] : [];
+const vrule = (h: string) => ({ type: 'box', layout: 'vertical', flex: 0, width: '2px', height: h, backgroundColor: '#63402818', contents: [] });
 
-function sticker(base: string | null, name: string, size = '76px') {
-  return base ? { type: 'image', url: `${base}/line/${name}.png`, size, aspectMode: 'fit', aspectRatio: '1:1', flex: 0 } : null;
+/** The top of every card: who and which day, then the card's sticker and title. */
+function header(input: DailySummaryInput, icon: string, title: string, sub?: string) {
+  const base = input.assetBase || null;
+  return [
+    { type: 'box', layout: 'horizontal', alignItems: 'center', contents: [
+      text(`CareLink・${input.childAlias}`, { size: 'xs', color: C.ink2, flex: 1, wrap: false }),
+      pill(md(input.digest.date), C.raised, C.ink2),
+    ] },
+    { type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'lg', alignItems: 'center', contents: [
+      ...img(base, icon, '60px'), ...(base ? [vrule('48px')] : []),
+      { type: 'box', layout: 'vertical', flex: 1, contents: [
+        text(title, { size: 'xl', weight: 'bold' }),
+        ...(sub ? [text(sub, { size: 'sm', color: C.ink2 })] : []),
+      ] },
+    ] },
+  ];
 }
 
-/** Ruled list of time | text rows on a white card, with "還有 N 筆" past five. */
-function rows(items: Array<[string, string]>) {
-  const shown = items.slice(0, MAX_ROWS);
+/** Ruled time | sticker | text list on a white card. */
+function timeline(input: DailySummaryInput, items: Row[]) {
+  const base = input.assetBase || null;
   const contents: any[] = [];
-  shown.forEach(([time, t], i) => {
+  items.slice(0, MAX_ROWS).forEach((r, i) => {
     if (i) contents.push({ type: 'separator', color: C.rule, margin: 'sm' });
     contents.push({
-      type: 'box', layout: 'horizontal', margin: i ? 'sm' : 'none', spacing: 'md',
-      contents: [text(time, { size: 'sm', color: C.ink2, flex: 0, wrap: false }), text(t, { size: 'sm', flex: 1 })],
+      type: 'box', layout: 'horizontal', margin: i ? 'sm' : 'none', spacing: 'md', alignItems: 'center',
+      contents: [text(r.time, { size: 'sm', color: C.ink2, flex: 0, wrap: false }), ...img(base, r.icon, '22px'), text(r.text, { size: 'sm', flex: 1 })],
     });
   });
   if (items.length > MAX_ROWS) contents.push(text(`還有 ${items.length - MAX_ROWS} 筆，打開日誌看全部`, { size: 'xs', color: C.ink3, margin: 'md' }));
   return { type: 'box', layout: 'vertical', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', margin: 'lg', contents };
 }
 
-function card(p: {
-  input: DailySummaryInput; bg: string; icon: string; value: string; label: string;
-  list?: Array<[string, string]>; extra?: any[]; footer?: any;
-}) {
-  const base = p.input.assetBase || null;
-  const img = sticker(base, p.icon);
-  const head = {
-    type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'lg', alignItems: 'center',
-    contents: [
-      ...(img ? [img, { type: 'box', layout: 'vertical', flex: 0, width: '2px', height: '56px', backgroundColor: '#63402818', contents: [] }] : []),
-      { type: 'box', layout: 'vertical', flex: 1, contents: [
-        // Numbers are big; a sentence is one size down so it fits on two lines.
-        text(p.value, { size: /\d/.test(p.value) ? 'xxl' : 'xl', weight: 'bold', wrap: true }),
-        text(p.label, { size: 'sm', color: C.ink2 }),
-      ] },
-    ],
+/** One small number tile of the overview grid. */
+function tile(base: string | null, icon: string, value: string, label: string) {
+  return {
+    type: 'box', layout: 'horizontal', flex: 1, spacing: 'sm', alignItems: 'center', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md',
+    contents: [...img(base, icon, '32px'), { type: 'box', layout: 'vertical', flex: 1, contents: [
+      text(value, { size: 'md', weight: 'bold', wrap: false }), text(label, { size: 'xxs', color: C.ink2, wrap: false }),
+    ] }],
   };
-  const body: Record<string, any> = {
-    type: 'box', layout: 'vertical', backgroundColor: p.bg, paddingAll: 'xl',
-    contents: [
-      { type: 'box', layout: 'horizontal', alignItems: 'center', contents: [
-        text(`CareLink・${p.input.childAlias}`, { size: 'xs', color: C.ink2, flex: 1, wrap: false }),
-        pill(md(p.input.digest.date), C.raised, C.ink2),
-      ] },
-      head,
-      ...(p.list?.length ? [rows(p.list)] : []),
-      ...(p.extra || []),
-    ],
-  };
-  if (p.input.appUrl) body.action = { type: 'uri', label: '打開日誌', uri: p.input.appUrl };
-  const bubble: Record<string, any> = { type: 'bubble', size: 'mega', body, styles: { body: { backgroundColor: p.bg } } };
-  if (p.footer) {
-    bubble.footer = p.footer;
-    bubble.styles.footer = { backgroundColor: p.bg };
-  }
-  return bubble;
+}
+
+function bubble(input: DailySummaryInput, bg: string, contents: any[], footer?: any) {
+  const body: Record<string, any> = { type: 'box', layout: 'vertical', backgroundColor: bg, paddingAll: 'xl', contents };
+  if (input.appUrl) body.action = { type: 'uri', label: '打開日誌', uri: input.appUrl };
+  const b: Record<string, any> = { type: 'bubble', size: 'mega', body, styles: { body: { backgroundColor: bg } } };
+  if (footer) { b.footer = footer; b.styles.footer = { backgroundColor: bg }; }
+  return b;
 }
 
 export function buildDailySummaryCarousel(input: DailySummaryInput): Record<string, any> {
   const d = input.digest;
+  const base = input.assetBase || null;
   const bubbles: any[] = [];
 
-  // Cover: arrival, pickup and how much was recorded.
+  // 1. Overview
   const span = [d.check_in && `${d.check_in} 到`, d.check_out && `${d.check_out.time} ${d.check_out.person ? `${d.check_out.person}接回` : '接回'}`].filter(Boolean).join('・');
-  bubbles.push(card({
-    input, bg: C.sunSoft, icon: 'mascot', value: `${input.childAlias}今天的一天`, label: span || `今天有 ${d.total} 筆紀錄`,
-    extra: [{
-      type: 'box', layout: 'horizontal', spacing: 'sm', margin: 'xl',
-      contents: [pill(`${d.total} 筆紀錄`, C.sunMid), { type: 'filler' }, text('往右滑看看 →', { size: 'sm', color: C.ink2, flex: 0, wrap: false, gravity: 'center' })],
-    }],
-  }));
+  const tiles = [
+    d.feeds.length ? tile(base, 'milk', d.feed_total_ml ? `${d.feed_total_ml} ml` : `${d.feeds.length} 次`, `喝奶 ${d.feeds.length} 次`) : null,
+    d.sleeps.length ? tile(base, 'sleep', fmtDuration(d.sleep_total_minutes).replace(' 小時 ', 'h').replace(' 小時', 'h').replace(' 分', 'm'), `睡 ${d.sleeps.length} 次`) : null,
+    d.meals.length ? tile(base, 'baby-food', `${d.meals.length} 餐`, '吃飯') : null,
+    d.diapers ? tile(base, 'diaper', `${d.diapers} 次`, d.bowel_movements ? `換尿布・便 ${d.bowel_movements}` : '換尿布') : null,
+  ].filter(Boolean) as any[];
+  const grid: any[] = [];
+  for (let i = 0; i < tiles.length; i += 2) {
+    grid.push({ type: 'box', layout: 'horizontal', spacing: 'sm', margin: i ? 'sm' : 'lg', contents: tiles[i + 1] ? [tiles[i], tiles[i + 1]] : [tiles[i], { type: 'filler' }] });
+  }
+  bubbles.push(bubble(input, C.sunSoft, [
+    ...header(input, 'mascot', `${input.childAlias}今天的一天`, span || undefined),
+    ...grid,
+    { type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
+      pill(`${d.total} 筆紀錄`, C.sunMid), { type: 'filler' },
+      text('往右滑看看 →', { size: 'sm', color: C.ink2, flex: 0, wrap: false }),
+    ] },
+  ]));
 
-  if (d.feeds.length) {
-    bubbles.push(card({
-      input, bg: C.okSoft, icon: 'milk',
-      value: d.feed_total_ml ? `${d.feed_total_ml} ml` : `${d.feeds.length} 次`,
-      label: d.feed_total_ml ? `喝奶 ${d.feeds.length} 次` : '喝奶',
-      list: d.feeds.map((f) => [f.time, [f.ml ? `${f.ml} ml` : '喝奶', f.kind].filter(Boolean).join('・')]),
-    }));
-  }
-  if (d.sleeps.length) {
-    bubbles.push(card({
-      input, bg: C.sky, icon: 'sleep', value: fmtDuration(d.sleep_total_minutes), label: `睡了 ${d.sleeps.length} 次`,
-      list: d.sleeps.map((s) => [`${s.start}–${s.end}`, fmtDuration(s.minutes)]),
-    }));
-  }
-  if (d.meals.length) {
-    bubbles.push(card({
-      input, bg: C.peach, icon: 'baby-food', value: `${d.meals.length} 餐`, label: '吃飯',
-      list: d.meals.map((m) => [m.time, [m.text, m.completion].filter(Boolean).join('・')]),
-    }));
-  }
-  if (d.diapers || d.bowel_movements) {
-    bubbles.push(card({
-      input, bg: C.okSoft, icon: 'diaper', value: `${d.diapers} 次`, label: d.bowel_movements ? `換尿布・大便 ${d.bowel_movements} 次` : '換尿布',
-    }));
-  }
-  if (d.temperatures.length || d.medications.length) {
-    const last = d.temperatures[d.temperatures.length - 1];
-    bubbles.push(card({
-      input, bg: C.peach, icon: d.temperatures.length ? 'temperature' : 'medicine',
-      value: last ? `${last.celsius}°C` : `用藥 ${d.medications.length} 次`,
-      label: last ? `最後一次量體溫 ${last.time}` : '用藥',
-      list: [
-        ...d.temperatures.map((t): [string, string] => [t.time, `${t.celsius}°C${t.site ? `・${t.site}` : ''}`]),
-        ...d.medications.map((m): [string, string] => [m.time, `用藥・${m.text}`]),
-      ].sort((a, b) => a[0].localeCompare(b[0])),
-    }));
-  }
-  if (d.activities.length) {
-    bubbles.push(card({
-      input, bg: C.sunSoft, icon: 'activity', value: `${d.activities.length} 個活動`, label: '今天玩了什麼',
-      list: d.activities.map((a) => [a.time, a.text]),
-    }));
-  }
-  if (d.notes.length) {
-    bubbles.push(card({
-      input, bg: C.raised, icon: 'message', value: '今天的記事', label: `${d.notes.length} 則`,
-      extra: d.notes.slice(0, 3).map((n) => ({ type: 'box', layout: 'vertical', backgroundColor: C.paper, cornerRadius: 'lg', paddingAll: 'md', margin: 'md', contents: [text(n.length > 120 ? `${n.slice(0, 120)}…` : n, { size: 'sm' })] })),
-    }));
+  // 2. 吃喝睡
+  const eatSleep: Row[] = [
+    ...d.feeds.map((f) => ({ time: f.time, icon: 'milk', text: [f.ml ? `喝奶 ${f.ml} ml` : '喝奶', f.kind].filter(Boolean).join('・') })),
+    ...d.meals.map((m) => ({ time: m.time, icon: 'baby-food', text: [m.text, m.completion].filter(Boolean).join('・') })),
+    ...d.sleeps.map((s) => ({ time: s.start, icon: 'sleep', text: `睡到 ${s.end}・${fmtDuration(s.minutes)}` })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
+  if (eatSleep.length) {
+    const sub = [d.feed_total_ml && `奶 ${d.feed_total_ml} ml`, d.sleeps.length && `睡 ${fmtDuration(d.sleep_total_minutes)}`, d.meals.length && `${d.meals.length} 餐`].filter(Boolean).join('・');
+    bubbles.push(bubble(input, C.okSoft, [...header(input, 'milk', '吃喝睡', sub), timeline(input, eatSleep)]));
   }
 
-  // Last card: open the journal, where the parent can read everything and leave a message.
-  if (input.appUrl) {
-    bubbles.push(card({
-      input, bg: C.paper, icon: 'journal', value: '看完整日誌', label: '每一筆紀錄，也可以留言給老師',
-      footer: {
-        type: 'box', layout: 'vertical', paddingStart: 'xl', paddingEnd: 'xl', paddingBottom: 'xl',
-        contents: [{ type: 'button', style: 'secondary', color: C.sun, height: 'md', action: { type: 'uri', label: '打開今日日誌', uri: input.appUrl } }],
-      },
-    }));
+  // 3. 照護與活動
+  const care: Row[] = [
+    ...d.temperatures.map((t) => ({ time: t.time, icon: 'temperature', text: `體溫 ${t.celsius}°C${t.site ? `・${t.site}` : ''}` })),
+    ...d.medications.map((m) => ({ time: m.time, icon: 'medicine', text: `用藥・${m.text}` })),
+    ...d.activities.map((a) => ({ time: a.time, icon: 'activity', text: a.text })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
+  if (care.length || d.diapers || d.bowel_movements) {
+    const sub = [d.diapers && `換尿布 ${d.diapers} 次`, d.bowel_movements && `大便 ${d.bowel_movements} 次`, d.activities.length && `${d.activities.length} 個活動`].filter(Boolean).join('・');
+    bubbles.push(bubble(input, C.peach, [
+      ...header(input, d.activities.length ? 'activity' : 'temperature', '照護與活動', sub || undefined),
+      ...(care.length ? [timeline(input, care)] : []),
+    ]));
   }
 
-  return { type: 'carousel', contents: bubbles.slice(0, 12) };
+  // 4. 記事 and the way into the journal
+  if (d.notes.length || input.appUrl) {
+    const notes = d.notes.slice(0, 3).map((n, i) => ({
+      type: 'box', layout: 'vertical', backgroundColor: C.paper, cornerRadius: 'lg', paddingAll: 'md', margin: i ? 'sm' : 'lg',
+      contents: [text(n.length > 120 ? `${n.slice(0, 120)}…` : n, { size: 'sm' })],
+    }));
+    const footer = input.appUrl ? {
+      type: 'box', layout: 'vertical', paddingStart: 'xl', paddingEnd: 'xl', paddingBottom: 'xl',
+      contents: [{ type: 'button', style: 'secondary', color: C.sun, height: 'md', action: { type: 'uri', label: '打開今日日誌', uri: input.appUrl } }],
+    } : undefined;
+    bubbles.push(bubble(input, C.raised, [
+      ...header(input, d.notes.length ? 'message' : 'journal', d.notes.length ? '今天的記事' : '看完整日誌', d.notes.length ? undefined : '每一筆紀錄，也可以留言給老師'),
+      ...notes,
+    ], footer));
+  }
+
+  return { type: 'carousel', contents: bubbles };
 }
 
-/** Short text for notifications and chat lists, e.g. 「湯圓 12/6：喝奶 450 ml、睡 1 小時 25 分、吃 1 餐」. */
+/** Short text for notifications and chat lists, e.g. 「湯圓 12/6 的一天：喝奶 450 ml、睡 1 小時 25 分、吃 1 餐」. */
 export function dailySummaryAltText(childAlias: string, d: DayDigest) {
   const parts = [
     d.feeds.length && (d.feed_total_ml ? `喝奶 ${d.feed_total_ml} ml` : `喝奶 ${d.feeds.length} 次`),
