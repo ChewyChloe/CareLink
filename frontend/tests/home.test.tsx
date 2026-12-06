@@ -24,7 +24,7 @@ describe('home', () => {
     expect(text()).toMatch(/沒有待辦/);
     expect(text()).not.toMatch(/來接/);
     expect(text()).toMatch(/照護邀請/); // the caregiver invites the parents
-    expect(text()).toMatch(/新增孩子/);
+    expect(text()).toMatch(/新增寶寶/);
   });
 
   it('parents see supply reminders, but neither invitations nor adding a child', async () => {
@@ -33,15 +33,15 @@ describe('home', () => {
     await settleAll();
     expect(text()).toMatch(/請準備尿布/);
     expect(text()).not.toMatch(/照護邀請/);
-    expect(text()).not.toMatch(/新增孩子/);
+    expect(text()).not.toMatch(/新增寶寶/);
   });
 
   it('someone with no child yet can add one as a caregiver', async () => {
     mockFetch(() => json({ children: [], reminders: { supplyTasks: [], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [] } });
     await settleAll();
-    expect(text()).toMatch(/保母新增孩子後，會傳邀請連結給你/);
-    expect(screen.getByRole('button', { name: '我是保母，新增孩子' })).toBeInTheDocument();
+    expect(text()).toMatch(/保母新增寶寶後，會傳邀請連結給你/);
+    expect(screen.getByRole('button', { name: '我是保母，新增寶寶' })).toBeInTheDocument();
   });
 });
 

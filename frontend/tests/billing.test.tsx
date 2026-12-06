@@ -53,10 +53,11 @@ describe('帳單', () => {
     expect(text()).toMatch(/還沒送出/);
     expect(text()).toMatch(/NT\$20,000/);
     expect(text()).toMatch(/12\/3 有到達，但沒有記離開時間/);
-    fireEvent.click(screen.getAllByRole('button', { name: '當天收了現金' })[0]);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: '當天收了現金' })[0]);
     await settleAll();
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/cash'))!.init.body))).toEqual({ key: 'TEMP:2026-12-05', paid: true });
     expect(text()).toMatch(/已付現/);
+    expect(screen.getAllByRole('checkbox', { name: '當天收了現金' })[0]).toHaveAttribute('aria-checked', 'true');
     expect(text()).toMatch(/已收現金 NT\$800/);
     fireEvent.click(screen.getByRole('button', { name: '送出給家長' }));
     await settleAll();
@@ -114,7 +115,7 @@ describe('帳單', () => {
     });
     renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: mom });
     await settleAll();
-    expect(screen.queryByRole('button', { name: '當天收了現金' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: '當天收了現金' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^12月5日/ }));
     expect(text()).toMatch(/假日臨托/);
     expect(screen.queryByRole('button', { name: '病假・有收據' })).toBeNull();

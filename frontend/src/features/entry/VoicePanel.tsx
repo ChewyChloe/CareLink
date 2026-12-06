@@ -90,7 +90,7 @@ export const VoicePanel: React.FC<{ childId: string; onResult: (r: AiFillResult)
         <Button type="submit" variant="tonal" disabled={busy || !text.trim()} className="shrink-0 h-12">整理</Button>
       </form>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
-      <p className="text-[13px] leading-5 text-ink-2">也可以在 LINE 傳文字或語音給 CareLink。AI 只會幫你填好，存檔前都會讓你確認。</p>
+      <p className="text-[13px] leading-5 text-ink-2">也可以在 LINE 傳文字或語音給 CareLink，AI 都會幫你填好</p>
     </section>
   );
 };

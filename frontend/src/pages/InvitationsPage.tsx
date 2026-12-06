@@ -63,7 +63,7 @@ export function InvitationsPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能建立與管理照護邀請。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!childId) return <EmptyState icon="family_restroom" title="由保母邀請家長" description="照護邀請由照顧孩子的保母建立。如果你是家長，請向保母索取邀請連結；如果你是保母，請先在首頁新增孩子。" />;
+    if (!childId) return <EmptyState icon="family_restroom" title="由保母邀請家長" description="照護邀請由照顧孩子的保母建立。如果你是家長，請向保母索取邀請連結；如果你是保母，請先在首頁新增寶寶。" />;
     const items = list.data || [];
     // One filled button per screen: activating an accepted parent, or sending a fresh link, outranks creating another.
     const quietCreate = Boolean(url) || items.some((i) => i.status === 'ACCEPTED');

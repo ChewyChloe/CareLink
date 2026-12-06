@@ -277,8 +277,12 @@ const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy:
     </div>
     {l.detail && <p className="text-[14px] leading-5 text-ink-2">{l.detail}</p>}
     {caregiver && CASHABLE.has(l.type) && (l.amount ?? 0) > 0 && (
-      <button type="button" disabled={busy} onClick={() => onCash(!l.cash_paid)} className="self-start text-[14px] text-accent font-heavy disabled:opacity-50">
-        {l.cash_paid ? '改成月底一起收' : '當天收了現金'}
+      <button type="button" role="checkbox" aria-checked={Boolean(l.cash_paid)} disabled={busy} onClick={() => onCash(!l.cash_paid)}
+        className="self-start min-h-[40px] inline-flex items-center gap-2 text-[15px] text-ink disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-control">
+        <span aria-hidden className={cx('w-6 h-6 rounded-[7px] border-2 inline-flex items-center justify-center', l.cash_paid ? 'border-accent' : 'border-rule bg-paper')}>
+          {l.cash_paid && <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+        </span>
+        當天收了現金
       </button>
     )}
   </li>

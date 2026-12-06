@@ -57,10 +57,7 @@ export function CalendarPage() {
           ) : (
             <MonthGrid month={month} data={monthData} selectedDate={ins.selectedDate} onSelectDay={openDay} />
           )}
-          <p className="text-[14px] leading-relaxed text-ink-2">
-            {!loading && totals.records === 0 && '這個月還沒有已確認的紀錄。'}
-            格子裡的數字是當天已確認的紀錄筆數，標「<span className="text-accent">交班</span>」的那天有交班還沒確認。點日期即可查看當天日誌。
-          </p>
+          {!loading && totals.records === 0 && <p className="text-[14px] leading-relaxed text-ink-2">這個月還沒有已確認的紀錄。</p>}
         </section>
       </>
     );

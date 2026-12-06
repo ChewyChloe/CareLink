@@ -29,7 +29,7 @@ export const AddChildSheet: React.FC<{ open: boolean; onClose: () => void; onAdd
     <BottomSheet
       open={open}
       onClose={() => { if (!busy) onClose(); }}
-      title="新增孩子"
+      title="新增寶寶"
       footer={<Button size="lg" block onClick={save} loading={busy}>新增</Button>}
     >
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }}>

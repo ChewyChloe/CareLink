@@ -14,7 +14,7 @@ export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string
     ...(showInvitations ? [{ to: '/line-group', label: 'LINE 群組', hint: '提醒發到家長和保母的群組', icon: 'message' as CareIconName }] : []),
     ...(showInvitations ? [{ to: '/holidays', label: '假日與縣市', hint: '國定假日、颱風假、你自己的休假', icon: 'calendar' as CareIconName }] : []),
     { to: '/billing/plan', label: '收費方式與契約', hint: '紙本契約的照片與收費項目', icon: 'download' },
-    ...(onAddChild ? [{ to: '#add-child', label: '新增孩子', hint: '開始照顧新的孩子', icon: 'add' as CareIconName, onClick: onAddChild }] : []),
+    ...(onAddChild ? [{ to: '#add-child', label: '新增寶寶', hint: '開始照顧新的寶寶', icon: 'add' as CareIconName, onClick: onAddChild }] : []),
   ];
   return (
     <nav aria-label="其他功能" className="rounded-card bg-paper-raised border border-rule px-4">

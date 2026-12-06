@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button, ChildTabs, EmptyState, ErrorState, LoadingState } from '../components/ui';
@@ -28,6 +28,12 @@ export const ChildrenPage: React.FC = () => {
   const startAdding = isPreview ? undefined : () => setAdding(true);
   const added = async (id: string) => { setAdding(false); await refreshMe(); overview.reload(); pick(id); };
   const pick = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
+  // 我的 → 新增寶寶 lands here with ?add=1.
+  useEffect(() => {
+    if (params.get('add') !== '1' || !startAdding) return;
+    setAdding(true);
+    const p = new URLSearchParams(params); p.delete('add'); setParams(p, { replace: true });
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const body = () => {
     if (!isPreview && overview.loading && !overview.data) return <LoadingState label="載入寶寶資料" rows={2} />;
@@ -39,9 +45,9 @@ export const ChildrenPage: React.FC = () => {
             icon="child_care"
             title="還沒有連結的寶寶"
             description={isCaregiver
-              ? '新增你照顧的孩子，再到「照護邀請」傳連結給家長。'
-              : '保母新增孩子後，會傳邀請連結給你。接受並由保母核對啟用後，寶寶就會出現在這裡。如果你是保母，請先新增孩子。'}
-            action={startAdding && <Button onClick={startAdding}>我是保母，新增孩子</Button>}
+              ? '新增你照顧的寶寶，再到「照護邀請」傳連結給家長。'
+              : '保母新增寶寶後，會傳邀請連結給你。接受並由保母核對啟用後，寶寶就會出現在這裡。如果你是保母，請先新增寶寶。'}
+            action={startAdding && <Button onClick={startAdding}>我是保母，新增寶寶</Button>}
           />
           <MoreLinks showInvitations={isCaregiver} />
         </>

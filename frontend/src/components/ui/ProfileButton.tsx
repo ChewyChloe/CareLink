@@ -15,9 +15,11 @@ export const ProfileButton: React.FC = () => {
   const isCaregiver = Boolean(user?.grants?.some((g) => g.role === 'CAREGIVER'));
   const items: Array<{ to: string; label: string; icon: CareIconName }> = [
     { to: `/calendar${q}`, label: '月曆與月報', icon: 'calendar' },
-    ...(isCaregiver ? [{ to: '/invitations', label: '照護邀請', icon: 'message' as CareIconName }] : []),
+    ...(isCaregiver ? [{ to: '/invitations', label: '照護邀請', icon: 'profile' as CareIconName }] : []),
+    ...(isCaregiver ? [{ to: '/line-group', label: 'LINE 群組', icon: 'message' as CareIconName }] : []),
     { to: `/billing/plan${q}`, label: '收費方式與契約', icon: 'billing' },
     { to: `/billing${q}`, label: '費用帳務', icon: 'nav-billing' },
+    ...(isCaregiver ? [{ to: '/children?add=1', label: '新增寶寶', icon: 'add' as CareIconName }] : []),
   ];
   return (
     <>
