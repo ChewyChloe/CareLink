@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CARE_REMINDER_KIND, CareReminderWorker, isHoliday } from './care-reminder.worker';
+import { CARE_REMINDER_KIND, CareReminderWorker } from './care-reminder.worker';
+import { CalendarService } from '../calendar/calendar.service';
 
 const at = (date: string, hm: string) => new Date(`${date}T${hm}:00+08:00`);
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -11,7 +12,8 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   const run = crypto.randomUUID().slice(0, 8);
   const pushed: Array<{ to: string; alt: string }> = [];
   const line: any = { pushFlexMessage: async (to: string, alt: string) => { pushed.push({ to, alt }); return true; } };
-  const worker = new CareReminderWorker(prisma, line);
+  const calendar = new CalendarService(prisma);
+  const worker = new CareReminderWorker(prisma, calendar, line);
   // Dates far ahead so other data never matches: a Friday and the Saturday after it.
   let friday = '2031-01-03';
   while (new Date(`${friday}T00:00:00Z`).getUTCDay() !== 5) friday = addDays(friday, 1);
@@ -42,6 +44,8 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   beforeEach(() => { pushed.length = 0; });
 
   afterAll(async () => {
+    await prisma.disasterClosure.deleteMany({ where: { date: { gte: new Date(`${friday}T00:00:00Z`), lte: new Date(`${addDays(friday, 14)}T00:00:00Z`) } } });
+    await prisma.holidayOverride.deleteMany({ where: { caregiver_user_id: caregiver.id } });
     await prisma.job.deleteMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { in: arrangements.flatMap((id) => [`LATE_PICKUP:${id}`, `HOLIDAY_EVE:${id}`]) } } });
     const ev = await prisma.careEvent.findMany({ where: { child_id: child.id }, select: { id: true } });
     await prisma.careEventRevision.deleteMany({ where: { care_event_id: { in: ev.map((e) => e.id) } } });
@@ -54,9 +58,9 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
     await prisma.$disconnect();
   });
 
-  it('weekends count as holidays', () => {
-    expect(isHoliday(saturday)).toBe(true);
-    expect(isHoliday(friday)).toBe(false);
+  it('with no calendar row, weekends count as days off', async () => {
+    expect(await calendar.isHoliday(caregiver.id, saturday)).toBe(true);
+    expect(await calendar.isHoliday(caregiver.id, friday)).toBe(false);
   });
 
   it('reminds the parents once, 20 minutes after the agreed pickup time', async () => {
@@ -103,5 +107,34 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
     await prisma.careArrangement.update({ where: { id: a.id }, data: { status: 'CANCELLED' } });
     expect(await worker.processJob((await jobFor('HOLIDAY_EVE', a.id))!.id, at(friday, '20:31'))).toEqual({ status: 'SUCCEEDED', reason: 'now CANCELLED' });
     expect(pushed).toEqual([]);
+  });
+
+  it('a typhoon closure in the caregiver city makes a weekday 臨托 a holiday one', async () => {
+    const thursday = addDays(friday, 6);
+    const nextFriday = addDays(friday, 7);
+    const a = await arrange(nextFriday, 'TEMP', '08:00', '17:00');
+    await worker.scan(at(thursday, '20:30'));
+    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull(); // an ordinary Friday
+    await prisma.user.update({ where: { id: caregiver.id }, data: { city: '新北市' } });
+    // another city's closure does not count
+    await prisma.disasterClosure.create({ data: { city: '臺北市', date: new Date(`${nextFriday}T00:00:00Z`), scope: 'FULL', text: '明天停止上班、停止上課。' } });
+    await worker.scan(at(thursday, '21:10'));
+    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull();
+    await prisma.disasterClosure.create({ data: { city: '新北市', date: new Date(`${nextFriday}T00:00:00Z`), scope: 'FULL', text: '明天停止上班、停止上課。' } });
+    await worker.scan(at(thursday, '21:40'));
+    expect(await jobFor('HOLIDAY_EVE', a.id)).not.toBeNull();
+    const info = (await calendar.days(caregiver.id, nextFriday, nextFriday))[0];
+    expect(info).toMatchObject({ holiday: true, source: 'CLOSURE' });
+  });
+
+  it("the caregiver's own setting wins over the calendar", async () => {
+    const nextSaturday = addDays(saturday, 7);
+    await calendar.setOverride(caregiver.id, nextSaturday, false, '照常收托');
+    const a = await arrange(nextSaturday, 'TEMP', '09:00', '12:00');
+    await worker.scan(at(addDays(friday, 7), '20:10'));
+    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull();
+    expect((await calendar.days(caregiver.id, nextSaturday, nextSaturday))[0]).toMatchObject({ holiday: false, source: 'OVERRIDE', name: '照常收托' });
+    await calendar.setOverride(caregiver.id, nextSaturday, null);
+    expect((await calendar.days(caregiver.id, nextSaturday, nextSaturday))[0].source).toBe('WEEKEND');
   });
 });

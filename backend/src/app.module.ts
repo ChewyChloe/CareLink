@@ -14,6 +14,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ArrangementsModule } from './modules/arrangements/arrangements.module';
 import { LineGroupsModule } from './modules/line-groups/line-groups.module';
+import { CalendarModule } from './modules/calendar/calendar.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { LineGroupsModule } from './modules/line-groups/line-groups.module';
     JobsModule,
     ArrangementsModule,
     LineGroupsModule,
+    CalendarModule,
   ],
 })
 export class AppModule {}

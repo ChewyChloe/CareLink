@@ -21,6 +21,8 @@ model User {
   status                   String    @default("ACTIVE") // ACTIVE, SUSPENDED
   oa_friendship_status     String? // FRIEND, NOT_FRIEND, UNKNOWN
   oa_friendship_checked_at DateTime? @db.Timestamptz
+  /// 縣市 where the caregiver looks after children: typhoon closures are announced per city.
+  city                     String?
   created_at               DateTime  @default(now()) @db.Timestamptz
   updated_at               DateTime  @updatedAt @db.Timestamptz
 
@@ -715,4 +717,44 @@ model LineGroupLinkCode {
   created_at DateTime  @default(now()) @db.Timestamptz
 
   @@map("line_group_link_codes")
+}
+
+/// The government office calendar (人事行政總處 辦公日曆表), one row per date, refreshed daily
+/// so holidays added later in the year (國定臨時放假) are picked up.
+model CalendarDay {
+  date       DateTime @id @db.Date
+  is_holiday Boolean
+  name       String?
+  source     String
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  @@map("calendar_days")
+}
+
+/// A typhoon or other natural-disaster closure (停止上班) announced by a city for a date.
+/// FULL is the whole day across the city; PARTIAL is half a day or only some districts.
+model DisasterClosure {
+  id         String   @id @default(uuid()) @db.Uuid
+  city       String
+  date       DateTime @db.Date
+  scope      String // FULL, PARTIAL
+  text       String
+  fetched_at DateTime @default(now()) @db.Timestamptz
+
+  @@unique([city, date])
+  @@map("disaster_closures")
+}
+
+/// The caregiver's own call on a date: a holiday or a working day, whatever the calendars say.
+model HolidayOverride {
+  id                String   @id @default(uuid()) @db.Uuid
+  caregiver_user_id String   @db.Uuid
+  date              DateTime @db.Date
+  is_holiday        Boolean
+  note              String?
+  created_at        DateTime @default(now()) @db.Timestamptz
+  updated_at        DateTime @updatedAt @db.Timestamptz
+
+  @@unique([caregiver_user_id, date])
+  @@map("holiday_overrides")
 }

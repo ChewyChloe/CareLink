@@ -2,6 +2,7 @@ import React from 'react';
 import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { InvitationsPage } from './pages/InvitationsPage';
 import { LineGroupPage } from './pages/LineGroupPage';
+import { HolidaysPage } from './pages/HolidaysPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Navigation } from './components/Navigation';
@@ -48,6 +49,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
           <Route path="/line-group" element={<LineGroupPage />} />
+          <Route path="/holidays" element={<HolidaysPage />} />
           <Route path="/children" element={<ChildrenPage />} />
           <Route path="/entry" element={<NewEntryPage />} />
           <Route path="/reports" element={<ReportsPage />} />

@@ -5,6 +5,7 @@ import { buildNoticeBubble, NOTICE_TINT, NoticeFace, noticeAltText } from '../li
 import { taipeiDate, taipeiTime } from '../daily-summary/day-digest';
 import { publicAssetBase } from './daily-summary.worker';
 import { Audience, noticeTargets, pushToTargets } from '../notifications/notice-delivery';
+import { CalendarService } from '../calendar/calendar.service';
 
 export const CARE_REMINDER_KIND = 'CARE_REMINDER';
 /** Minutes past the agreed pickup time before the parents are reminded. */
@@ -22,14 +23,13 @@ const dateOf = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => dateOf(new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5));
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
-/** Saturdays and Sundays. National holidays come with the holiday calendar, not yet connected. */
-export const isHoliday = (date: string) => [0, 6].includes(weekday(date));
 
 /**
  * Reminders that come from the clock rather than from a record:
  * - LATE_PICKUP: a 臨托 or 延托 whose agreed pickup time passed LATE_AFTER_MIN minutes ago, and the
  *   child has not been checked out. Goes to the parents.
- * - HOLIDAY_EVE: the evening before a holiday 臨托. Goes to both sides.
+ * - HOLIDAY_EVE: the evening before a 臨托 on a day off: weekends, national holidays, a typhoon
+ *   closure in the caregiver's city, or a day the caregiver marked. Goes to both sides.
  * Both go to the child's LINE group when it has one.
  */
 @Injectable()
@@ -38,7 +38,11 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
 
-  constructor(private readonly prisma: PrismaService, @Optional() private readonly line?: LineMessagingService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly calendar: CalendarService,
+    @Optional() private readonly line?: LineMessagingService,
+  ) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
@@ -66,11 +70,14 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       if (past >= LATE_AFTER_MIN && past < LATE_GIVE_UP_MIN) data.push(this.job('LATE_PICKUP', a.id));
     }
     const tomorrow = addDays(today, 1);
-    if (hm >= EVE_FROM && isHoliday(tomorrow)) {
+    if (hm >= EVE_FROM) {
       const eve = await this.prisma.careArrangement.findMany({
-        where: { status: 'ACCEPTED', kind: 'TEMP', care_date: new Date(`${tomorrow}T00:00:00Z`) }, select: { id: true },
+        where: { status: 'ACCEPTED', kind: 'TEMP', care_date: new Date(`${tomorrow}T00:00:00Z`) }, select: { id: true, child_id: true },
       });
-      for (const a of eve) data.push(this.job('HOLIDAY_EVE', a.id));
+      // Typhoon closures come out 19:00–22:00, so this is asked again on every scan until midnight.
+      for (const a of eve) {
+        if (await this.calendar.isHoliday(await this.calendar.caregiverOf(a.child_id), tomorrow)) data.push(this.job('HOLIDAY_EVE', a.id));
+      }
     }
     if (!data.length) return 0;
     return (await this.prisma.job.createMany({ data, skipDuplicates: true })).count;

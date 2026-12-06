@@ -11,9 +11,10 @@ import { AiModule } from '../ai/ai.module';
 import { LineModule } from '../line/line.module';
 import { HandoffModule } from '../handoff/handoff.module';
 import { CareModule } from '../care/care.module';
+import { CalendarModule } from '../calendar/calendar.module';
 
 @Module({
-  imports: [AiModule, CareModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
+  imports: [AiModule, CareModule, CalendarModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
   providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker],
   exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker],
 })

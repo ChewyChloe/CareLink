@@ -37,6 +37,7 @@ docker run --env-file backend/.env -p 3000:3000 carelink
 - Messaging API webhook：`https://<網域>/api/webhooks/line`，按 Verify。
 - LIFF endpoint：`https://<網域>/`。
 - LINE 群組：在 LINE Official Account Manager 的「帳號設定」開啟「允許被加入群組或多人聊天室」。保母在 App 的「LINE 群組」產生綁定碼，貼到群組即可連結；沒連結群組的孩子，提醒照樣發個人訊息。
+- 假日：伺服器每天讀人事行政總處的辦公日曆表（data.gov.tw），每 10 分鐘讀一次天然災害停班停課公告（www.dgpa.gov.tw），兩個網址都要能連出去。不想連時設 `HOLIDAY_SYNC=off`，只會用週末和保母自己設定的假日。
 - 健康檢查：`https://<網域>/api/health` 應回 `database.status: connected`。
 
 其餘核對項目見 [competition-demo-runbook.md](competition-demo-runbook.md)。
