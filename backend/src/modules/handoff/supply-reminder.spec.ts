@@ -479,6 +479,74 @@ describe('SupplyReminderWorker', () => {
   });
 });
 
+// ── Follow-ups: item still not brought after 3 days ─────────────────────────
+
+describe('SupplyReminderWorker follow-ups', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const setup = (taskStatus: string, followup?: number) => {
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prisma = makeMockPrisma({
+      job: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-f', kind: 'SUPPLY_REMINDER', status: 'READY', attempts: 0,
+          payload_refs: { supplyTaskId: 'task-1', ...(followup ? { followup } : {}) },
+        }),
+        update: jest.fn(),
+        createMany,
+      },
+      supplyTask: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'task-1', status: taskStatus, item_name: '尿布', due_at: new Date(Date.now() - 60000),
+          assignee: { line_sub: 'U1234', status: 'ACTIVE' }, relationship: { child: { display_alias: '小葵' } },
+        }),
+      },
+    });
+    const line = makeMockLineMessaging();
+    return { worker: new SupplyReminderWorker(prisma, line), line, createMany };
+  };
+
+  it('the first reminder queues a follow-up 3 days later', async () => {
+    const { worker, createMany } = setup('PENDING');
+    const before = Date.now();
+    await worker.processJob('job-f');
+    const row = createMany.mock.calls[0][0].data[0];
+    expect(row.dedupe_key).toBe('supply:task-1:followup:1');
+    expect(row.payload_refs).toMatchObject({ supplyTaskId: 'task-1', followup: 1 });
+    expect(row.next_run_at.getTime() - before).toBeGreaterThanOrEqual(3 * DAY - 1000);
+    expect(createMany.mock.calls[0][0].skipDuplicates).toBe(true);
+  });
+
+  it('a follow-up is sent while the item is still not received, even if packed', async () => {
+    const { worker, line, createMany } = setup('PACKED', 1);
+    const result = await worker.processJob('job-f');
+    expect(result.status).toBe('SUCCEEDED');
+    expect(line.pushFlexMessage).toHaveBeenCalledWith('U1234', expect.stringContaining('3 天還沒帶來'), expect.any(Object), 'job-f');
+    expect(JSON.stringify(line.pushFlexMessage.mock.calls[0][2])).toContain('小葵的尿布還沒帶來');
+    expect(createMany.mock.calls[0][0].data[0].dedupe_key).toBe('supply:task-1:followup:2');
+  });
+
+  it('nothing is sent or queued once the caregiver has received it', async () => {
+    const { worker, line, createMany } = setup('RECEIVED', 2);
+    expect((await worker.processJob('job-f')).status).toBe('SUCCEEDED');
+    expect(line.pushFlexMessage).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('stops after the third follow-up', async () => {
+    const { worker, line, createMany } = setup('PENDING', 3);
+    await worker.processJob('job-f');
+    expect(line.pushFlexMessage).toHaveBeenCalledWith('U1234', expect.stringContaining('9 天'), expect.any(Object), 'job-f');
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('a packed item at the first reminder is not pushed, but is followed up', async () => {
+    const { worker, line, createMany } = setup('PACKED');
+    await worker.processJob('job-f');
+    expect(line.pushFlexMessage).not.toHaveBeenCalled();
+    expect(createMany.mock.calls[0][0].data[0].dedupe_key).toBe('supply:task-1:followup:1');
+  });
+});
+
 // ── FlexMessageBuilder Supply Reminder Tests ────────────────────────────────
 
 describe('FlexMessageBuilder.buildSupplyReminderFlex', () => {

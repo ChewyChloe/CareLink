@@ -573,7 +573,8 @@ export class SupplyReminderService {
     await this.prisma.job.updateMany({
       where: {
         kind: 'SUPPLY_REMINDER',
-        dedupe_key: `supply:${supplyTaskId}`,
+        // The first reminder and any queued follow-ups.
+        OR: [{ dedupe_key: `supply:${supplyTaskId}` }, { dedupe_key: { startsWith: `supply:${supplyTaskId}:followup:` } }],
         status: { in: ['READY', 'RETRY'] },
       },
       data: {

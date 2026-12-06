@@ -206,8 +206,10 @@ export class SupplyFlexBuilder extends FlexFormat {
     supplyTaskId: string;
     commerceUrl?: string | null;
     miniAppChannelId?: string;
+    /** Set on a follow-up: days since the first reminder with the item still not received. */
+    daysWaiting?: number;
   }): Record<string, any> {
-    const { childAlias, itemName, note, size, supplyTaskId, commerceUrl, miniAppChannelId } = params;
+    const { childAlias, itemName, note, size, supplyTaskId, commerceUrl, miniAppChannelId, daysWaiting } = params;
 
     const bodyContents: any[] = [
       // Brand header
@@ -248,7 +250,7 @@ export class SupplyFlexBuilder extends FlexFormat {
       // Main title
       {
         type: 'text',
-        text: `${childAlias}需要補充${itemName}`,
+        text: daysWaiting ? `${childAlias}的${itemName}還沒帶來` : `${childAlias}需要補充${itemName}`,
         weight: 'bold',
         size: 'md',
         color: '#293C32',
@@ -273,7 +275,9 @@ export class SupplyFlexBuilder extends FlexFormat {
       // Helper text
       {
         type: 'text',
-        text: '今天需要準備，老師提醒您準備以上用品',
+        text: daysWaiting
+          ? `提醒已經過了 ${daysWaiting} 天，保母還沒收到，麻煩記得帶`
+          : '今天需要準備，老師提醒您準備以上用品',
         size: 'xxs',
         color: '#6D776C',
         align: 'center',
