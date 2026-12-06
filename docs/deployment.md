@@ -1,5 +1,7 @@
 # 部署（通用 Docker）
 
+> 用 Render＋Supabase＋Cloudflare R2 上線，照 [deploy-render.md](deploy-render.md) 一步步做。
+
 一個映像檔同時提供 NestJS API 與前端（LINE Mini App），前後端同源，session cookie 不需另外架反向代理。任何能跑 Docker 的平台都可用（Render、Fly.io、Cloud Run、Railway、自有 VPS）。
 
 ## 建置
@@ -22,13 +24,15 @@ docker run --env-file backend/.env -p 3000:3000 carelink
 
 | 變數 | 說明 |
 |---|---|
-| `DATABASE_URL` | PostgreSQL（Neon 用 pooled 連線） |
-| `DATABASE_URL_UNPOOLED` | 直連 URL，migration 用（非 Neon 可與上面相同） |
+| `DATABASE_URL` | PostgreSQL（Supabase 用 transaction pooler，加 `?pgbouncer=true`） |
+| `DATABASE_URL_UNPOOLED` | migration 用（Supabase 用 session pooler；一般 PostgreSQL 可與上面相同） |
 | `FRONTEND_ORIGIN` | 正式 HTTPS 網址，例如 `https://carelink.example.com`；production 必填 |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_PROVIDER_ID`、`LINE_MESSAGING_CHANNEL_ID`、`LINE_MINI_APP_CHANNEL_ID` | LINE Developers Console |
 | `SESSION_SECRET` | 32 字元以上隨機字串 |
-| `MESSAGE_ENCRYPTION_KEY` | 32 位元組金鑰 |
-| `GEMINI_API_KEY`、`GEMINI_MODEL` | Google AI Studio。同一把金鑰也負責聽語音（LINE 語音訊息、App 按住說話）；沒設定時只能用打字 |
+| `MESSAGE_ENCRYPTION_KEY` | 隨機長字串；上線後不可更改，否則舊訊息讀不出來 |
+| `ANTHROPIC_API_KEY`、`CLAUDE_MODEL` | 把文字整理成紀錄（預設 claude-haiku-5-5） |
+| `GROQ_API_KEY` | 語音轉文字（LINE 語音訊息、App 按住說話）。沒有時改用 `GEMINI_API_KEY`；都沒有時只能打字 |
+| `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET` | Cloudflare R2 存照片；production 沒設時照片功能關閉 |
 
 映像檔預設 `NODE_ENV=production`、`PORT=3000`、`STATIC_DIR=/app/public`。
 

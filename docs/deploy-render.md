@@ -1,0 +1,121 @@
+# 上線步驟：Render＋Supabase＋Cloudflare R2
+
+照順序做，大約 40 分鐘。每一步拿到的值先存在自己的密碼管理器或記事本，**不要貼到聊天裡**；最後一次填進 Render。
+
+| 用途 | 平台 | 費用 |
+|---|---|---|
+| 網站與後端 | Render（新加坡） | 免費 |
+| 資料庫 | Supabase（新加坡） | 免費 |
+| 照片 | Cloudflare R2 | 10 GB 內免費 |
+| 文字整理成紀錄 | Anthropic（Claude Haiku 5.5） | 依用量計費，可設每月上限 |
+| 語音轉文字 | Groq（Whisper） | 有免費額度 |
+| 讓免費主機不睡著 | cron-job.org | 免費 |
+
+---
+
+## 1. Supabase：資料庫
+
+1. 到 supabase.com 註冊，按 **New project**。
+2. Name 填 `carelink`；Database Password 按 **Generate a password**，把密碼記下來；Region 選 **Southeast Asia (Singapore)**。按 **Create new project**，等它建好。
+3. 上方按 **Connect**。
+4. 找 **Transaction pooler**（port 是 **6543**），複製那串網址，把 `[YOUR-PASSWORD]` 換成剛才的密碼，最後加上 `?pgbouncer=true&connection_limit=5`。這是 **DATABASE_URL**。
+5. 找 **Session pooler**（同一個主機，port 是 **5432**），一樣換掉密碼。這是 **DATABASE_URL_UNPOOLED**（建立資料表用）。
+
+> 不要用標著 Direct connection 的那串：它只走 IPv6，Render 連不到。
+
+資料表不用自己建，Render 第一次啟動時會自動建好。
+
+## 2. Cloudflare R2：照片
+
+1. 到 dash.cloudflare.com 註冊並登入，左邊選 **R2 Object Storage**。第一次要綁信用卡，10 GB 內不收費。
+2. 按 **Create bucket**，名稱填 `carelink-photos`，位置選 **Asia-Pacific**，按建立。不要開 Public access，照片由後端驗證身分後才給看。
+3. 回 R2 首頁，右邊記下 **Account ID**。這是 **R2_ACCOUNT_ID**。
+4. 按 **Manage API tokens** → **Create API token**：權限選 **Object Read & Write**，限定到 `carelink-photos` 這個 bucket，按建立。
+5. 畫面只會顯示一次：**Access Key ID** 是 **R2_ACCESS_KEY_ID**，**Secret Access Key** 是 **R2_SECRET_ACCESS_KEY**。
+
+## 3. Anthropic：文字整理
+
+1. 到 console.anthropic.com 登入。
+2. **Billing** 先儲值（最低 5 美元就夠測試很久）。如果你有 Claude Max 或 Team 方案，先看 Billing 裡有沒有每月贈送的 API 額度。
+3. 建議到 **Limits** 設每月花費上限，例如 10 美元。
+4. **API Keys** → **Create Key**，名稱填 `carelink`。這是 **ANTHROPIC_API_KEY**（`sk-ant-` 開頭）。
+
+## 4. Groq：語音轉文字
+
+1. 到 console.groq.com 登入。
+2. **API Keys** → **Create API Key**。這是 **GROQ_API_KEY**（`gsk_` 開頭）。
+
+## 5. LINE
+
+到 developers.line.biz，在你的 Provider 下：
+
+| 值 | 在哪裡 |
+|---|---|
+| **LINE_PROVIDER_ID** | Provider 的 **Settings** → Provider ID |
+| **LINE_MESSAGING_CHANNEL_ID** | Messaging API channel → **Basic settings** → Channel ID |
+| **LINE_CHANNEL_SECRET** | 同一頁的 Channel secret |
+| **LINE_CHANNEL_ACCESS_TOKEN** | Messaging API channel → **Messaging API** 分頁最下面，Channel access token（long-lived）按 Issue |
+| **LINE_MINI_APP_CHANNEL_ID** | LINE Mini App（或 LINE Login）channel → **Basic settings** → Channel ID |
+| **VITE_LIFF_ID** | 同一個 channel 的 **LIFF**（或 Web app settings）分頁，LIFF ID，長得像 `2001234567-AbCdEfGh` |
+
+Endpoint URL 先隨便填，第 8 步再改成正式網址。
+
+## 6. Render：建立網站
+
+1. 確認要上線的程式已經在 GitHub 的 `master` 分支上（`render.yaml` 要在裡面）。
+2. 到 render.com 用 GitHub 登入，讓 Render 讀得到 `ChewyChloe/CareLink` 這個 repo。
+3. 按 **New** → **Blueprint**，選 `CareLink` repo，分支選 `master`。
+4. Render 會讀 `render.yaml`，列出要填的值。照下表填，填完按 **Apply**：
+
+| 變數 | 填什麼 |
+|---|---|
+| DATABASE_URL | 第 1 步第 4 點 |
+| DATABASE_URL_UNPOOLED | 第 1 步第 5 點 |
+| FRONTEND_ORIGIN | `https://carelink.onrender.com`（名稱被用走時，Render 會加尾碼；建好後到服務頁左上角看實際網址，不同就回來改） |
+| VITE_LIFF_ID、LINE_… 五個 | 第 5 步 |
+| ANTHROPIC_API_KEY | 第 3 步 |
+| GROQ_API_KEY | 第 4 步 |
+| R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY | 第 2 步 |
+
+`SESSION_SECRET` 和 `MESSAGE_ENCRYPTION_KEY` 由 Render 自動產生，不用填。**之後不要改 MESSAGE_ENCRYPTION_KEY**，改了以前存的訊息會讀不出來。
+
+5. 第一次建置約 5–10 分鐘。**Logs** 出現 `CareLink Backend running` 就好了。
+6. 之後改了任何變數，按 **Save, rebuild, and deploy**（改 `VITE_LIFF_ID` 一定要重新建置）。
+
+## 7. 檢查
+
+瀏覽器打開 `https://<你的網址>/api/health`，看到 `"database":{"status":"connected"}` 就是連上資料庫了。
+
+## 8. 回 LINE 填正式網址
+
+1. Messaging API channel → **Messaging API** 分頁：
+   - Webhook URL 填 `https://<你的網址>/api/webhooks/line`，按 **Verify** 要顯示 Success。
+   - 打開 **Use webhook**。
+2. LINE Official Account Manager → 回應設定：關掉「自動回應訊息」，避免和 CareLink 的回覆重複。
+3. 帳號設定：打開「允許被加入群組或多人聊天室」。
+4. LIFF / Mini App 的 **Endpoint URL** 填 `https://<你的網址>/`。
+
+## 9. cron-job.org：讓免費主機不睡著
+
+Render 免費方案 15 分鐘沒人用就會睡著，睡著時每日摘要和提醒都不會發，醒來要等快一分鐘。
+
+1. 到 cron-job.org 註冊。
+2. **Create cronjob**：URL 填 `https://<你的網址>/health`，執行間隔選 **Every 10 minutes**，存檔。
+
+這樣一個月大約用 730 小時，在 Render 免費的 750 小時內。之後要正式使用，建議改成 Render Starter（每月 7 美元），就不用 cron-job.org，也不會有冷啟動。
+
+## 10. 試一次
+
+1. 手機用 LINE 加官方帳號為好友，從選單打開 CareLink，用保母身分登入。
+2. 新增寶寶，傳一句「11:40 喝奶 150」給官方帳號，App 裡應該出現待確認的紀錄。
+3. 傳一則語音試試語音轉文字；在記錄裡加一張照片，確認照片看得到。
+
+有問題先看 Render 的 **Logs**；紀錄裡不會出現訊息內容或金鑰。
+
+---
+
+## 費用
+
+- 文字整理依 Anthropic 用量計費，單價見 Anthropic 官網的 Pricing 頁。一位保母的量很小，第 3 步設的每月上限可以防止意外。實際花費在 console.anthropic.com 的 **Usage** 看得到。
+- 語音在 Groq 免費額度內。
+- 其他都是免費方案。

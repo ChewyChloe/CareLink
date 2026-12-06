@@ -1,0 +1,53 @@
+# Render Blueprint: one web service runs the API and serves the LINE Mini App.
+# Database: Supabase. Photos: Cloudflare R2. Steps in docs/deploy-render.md.
+services:
+  - type: web
+    name: carelink
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Supabase: transaction pooler (port 6543) for the app, session pooler (port 5432) for migrations.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      # This service's own https address, e.g. https://carelink.onrender.com
+      - key: FRONTEND_ORIGIN
+        sync: false
+      # Written into the frontend when the image is built: changing it needs a new deploy.
+      - key: VITE_LIFF_ID
+        sync: false
+      - key: LINE_CHANNEL_SECRET
+        sync: false
+      - key: LINE_CHANNEL_ACCESS_TOKEN
+        sync: false
+      - key: LINE_PROVIDER_ID
+        sync: false
+      - key: LINE_MESSAGING_CHANNEL_ID
+        sync: false
+      - key: LINE_MINI_APP_CHANNEL_ID
+        sync: false
+      # Made once by Render. Never change MESSAGE_ENCRYPTION_KEY afterwards: stored messages could no longer be read.
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MESSAGE_ENCRYPTION_KEY
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_MODEL
+        value: claude-haiku-5-5
+      - key: GROQ_API_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        value: carelink-photos
