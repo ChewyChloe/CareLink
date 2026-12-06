@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { LineIdentityVerifier } from './line-identity-verifier.service';
 import { SessionService, CareLinkSession } from './session.service';
 import { CookieOptions } from 'express';
+import { menuRoleFor, queueRichMenuLink } from '../line/rich-menu';
 
 @Injectable()
 export class AuthService {
@@ -58,6 +59,12 @@ export class AuthService {
 
 
     const { token, session } = await this.sessionService.createSession(user.id, user.line_sub, providerId);
+    // Show the LINE menu for this person's role. Queued, so a slow LINE API never holds up login.
+    try {
+      await queueRichMenuLink(this.prisma, user.id, await menuRoleFor(this.prisma, user.id));
+    } catch (e: any) {
+      this.logger.warn(`Could not queue rich menu link: ${e.message}`);
+    }
     const cookieOptions = this.sessionService.getCookieOptions();
 
     return {

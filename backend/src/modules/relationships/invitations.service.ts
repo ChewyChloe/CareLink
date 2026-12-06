@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
+import { queueRichMenuLink } from '../line/rich-menu';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as crypto from 'crypto';
 
@@ -170,7 +171,7 @@ export class InvitationsService {
     }
 
     if (invitation.expires_at <= now) throw new BadRequestException('Invitation has expired');
-    return this.prisma.$transaction(async (tx) => {
+    const activated = await this.prisma.$transaction(async (tx) => {
       // 1. Mark invitation ACTIVE and consumed
       const claimed = await tx.invitation.updateMany({
         where: { id: invitation.id, status: 'ACCEPTED', expires_at: { gt: now } },
@@ -211,6 +212,12 @@ export class InvitationsService {
         role: grant.role,
       };
     });
+    // A new caregiver sees the caregiver menu in LINE. Best effort: it never undoes the activation,
+    // and the next login queues it again.
+    if (activated.role === 'CAREGIVER') {
+      try { await queueRichMenuLink(this.prisma, invitation.accepted_by!, 'caregiver'); } catch { /* retried at next login */ }
+    }
+    return activated;
   }
   async getInvitation(inviteeUserId: string, rawToken: string) {
     if (!/^[a-f0-9]{64}$/.test(rawToken)) throw new NotFoundException('Invalid invitation');

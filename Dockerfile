@@ -26,6 +26,7 @@ WORKDIR /app/backend
 COPY --from=backend /app/backend/node_modules ./node_modules
 COPY --from=backend /app/backend/dist ./dist
 COPY --from=backend /app/backend/prisma ./prisma
+COPY --from=backend /app/backend/assets ./assets
 COPY --from=backend /app/backend/package.json ./package.json
 COPY --from=frontend /app/frontend/dist /app/public
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
