@@ -117,7 +117,7 @@ export function HandoffPage() {
 
     const draftSection = drafts.length > 0 && (
       <section aria-labelledby="drafts-h" className="flex flex-col gap-2">
-        <Heading id="drafts-h" title={isCaregiver ? '從訊息整理出的需求' : '保母可能需要'} count={drafts.length} />
+        <Heading id="drafts-h" title={isCaregiver ? '需求' : '保母可能需要'} count={drafts.length} />
         <ul className={LIST}>
           {drafts.map((d) => (
             <DraftCard key={d.id} draft={d} canConfirm={isCaregiver} primary={d.id === primaryId}

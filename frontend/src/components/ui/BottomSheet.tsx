@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { cx } from '../../lib/cx';
 import { IconButton } from './Button';
 
@@ -22,7 +23,8 @@ export const BottomSheet: React.FC<{
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Rendered on <body>: a parent with backdrop-blur (the page header) would otherwise trap a fixed sheet inside it.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-ink/35 backdrop-blur-[2px] animate-[fadeIn_150ms_ease-out]" onClick={onClose} aria-hidden />
       <div
@@ -44,6 +46,7 @@ export const BottomSheet: React.FC<{
         <div className="flex-1 overflow-y-auto px-5 pb-4">{children}</div>
         {footer && <div className="px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] border-t border-rule">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

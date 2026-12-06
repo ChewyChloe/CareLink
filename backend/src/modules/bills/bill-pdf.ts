@@ -173,7 +173,7 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
 
   // Footnote
   doc.fillColor(INK2).fontSize(9).text(
-    '金額由 CareLink 依到達、離開紀錄、政府行事曆與雙方約定的收費方式計算，AI 不參與費用計算。本文件不是發票或收據。',
+    '金額由 CareLink 依到達、離開紀錄、政府行事曆與雙方約定的收費方式計算\n本文件並非發票或收據',
     left, doc.page.height - 72, { width },
   );
   doc.end();

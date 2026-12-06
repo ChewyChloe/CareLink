@@ -46,7 +46,7 @@ export const Page: React.FC<{
   return (
     <div className="min-h-screen pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+28px)] md:pb-12">
       <header className={cx('top-0 z-30 pt-safe bg-paper/95 backdrop-blur', sticky && 'sticky')}>
-        <div className={cx('max-w-2xl mx-auto px-4 min-h-[64px] flex items-center gap-2', center && 'grid grid-cols-[44px_1fr_auto]')}>
+        <div className={cx('max-w-2xl mx-auto px-4 min-h-[64px] flex items-center gap-2', profile && 'pt-3', center && 'grid grid-cols-[44px_1fr_auto]')}>
           {center ? (lead || <span />) : lead}
           <div className={cx('min-w-0 flex-1 py-2', center && 'text-center')}>
             <h1 className={cx('text-ink truncate', quietTitle ? 'text-[19px] leading-7 font-medium-ink' : profile ? 'text-[32px] leading-10 font-heavy' : 'text-[25px] leading-8 font-heavy')}>{title}</h1>

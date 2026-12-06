@@ -4,7 +4,7 @@ import { cx } from '../../lib/cx';
 import { Role, SupplyReminder, amountText, formatDue, isOverdue, itemTitle } from './types';
 
 export const textLink =
-  'min-h-[44px] inline-flex items-center text-[15px] text-accent underline underline-offset-4 decoration-accent/30 hover:decoration-accent ' +
+  'min-h-[44px] inline-flex items-center text-[15px] text-accent hover:opacity-80 ' +
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded-control';
 
 /** Item, amount and due date as two plain lines. */

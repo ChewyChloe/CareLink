@@ -88,7 +88,7 @@ export function BillingPage() {
     return (
       <>
         {!caregiver && d.plan && !d.plan.parent_checked_at && (
-          <InlineAlert tone="info">保母填的收費方式還沒核對。<Link to={planLink} className="underline">去核對</Link></InlineAlert>
+          <InlineAlert tone="info">保母填的收費方式還沒核對。<Link to={planLink} className="text-accent font-heavy">去核對</Link></InlineAlert>
         )}
 
         <section className="rounded-[24px] bg-paper-raised border border-rule px-5 py-5">
@@ -117,13 +117,13 @@ export function BillingPage() {
         )}
         {b.missing.length > 0 && (
           <InlineAlert tone="warning" title="還有金額沒填">
-            {b.missing.join('、')}。{caregiver ? <Link to={planLink} className="underline">到收費方式填</Link> : '保母填好後才會送出。'}
+            {b.missing.join('、')}。{caregiver ? <Link to={planLink} className="text-accent font-heavy">到收費方式填</Link> : '保母填好後才會送出。'}
           </InlineAlert>
         )}
         {caregiver && d.warnings.length > 0 && (
           <InlineAlert tone="warning" title="這些沒算進帳單">
             <ul className="list-disc pl-5">{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-            <Link to={`/timeline?child_id=${childId}`} className="underline">到日誌補記</Link>
+            <Link to={`/timeline?child_id=${childId}`} className="text-accent font-heavy">到日誌補記</Link>
           </InlineAlert>
         )}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
@@ -131,7 +131,6 @@ export function BillingPage() {
         {d.days.length > 0 && (
           <section aria-labelledby="bill-cal" className="flex flex-col gap-2">
             <h2 id="bill-cal" className="text-[22px] font-heavy text-ink">這個月的每一天</h2>
-            <p className="text-[14px] text-ink-2">點一天看那天怎麼算{caregiver ? '，也可以記病假、事假' : ''}。</p>
             <MonthCalendar period={period} days={d.days} lines={b.lines} today={todayTW()} onPick={(c) => setDay(c.date)} />
           </section>
         )}
@@ -278,7 +277,7 @@ const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy:
     </div>
     {l.detail && <p className="text-[14px] leading-5 text-ink-2">{l.detail}</p>}
     {caregiver && CASHABLE.has(l.type) && (l.amount ?? 0) > 0 && (
-      <button type="button" disabled={busy} onClick={() => onCash(!l.cash_paid)} className="self-start text-[14px] text-ink underline underline-offset-2 disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={() => onCash(!l.cash_paid)} className="self-start text-[14px] text-accent font-heavy disabled:opacity-50">
         {l.cash_paid ? '改成月底一起收' : '當天收了現金'}
       </button>
     )}
@@ -330,7 +329,7 @@ const DaySheet: React.FC<{
               {c.absence && <Button variant="ghost" disabled={busy} onClick={() => onLeave(c.date, null)}>取消請假</Button>}
             </div>
           )}
-          <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-ink underline underline-offset-2">看這天的日誌</Link>
+          <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-accent font-heavy">看這天的日誌</Link>
         </div>
       )}
     </BottomSheet>

@@ -101,7 +101,7 @@ export const ReportsPage: React.FC = () => {
             action={!isPreview && (
               <Link
                 to={`/entry?child_id=${child.id}&tab=growth`}
-                className="inline-block py-2.5 -my-2.5 px-1 -mx-1 text-[15px] text-accent underline underline-offset-4 decoration-accent/30 hover:decoration-accent rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-block py-2.5 -my-2.5 px-1 -mx-1 text-[15px] text-accent hover:opacity-80 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               >
                 新增
               </Link>

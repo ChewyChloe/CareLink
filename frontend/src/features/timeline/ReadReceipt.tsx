@@ -39,7 +39,7 @@ export const ReadReceipt: React.FC<{
         <span>{text}</span>
       </span>
       {asGuardian && receipt === 'failed' && (
-        <button type="button" onClick={onRetry} className="h-11 px-2 text-accent underline underline-offset-4 decoration-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-full">再試一次</button>
+        <button type="button" onClick={onRetry} className="h-11 px-2 text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-full">再試一次</button>
       )}
     </p>
   );

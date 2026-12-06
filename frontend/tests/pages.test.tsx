@@ -106,7 +106,7 @@ describe('C: handoff actions stay on the selected child', () => {
     if (role === 'CAREGIVER') {
       fireEvent.click(screen.getByRole('button', { name: /新增/ }));
       await settleAll();
-      const form = container.querySelector('form')!;
+      const form = document.body.querySelector('form')!;
       const name = form.querySelector('input');
       if (name && !name.value) fireEvent.change(name, { target: { value: '尿布' } });
       fireEvent.submit(form);
