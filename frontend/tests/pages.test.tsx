@@ -9,7 +9,6 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { json, mockFetch, navigateTo, renderPage } from './utils';
 import { TimelinePage } from '../src/pages/TimelinePage';
 import { BillingPage } from '../src/pages/BillingPage';
-import { ContractPage } from '../src/pages/ContractPage';
 import { HandoffPage } from '../src/pages/HandoffPage';
 import { CalendarPage } from '../src/pages/CalendarPage';
 import { ChildrenPage } from '../src/pages/ChildrenPage';
@@ -32,7 +31,6 @@ describe('A/D: no fabricated claims', () => {
 
   it.each([
     ['Billing', <BillingPage />, { total_amount: 0, base_amount: 0, overtime_amount: 0, lines: [], evidence_summary: {}, status: 'BLOCKED', period: '2026-10', blocking_reasons: [] }],
-    ['Contract', <ContractPage />, { content_hash: 'synthetic-hash', version_no: 1, base_monthly_amount: 18000, overtime_unit_price: 98, overtime_unit_minutes: 30, effective_from: '2026-10-01T00:00:00+08:00', effective_to: '2027-10-01T00:00:00+08:00' }],
   ])('%s shows no signature or acknowledgement controls', async (_name, ui, body) => {
     mockFetch(() => json(body));
     renderPage(ui as React.ReactElement, { path: '/x', user: { id: 'u', grants: [{ childId: 'B' }] } });
@@ -67,7 +65,7 @@ describe('F: failures are shown as failures', () => {
 
   const pages: Array<[string, React.ReactElement]> = [
     ['Timeline', <TimelinePage />], ['Calendar', <CalendarPage />], ['Children', <ChildrenPage />], ['Reports', <ReportsPage />],
-    ['NewEntry', <NewEntryPage />], ['Billing', <BillingPage />], ['Contract', <ContractPage />],
+    ['NewEntry', <NewEntryPage />], ['Billing', <BillingPage />],
   ];
   for (const [name, ui] of pages) {
     it.each([500, 401])(`${name} %i`, async (status) => {

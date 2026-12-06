@@ -16,7 +16,6 @@ import { ReportsPage } from './pages/ReportsPage';
 import { TimelinePage } from './pages/TimelinePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { BillingPage } from './pages/BillingPage';
-import { ContractPage } from './pages/ContractPage';
 import { HandoffPage } from './pages/HandoffPage';
 
 export const AppRoutes: React.FC = () => {
@@ -61,8 +60,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/billing/plan" element={<RatePlanPage />} />
-          <Route path="/contract" element={<ContractPage />} />
-          <Route path="/contracts" element={<ContractPage />} />
+          <Route path="/contract" element={<Navigate to="/billing/plan" replace />} />
+          <Route path="/contracts" element={<Navigate to="/billing/plan" replace />} />
           <Route path="/handoff" element={<HandoffPage />} />
           <Route path="/settings" element={<ChildrenPage />} />
           <Route path="*" element={<Navigate to="/children" replace />} />

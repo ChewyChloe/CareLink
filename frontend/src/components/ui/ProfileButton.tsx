@@ -16,7 +16,7 @@ export const ProfileButton: React.FC = () => {
   const items: Array<{ to: string; label: string; icon: CareIconName }> = [
     { to: `/calendar${q}`, label: '月曆與月報', icon: 'calendar' },
     ...(isCaregiver ? [{ to: '/invitations', label: '照護邀請', icon: 'message' as CareIconName }] : []),
-    { to: `/contract${q}`, label: '托育服務契約', icon: 'billing' },
+    { to: `/billing/plan${q}`, label: '收費方式與契約', icon: 'billing' },
     { to: `/billing${q}`, label: '費用帳務', icon: 'nav-billing' },
   ];
   return (
