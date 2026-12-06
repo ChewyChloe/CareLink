@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { Card, CareIcon, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { useApi } from '../lib/useApi';
 
 interface ContractData {
   contract_id: string;
@@ -9,183 +11,104 @@ interface ContractData {
   status: string;
   child_id: string;
   child_alias: string;
-  caregiver_name: string;
+  caregiver_name: string | null;
   effective_from: string;
-  effective_to: string;
-  scheduled_start: string;
-  scheduled_end: string;
-  overtime_unit_minutes: number;
-  overtime_unit_price: number;
-  base_monthly_amount: number;
-  content_hash: string;
-  guardian_ack_at?: string | null;
-  caregiver_ack_at?: string | null;
+  effective_to: string | null;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  overtime_unit_minutes: number | null;
+  overtime_unit_price: number | null;
+  base_monthly_amount: number | null;
+  content_hash: string | null;
 }
 
+const ymd = (iso: string) =>
+  new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+const money = (n: number) => `NT$${n.toLocaleString('en-US')}`;
+const NOT_SET = <span className="text-ink-3">未填寫</span>;
+
+/** One label | value line of a ruled table card. */
+const TableRow: React.FC<{ label: string; children: React.ReactNode; narrow?: boolean }> = ({ label, children, narrow }) => (
+  <div className={`grid ${narrow ? 'grid-cols-[7rem_1fr]' : 'grid-cols-[8.75rem_1fr]'} items-center gap-3 py-3.5 border-b border-rule last:border-b-0`}>
+    <span className="text-[16px] text-ink-2 font-medium-ink pr-2 border-r-2 border-rule">{label}</span>
+    <span className="text-[17px] text-ink min-w-0 break-words">{children}</span>
+  </div>
+);
+
 export function ContractPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
-  const childIdParam = searchParams.get('child_id') || searchParams.get('childId') || '';
+  const childId = params.get('child_id') || params.get('childId') || user?.grants?.[0]?.childId || '';
+  // Only a developer build, asked explicitly and with no child, may show the demo contract.
+  const devDemo = Boolean(import.meta.env.DEV && params.get('demo') === 'true' && !childId);
+  const { data: c, error, loading, reload } = useApi<ContractData>(
+    childId ? `/api/children/${childId}/contract` : devDemo ? '/api/contracts/demo-showcase' : null,
+  );
 
-  const [contract, setContract] = useState<ContractData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  let body: React.ReactNode;
+  if (!childId && !devDemo) body = <ErrorState message="無法判斷是哪個孩子，請從首頁選擇孩子。" />;
+  else if (loading) body = <LoadingState label="正在載入契約" />;
+  else if (error?.status === 404) {
+    body = <EmptyState title="還沒有建立托育契約" description="保母拍下紙本契約、填好金額後，這裡會顯示目前的版本。" />;
+  } else if (error || !c) body = <ErrorState message={`無法載入契約：${error?.message || '沒有資料'}`} onRetry={reload} />;
+  else {
+    const unit = c.overtime_unit_minutes;
+    const price = c.overtime_unit_price;
+    body = (
+      <>
+        <h2 className="text-[26px] leading-9 font-heavy text-ink">目前契約</h2>
+        {devDemo && <p role="status" className="text-[14px] text-accent">DEMO／合成資料</p>}
 
-  const targetChildId = childIdParam || user?.grants?.[0]?.childId || '';
-  const isExplicitDemo = searchParams.get('demo') === 'true';
-  const allowDevFallback = Boolean(import.meta.env.DEV && isExplicitDemo && !targetChildId);
+        <Card tone="sun" className="flex items-center gap-4 !p-5">
+          <CareIcon name="billing" size={72} />
+          <span aria-hidden className="self-stretch border-l-2 border-ink/15" />
+          <div className="min-w-0">
+            <p className="text-[21px] leading-8 font-heavy text-ink">日間托育服務契約書</p>
+            <span className="mt-1.5 inline-flex h-8 items-center px-3.5 rounded-full bg-ok-chip text-ok text-[15px] font-medium-ink">
+              {['ACTIVE', 'AGREED'].includes(c.status) ? '有效版本' : '草稿版本'}（v{c.version_no}）
+            </span>
+          </div>
+        </Card>
 
-  useEffect(() => {
-    setLoading(true);
-    setError('');
-    setContract(null);
+        <Card tone="raised" className="!py-1 !px-4 border border-rule">
+          <TableRow label="受託幼兒">{c.child_alias}</TableRow>
+          <TableRow label="托育人員／機構">{c.caregiver_name || NOT_SET}</TableRow>
+          <TableRow label="約定托育時間">{c.scheduled_start && c.scheduled_end ? `${c.scheduled_start}–${c.scheduled_end}` : NOT_SET}</TableRow>
+          <TableRow label="常態月費">
+            {c.base_monthly_amount !== null ? <><b className="text-[22px] font-heavy">{money(c.base_monthly_amount)}</b>／月</> : NOT_SET}
+          </TableRow>
+          <TableRow label="逾時計費標準">
+            {unit && price !== null ? <>每{unit}分鐘 {money(price)}<span className="block text-[15px] text-ink-2">（不足以一單位計）</span></> : NOT_SET}
+          </TableRow>
+        </Card>
 
-    if (!targetChildId && !allowDevFallback) {
-      setError('未選取受託幼兒，請由寶寶列表選取或重新登入。');
-      setLoading(false);
-      return;
-    }
+        <Card tone="ok" padded={false} className="overflow-hidden">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <CareIcon name="confirm" size={40} />
+            <span aria-hidden className="h-7 border-l-2 border-ok/25" />
+            <h3 className="text-[18px] font-heavy text-ink">契約版本與不可竄改資訊</h3>
+          </div>
+          <div className="bg-paper-raised rounded-card px-4 py-1 border border-rule">
+            <TableRow narrow label="版本編號">ContractVersion v{c.version_no}.0</TableRow>
+            <TableRow narrow label="有效期間"><span className="text-[15px] whitespace-nowrap">{ymd(c.effective_from)} 至 {c.effective_to ? ymd(c.effective_to) : '未定'}</span></TableRow>
+            <TableRow narrow label="內容防偽指紋"><span className="block truncate text-[15px]" title={c.content_hash || ''}>{c.content_hash || '尚未產生'}</span></TableRow>
+          </div>
+        </Card>
 
-    const fetchUrl = targetChildId
-      ? `/api/children/${targetChildId}/contract`
-      : '/api/contracts/demo-showcase';
-
-    fetch(fetchUrl, { credentials: 'include' })
-      .then(async (res) => {
-        if (!res.ok) {
-
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(res.status === 401 ? '請重新登入' : errData.message || `載入契約失敗 (${res.status})`);
-        }
-        return res.json();
-      })
-      .then((data: ContractData) => {
-        setContract(data);
-      })
-      .catch((err) => {
-        setError(err.message || '無法載入契約資訊');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [targetChildId, allowDevFallback, user]);
-
-  const formatDateRange = (fromStr: string, toStr: string) => {
-    try {
-      const f = new Date(fromStr).toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
-      const t = new Date(toStr).toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
-      return `${f} 至 ${t}`;
-    } catch {
-      return '日期資料無效';
-    }
-  };
-
-  return (
-    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-surface">
-      <div className="flex flex-col w-full gap-4">
-        {allowDevFallback && <p role="status">DEMO / 合成資料</p>}
-        {/* Top Header */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-all active:scale-95 shadow-sm"
-            onClick={() => navigate(targetChildId ? `/timeline?child_id=${targetChildId}` : '/timeline')}
-            title="返回今日紀錄"
-          >
-            <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-          </button>
-          <span className="text-sm font-bold text-on-surface">托育服務契約</span>
-          <div className="w-9" />
+        <div role="note" className="flex items-center gap-3 rounded-card bg-accent-soft px-5 py-4">
+          <span aria-hidden className="w-9 h-9 shrink-0 rounded-full border-[2.5px] border-ink text-ink grid place-items-center font-heavy">i</span>
+          <span aria-hidden className="h-7 border-l-2 border-ink/20" />
+          <p className="text-[16px] text-ink font-medium-ink">契約版本檢視：此頁不保存確認。</p>
         </div>
 
-        {loading ? (
-          <div className="p-8 text-center text-xs text-on-surface-variant bg-surface-container-lowest rounded-2xl shadow-sm">
-            載入契約版本中…
-          </div>
-        ) : error && !contract ? (
-          <div className="p-4 rounded-xl bg-red-50 text-red-700 text-xs shadow-sm">
-            {error}
-          </div>
-        ) : contract ? (
-          <>
-            {/* Primary Contract Card */}
-            <section className="w-full bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-surface-container-high flex flex-col gap-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary text-xs font-bold">
-                    目前契約
-                  </span>
-                  <h2 className="text-base font-bold text-on-surface">
-                    日間托育服務契約書
-                  </h2>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
-                  有效版本 (v{contract.version_no})
-                </span>
-              </div>
+        <p className="border-t border-rule pt-3 text-[13px] text-ink-2 leading-5">此頁顯示目前契約版本。CareLink 保留版本紀錄，不取代正式法律文件。</p>
+      </>
+    );
+  }
 
-              {/* Terms Details Grid */}
-              <div className="p-4 rounded-xl bg-surface-container-low text-xs text-on-surface-variant flex flex-col gap-2.5">
-                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
-                  <span className="text-stone-500">受託幼兒</span>
-                  <strong className="text-stone-900 font-semibold text-sm">{contract.child_alias}</strong>
-                </div>
-                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
-                  <span className="text-stone-500">托育人員 / 機構</span>
-                  <strong className="text-stone-900 font-semibold">{contract.caregiver_name}</strong>
-                </div>
-                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
-                  <span className="text-stone-500">約定托育時間</span>
-                  <strong className="text-stone-900 font-bold text-sm text-primary">
-                    {contract.scheduled_start} – {contract.scheduled_end}
-                  </strong>
-                </div>
-                <div className="flex justify-between items-center py-1 border-b border-surface-container-high/60">
-                  <span className="text-stone-500">常規月費</span>
-                  <strong className="text-stone-900 font-semibold">
-                    NT$ {contract.base_monthly_amount.toLocaleString()} / 月
-                  </strong>
-                </div>
-                <div className="flex justify-between items-center py-1">
-                  <span className="text-stone-500">逾時計費標準</span>
-                  <strong className="text-primary font-bold text-sm">
-                    每 {contract.overtime_unit_minutes} 分鐘 NT$ {contract.overtime_unit_price} (不足以一單位計)
-                  </strong>
-                </div>
-              </div>
-
-              {/* Version & Immutability Trace Box */}
-              <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200/80 flex flex-col gap-2 text-xs">
-                <span className="font-bold text-stone-800 flex items-center gap-1.5 text-xs">
-                  <span className="material-symbols-outlined text-[16px] text-emerald-600">verified</span>
-                  契約版本與不可竄改資訊
-                </span>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-stone-500">版本編號</span>
-                  <span className="font-mono text-stone-800 font-semibold">ContractVersion v{contract.version_no}.0</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-stone-500">有效期間</span>
-                  <span className="text-stone-800">{formatDateRange(contract.effective_from, contract.effective_to)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-stone-500">內容防偽指紋</span>
-                  <span className="font-mono text-stone-600 bg-white px-1.5 py-0.5 rounded border border-stone-200">
-                    {contract.content_hash.slice(0, 24)}…
-                  </span>
-                </div>
-              </div>
-            </section>
-
-            <div className="flex flex-col gap-2 pt-2"><p>契約版本檢視；此頁不保存確認。</p>
-              <p className="text-center text-[11px] text-stone-500 leading-relaxed px-4 pt-2">
-                此頁顯示目前契約版本。CareLink 保留版本紀錄，不取代正式法律文件。
-              </p>
-            </div>
-          </>
-        ) : <p>尚無契約版本資料。</p>}
-      </div>
-    </main>
+  return (
+    <Page title="托育服務契約" back backRule sticky={false}>
+      <div className="border-t border-rule -mt-3 pt-4 flex flex-col gap-4">{body}</div>
+    </Page>
   );
 }

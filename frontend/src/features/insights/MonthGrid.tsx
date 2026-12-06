@@ -3,9 +3,9 @@ import { buildMonthGrid, MonthSummaryData, WEEKDAYS } from '../../lib/calendar-u
 import { cx } from '../../lib/cx';
 
 /**
- * Monday-first month page with hairline cells, like a printed calendar.
- * Each day shows its date and confirmed-record count in ink; a day with a handoff
- * waiting is marked 交班 in the accent. Tapping a day opens that day's log.
+ * Monday-first month of soft rounded tiles. Each day shows its date, and the number of
+ * confirmed records in a small yellow pill; today is peach. A day with a handoff
+ * waiting is marked 交班. Tapping a day opens that day's log.
  */
 export const MonthGrid: React.FC<{
   month: string;
@@ -16,14 +16,14 @@ export const MonthGrid: React.FC<{
   const [y, m] = month.split('-').map(Number);
   const days = buildMonthGrid(y, m - 1);
   return (
-    <div>
-      <div className="grid grid-cols-7 text-[13px] text-ink-3 pb-1.5" aria-hidden>
-        {WEEKDAYS.map((w) => <span key={w} className="pl-1.5">{w}</span>)}
+    <div className="rounded-[20px] bg-paper-raised border border-rule p-2">
+      <div className="grid grid-cols-7 text-[16px] text-ink text-center py-2" aria-hidden>
+        {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
       </div>
-      <div className="grid grid-cols-7 border-t border-l border-rule">
+      <div className="grid grid-cols-7 gap-1.5">
         {days.map((day) => {
-          const cell = 'min-h-[64px] border-r border-b border-rule';
-          if (!day.isCurrentMonth) return <span key={day.dateKey} className={cell} aria-hidden />;
+          const cell = 'min-h-[54px] rounded-xl';
+          if (!day.isCurrentMonth) return <span key={day.dateKey} className={cx(cell, 'bg-well/60')} aria-hidden />;
 
           const s = data[day.dateKey];
           const count = s?.confirmed_count || 0;
@@ -47,23 +47,18 @@ export const MonthGrid: React.FC<{
               aria-current={day.isToday ? 'date' : undefined}
               className={cx(
                 cell,
-                'flex flex-col justify-between px-1.5 pt-1 pb-1 text-left transition-colors',
-                'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-                selected ? 'bg-accent-soft' : 'hover:bg-well/60',
+                'flex flex-col items-center justify-center gap-0.5 py-1 transition-colors',
+                'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink',
+                day.isToday ? 'bg-peach-strong' : selected ? 'bg-sun-soft' : 'bg-well hover:bg-sun-soft/70',
               )}
             >
-              <span
-                className={cx(
-                  'text-[14px] leading-5 tabular-nums',
-                  day.isToday ? 'text-accent underline decoration-2 underline-offset-4' : day.isFuture ? 'text-ink-3' : 'text-ink-2',
-                )}
-              >
+              <span className={cx('text-[19px] leading-6 tabular-nums', day.isToday ? 'text-accent font-heavy' : day.isFuture ? 'text-ink-3' : 'text-ink')}>
                 {day.dayNumber}
               </span>
-              <span className="flex items-baseline justify-between gap-0.5 min-h-5">
-                {pending ? <span className="text-[11px] leading-4 text-accent">交班</span> : <span />}
-                {count > 0 && <span className="text-[17px] leading-5 text-ink tabular-nums">{count}</span>}
-              </span>
+              {count > 0
+                ? <span className="min-w-[2.2rem] h-[18px] px-1.5 rounded-full bg-sun-mid text-[13px] leading-[18px] text-ink tabular-nums">{count}</span>
+                : pending ? null : <span className="h-[18px]" />}
+              {pending && <span className="text-[11px] leading-4 text-accent">交班</span>}
             </button>
           );
         })}

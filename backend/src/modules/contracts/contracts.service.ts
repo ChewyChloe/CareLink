@@ -8,14 +8,14 @@ export interface ContractDetailsDto {
   status: string;
   child_id: string;
   child_alias: string;
-  caregiver_name: string;
+  caregiver_name: string | null;
   effective_from: string;
-  effective_to: string;
-  scheduled_start: string;
-  scheduled_end: string;
-  overtime_unit_minutes: number;
-  overtime_unit_price: number;
-  base_monthly_amount: number;
+  effective_to: string | null;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  overtime_unit_minutes: number | null;
+  overtime_unit_price: number | null;
+  base_monthly_amount: number | null;
   content_hash: string;
   guardian_ack_at?: string | null;
   caregiver_ack_at?: string | null;
@@ -99,8 +99,8 @@ export class ContractsService {
     });
 
     if (contracts.length === 0 || contracts[0].versions.length === 0) {
-      // Fallback to demo contract scoped to this child
-      return this.getDemoContract(childId, grant.child?.display_alias || '寶貝');
+      // A real child without a contract gets a plain "none yet", never the demo contract.
+      throw new NotFoundException('還沒有建立托育契約');
     }
 
     const contract = contracts[0];
@@ -115,15 +115,16 @@ export class ContractsService {
       status: version.status,
       child_id: childId,
       child_alias: contract.relationship.child?.display_alias || grant.child?.display_alias || '寶貝',
-      caregiver_name: contract.relationship.caregiver?.display_name_ciphertext || '合成保母',
+      // The display name is stored encrypted; it is never sent as if it were a name.
+      caregiver_name: null,
       effective_from: version.effective_from.toISOString(),
-      effective_to: version.effective_to ? version.effective_to.toISOString() : '2027-08-31T23:59:59+08:00',
-      scheduled_start: schedule.scheduled_start || '09:00',
-      scheduled_end: schedule.scheduled_end || '18:00',
-      overtime_unit_minutes: billingRule?.late_unit_minutes ?? 30,
-      overtime_unit_price: billingRule?.late_unit_rate ? Number(billingRule.late_unit_rate) : 98,
-      base_monthly_amount: billingRule?.base_monthly_amount ? Number(billingRule.base_monthly_amount) : 18000,
-      content_hash: version.content_hash || 'cv_hash_202609_immutable',
+      effective_to: version.effective_to ? version.effective_to.toISOString() : null,
+      scheduled_start: schedule.scheduled_start || null,
+      scheduled_end: schedule.scheduled_end || null,
+      overtime_unit_minutes: billingRule?.late_unit_minutes ?? null,
+      overtime_unit_price: billingRule?.late_unit_rate ? Number(billingRule.late_unit_rate) : null,
+      base_monthly_amount: billingRule?.base_monthly_amount ? Number(billingRule.base_monthly_amount) : null,
+      content_hash: version.content_hash,
       guardian_ack_at: version.guardian_ack_at ? version.guardian_ack_at.toISOString() : null,
       caregiver_ack_at: version.caregiver_ack_at ? version.caregiver_ack_at.toISOString() : null,
     };

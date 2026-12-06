@@ -31,15 +31,15 @@ export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ u
   };
 
   return (
-    <Card as="section" aria-label="新的邀請連結" className="flex flex-col gap-3">
+    <Card as="section" tone="ok" aria-label="新的邀請連結" className="flex flex-col gap-3">
       <div>
-        <h2 className="text-[17px] text-ink">邀請連結已建立</h2>
+        <h2 className="text-[20px] text-ink font-heavy">邀請連結已建立</h2>
         <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的保母。</p>
       </div>
-      <a href={url} className="block border-y border-rule py-2.5 text-[14px] text-ink-2 break-all select-all">{url}</a>
+      <a href={url} className="block rounded-2xl bg-paper-raised px-3 py-2.5 text-[14px] text-ink-2 break-all select-all">{url}</a>
       <div className="flex flex-wrap gap-2">
         <Button onClick={share} loading={sharing}>用 LINE 傳送</Button>
-        <Button variant="outline" onClick={copy}>複製連結</Button>
+        <Button variant="tonal" onClick={copy}>複製連結</Button>
       </div>
     </Card>
   );

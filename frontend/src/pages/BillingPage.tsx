@@ -1,401 +1,203 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { BottomSheet, Card, CareIcon, CareIconName, ErrorState, Icon, LoadingState, Page } from '../components/ui';
+import { useApi } from '../lib/useApi';
+
+interface SettlementLine {
+  id: string;
+  item_type: string;
+  item_name: string;
+  quantity: number;
+  unit: string;
+  unit_rate: number;
+  amount: number;
+}
+
+interface Evidence {
+  scheduled_end?: string;
+  actual_checkout?: string;
+  overtime_minutes?: number;
+  units?: number;
+  unit_rate?: number;
+  overtime_fee?: number;
+  source_type?: string;
+  date_display?: string;
+}
 
 interface SettlementData {
   id: string;
-  child_id: string;
-  child_name: string;
-  contract_id: string;
-  contract_version_id: string;
-  billing_rule_id: string;
+  child_name?: string;
   period: string;
   status: string;
-  currency: string;
   total_amount: number;
   base_amount: number;
   overtime_amount: number;
-  engine_version: string;
-  input_hash: string;
-  content_hash: string;
   blocking_reasons?: Array<{ code: string; reason: string }> | null;
-  lines: Array<{
-    id: string;
-    item_type: string;
-    item_name: string;
-    quantity: number;
-    unit: string;
-    unit_rate: number;
-    amount: number;
-    calculation_snapshot: any;
-    line_key: string;
-    sources: Array<{
-      event_id?: string;
-      event_revision_id: string;
-      occurred_at: string;
-      event_type: string;
-      action: string;
-      source_type?: string;
-    }>;
-  }>;
-  evidence_summary: {
-    scheduled_end: string;
-    actual_checkout: string;
-    overtime_minutes: number;
-    units: number;
-    unit_rate: number;
-    overtime_fee: number;
-    deterministic_formula: string;
-    contract_version_hash: string;
-    checkout_event_revision_id: string;
-    source_type?: string;
-    date_display?: string;
-  };
+  lines: SettlementLine[];
+  evidence_summary: Evidence;
 }
 
+const money = (n: number) => `NT$${n.toLocaleString('en-US')}`;
+const SOURCE: Record<string, string> = { LINE_AI: 'LINE 整理後經確認', MANUAL: '手動紀錄', SYSTEM: '系統紀錄' };
+
+/** One charge: sticker | name and status | amount with a link to how it was worked out. */
+const LineCard: React.FC<{
+  icon: React.ReactNode; name: string; chip: string; amount: string; detail?: string; onDetail?: () => void;
+}> = ({ icon, name, chip, amount, detail, onDetail }) => (
+  <Card tone="raised" className="border border-rule !p-4">
+    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+      <span className="pr-3 border-r-2 border-rule">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[20px] leading-7 font-heavy text-ink">{name}</p>
+        <span className="mt-1 inline-flex h-7 items-center px-3 rounded-full bg-well-2 text-ink-2 text-[14px]">{chip}</span>
+      </div>
+      <div className="pl-3 border-l-2 border-rule text-right">
+        <p className="text-[21px] font-heavy text-ink whitespace-nowrap">{amount}</p>
+        {onDetail && (
+          <button type="button" onClick={onDetail} className="mt-1 text-[14px] text-ink-2 inline-flex items-center gap-0.5 hover:text-ink">
+            計算依據<Icon name="arrow_forward" size={16} />
+          </button>
+        )}
+      </div>
+    </div>
+    {detail && <p className="mt-2.5 text-[15px] leading-6 text-ink-2">{detail}</p>}
+  </Card>
+);
+
+const Disc: React.FC<{ icon: string; className: string }> = ({ icon, className }) => (
+  <span className={`w-12 h-12 rounded-full grid place-items-center ${className}`}><Icon name={icon} size={28} /></span>
+);
+const Sticker = (name: CareIconName) => <CareIcon name={name} size={46} />;
+
 export function BillingPage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const periodParam = searchParams.get('period') || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
-  const childIdParam = searchParams.get('child_id') || searchParams.get('childId') || '';
+  const [params] = useSearchParams();
+  const period = params.get('period') || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
+  const childId = params.get('child_id') || params.get('childId') || user?.grants?.[0]?.childId || '';
+  // Only a developer build, asked explicitly and with no child, may show the demo bill.
+  const devDemo = Boolean(import.meta.env.DEV && params.get('demo') === 'true' && !childId);
+  const childAlias = user?.grants?.find((g) => g.childId === childId)?.childAlias;
+  const { data, error, loading, reload } = useApi<SettlementData | SettlementData[]>(
+    childId ? `/api/children/${childId}/billing/summary?period=${period}` : devDemo ? `/api/billing/demo-showcase?period=${period}` : null,
+  );
+  const [showEvidence, setShowEvidence] = useState(false);
+  const s = Array.isArray(data) ? data[0] : data;
+  const [y, m] = period.split('-').map(Number);
+  const q = childId ? `?child_id=${childId}` : '';
 
-  const [settlement, setSettlement] = useState<SettlementData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [showEvidenceModal, setShowEvidenceModal] = useState(false);
+  let body: React.ReactNode;
+  if (!childId && !devDemo) body = <ErrorState message="無法判斷是哪個孩子，請從首頁選擇孩子。" />;
+  else if (loading) body = <LoadingState label="正在計算本月費用" />;
+  else if (error || !s) body = <ErrorState message={`無法載入費用：${error?.message || '這個月還沒有資料'}`} onRetry={reload} />;
+  else {
+    const ev = s.evidence_summary || {};
+    const blocked = s.status === 'BLOCKED' || Boolean(s.blocking_reasons?.length);
+    const reasons = s.blocking_reasons?.length ? s.blocking_reasons.map((r) => r.reason) : blocked ? ['還缺少計算需要的資料。'] : [];
+    const hasCheckout = Boolean(ev.actual_checkout && /\d/.test(ev.actual_checkout));
+    const overtimeDetail = hasCheckout && ev.scheduled_end
+      ? `${ev.scheduled_end} 開始逾時 → ${ev.actual_checkout} 接回（${ev.overtime_minutes ?? 0}分鐘／${ev.units ?? 0}單位）`
+      : '這個月還沒有逾時的接回紀錄。';
+    const others = s.lines.filter((l) => l.item_type !== 'BASE' && l.item_type !== 'OVERTIME');
 
-  const targetChildId = childIdParam || user?.grants?.[0]?.childId || '';
-  const isExplicitDemo = searchParams.get('demo') === 'true';
-  const allowDevFallback = Boolean(import.meta.env.DEV && isExplicitDemo && !targetChildId);
+    body = (
+      <>
+        {devDemo && <p role="status" className="text-[14px] text-accent">DEMO／合成資料</p>}
 
-  useEffect(() => {
-    setLoading(true);
-    setError('');
-    setSettlement(null);
+        <Card tone="raised" className="border border-rule !p-5">
+          <span className={`inline-flex h-10 items-center px-4 rounded-full text-[18px] font-heavy ${blocked ? 'bg-sun-mid text-ink' : 'bg-accent-soft text-accent'}`}>
+            {blocked ? '待補資料（BLOCKED）' : '待家長核對'}
+          </span>
+          <div className="mt-4 grid grid-cols-2">
+            <div className="pr-4 border-r-2 border-rule">
+              <p className="text-[16px] text-ink-2">受託幼兒</p>
+              <p className="mt-1 text-[30px] leading-10 font-heavy text-ink break-keep">{s.child_name || childAlias || '孩子'}</p>
+            </div>
+            <div className="pl-5">
+              <p className="text-[16px] text-ink-2">應付總金額</p>
+              <p className="mt-1 text-[32px] leading-10 font-heavy text-ink whitespace-nowrap">{money(s.total_amount)}</p>
+              {blocked && <p className="text-[15px] text-ink-2">尚無法計算</p>}
+            </div>
+          </div>
+        </Card>
 
-    if (!targetChildId && !allowDevFallback) {
-      setError('未選取受託幼兒，請由寶寶列表選取或重新登入。');
-      setLoading(false);
-      return;
-    }
+        {blocked && (
+          <div role="alert" className="flex items-center gap-4 rounded-card bg-sun-soft px-5 py-5">
+            <Icon name="warning" size={40} className="text-ink shrink-0" />
+            <span aria-hidden className="self-stretch border-l-2 border-ink/15" />
+            <div className="min-w-0">
+              <p className="text-[20px] font-heavy text-ink">暫無法完成費用計算</p>
+              {reasons.map((r) => <p key={r} className="mt-1 text-[15px] text-ink-2">{r}</p>)}
+            </div>
+          </div>
+        )}
 
-    const fetchUrl = targetChildId
-      ? `/api/children/${targetChildId}/billing/summary?period=${periodParam}`
-      : `/api/billing/demo-showcase?period=${periodParam}`;
-
-    fetch(fetchUrl, { credentials: 'include' })
-      .then(async (res) => {
-        if (!res.ok) {
-
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(res.status === 401 ? '請重新登入' : errData.message || `載入費用結算失敗 (${res.status})`);
-        }
-        return res.json();
-      })
-      .then((data: SettlementData | SettlementData[]) => {
-        if (Array.isArray(data)) {
-          setSettlement(data[0] || null);
-        } else {
-          setSettlement(data);
-        }
-      })
-      .catch((err) => {
-        setError(err.message || '無法載入費用結算資料');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [periodParam, targetChildId, allowDevFallback, user]);
-
-  const formatProvenanceSource = (sourceType?: string) => {
-    switch (sourceType) {
-      case 'LINE_AI':
-        return 'LINE AI 整理後確認';
-      case 'MANUAL':
-        return '手動紀錄';
-      case 'SYSTEM':
-        return '系統自動紀錄';
-      default:
-        return '托育紀錄簽退確認';
-    }
-  };
-
-  if (loading) {
-    return (
-      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-surface">
-        <div className="p-8 text-center text-xs text-stone-500 bg-white rounded-2xl shadow-sm border border-stone-100">
-          正在核對 100% 確定性計費引擎結算單…
+        <div className="border-t border-rule pt-4 flex flex-col gap-3">
+          <h2 className="text-[24px] leading-8 font-heavy text-ink">費用項目明細</h2>
+          {s.base_amount > 0 && (
+            <LineCard icon={Sticker('calendar')} name="基本托育費" chip="常態月費" amount={money(s.base_amount)} />
+          )}
+          <LineCard
+            icon={<Disc icon="schedule" className="bg-[#F5915A] text-ink" />}
+            name="逾時托育"
+            chip={hasCheckout ? '依接回紀錄計算' : '缺少完整依據'}
+            amount={money(s.overtime_amount)}
+            detail={overtimeDetail}
+            onDetail={() => setShowEvidence(true)}
+          />
+          {others.map((l) => (
+            <LineCard key={l.id} icon={Sticker('billing')} name={l.item_name} chip={`${l.quantity} ${l.unit}`} amount={money(l.amount)} />
+          ))}
         </div>
-      </main>
+
+        <div className="border-t border-rule pt-4 flex items-center gap-4">
+          <CareIcon name="billing" size={52} />
+          <span aria-hidden className="self-stretch border-l-2 border-rule" />
+          <p className="text-[14px] leading-6 text-ink-2">費用佐證：此頁不保存確認。CareLink 費用記錄由托育事實與契約條款共同推算，保留版本紀錄，不取代正式發票或收據。</p>
+        </div>
+
+        <BottomSheet open={showEvidence} onClose={() => setShowEvidence(false)} title="計算依據">
+          <dl className="rounded-card bg-well px-4 py-2 text-[16px]">
+            {([
+              ['契約托育到', ev.scheduled_end || '—'],
+              ['實際接回', hasCheckout ? ev.actual_checkout : '還沒有紀錄'],
+              ['逾時', `${ev.overtime_minutes ?? 0} 分鐘`],
+              ['計費單位', `${ev.units ?? 0} 個，每個 ${money(ev.unit_rate ?? 0)}`],
+              ['本筆金額', money(ev.overtime_fee ?? s.overtime_amount)],
+              ['紀錄來源', SOURCE[ev.source_type || ''] || '確認後的接回紀錄'],
+            ] as Array<[string, string]>).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 py-2 border-b border-rule last:border-b-0">
+                <dt className="text-ink-2">{k}</dt><dd className="text-ink font-medium-ink text-right">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 rounded-card bg-ok-soft text-ok px-4 py-3 text-[15px]">金額由契約規則與確認後的托育紀錄計算，AI 不參與費用決定。</p>
+          {childId && <Link to={`/timeline${q}`} className="mt-3 inline-flex items-center gap-1 text-[15px] text-accent">到日誌看接回紀錄<Icon name="arrow_forward" size={16} /></Link>}
+        </BottomSheet>
+      </>
     );
   }
-
-  if (!error && !settlement) return <main className="p-8 pt-24">尚無費用結算資料。</main>;
-  if (error || !settlement) {
-    return (
-      <main className="flex flex-col relative w-full px-4 pt-20 pb-24 max-w-[760px] mx-auto min-h-screen bg-surface">
-        <div className="p-4 rounded-xl bg-red-50 text-red-700 text-xs shadow-sm">
-          {error || '找不到結算單資料'}
-        </div>
-      </main>
-    );
-  }
-
-  const ev = settlement.evidence_summary;
-  const isBlocked = settlement.status === 'BLOCKED' || Boolean(settlement.blocking_reasons?.length);
-  const blockingReason = settlement.blocking_reasons?.[0]?.reason || '缺少有效接回紀錄，暫無法完成計算。';
 
   return (
-    <main className="flex flex-col relative w-full px-4 pt-20 pb-32 max-w-[760px] mx-auto min-h-screen bg-surface">
-      <div className="flex flex-col w-full gap-4">
-        {allowDevFallback && <p role="status">DEMO / 合成資料</p>}
-        {/* Top Header */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-all active:scale-95 shadow-sm"
-            onClick={() => navigate(targetChildId ? `/timeline?child_id=${targetChildId}` : '/timeline')}
-            title="返回今日紀錄"
-          >
-            <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-          </button>
-          <span className="text-sm font-bold text-stone-800">費用帳務</span>
-          <button
-            type="button"
-            onClick={() => navigate(targetChildId ? `/contract?child_id=${targetChildId}` : '/contract')}
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            目前契約 ↗
-          </button>
+    <Page
+      title="費用帳務"
+      back
+      plainBack
+      center
+      sticky={false}
+      actions={<Link to={`/contract${q}`} className="text-[16px] text-ink font-medium-ink inline-flex items-center gap-1 whitespace-nowrap">目前契約<Icon name="arrow_forward" size={20} /></Link>}
+    >
+      <div className="border-t border-rule -mt-3 pt-4 flex flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <CareIcon name="nav-handoff" size={64} />
+          <span aria-hidden className="self-stretch border-l-2 border-rule" />
+          <div>
+            <p className="text-[30px] leading-10 font-heavy text-ink">{y}年{m}月</p>
+            <p className="text-[18px] text-ink-2 font-medium-ink">本月托育費</p>
+          </div>
         </div>
-
-        {/* 1. Top Hero: 2026 年 9 月 本月托育費 */}
-        <section className="w-full bg-gradient-to-br from-white to-primary-fixed/30 rounded-2xl p-5 shadow-sm border border-primary-container/20 flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary text-xs font-bold">
-                {settlement.period.slice(0, 4)} 年 {parseInt(settlement.period.slice(5), 10)} 月
-              </span>
-              <h1 className="text-base font-bold text-stone-900">
-                本月托育費
-              </h1>
-            </div>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-bold shadow-sm ${
-                isBlocked
-                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                  : 'bg-rose-100 text-primary border border-rose-200'
-              }`}
-            >
-              {isBlocked ? '待補資料 (BLOCKED)' : '待家長核對'}
-            </span>
-          </div>
-
-          {/* Child Name & Hero Amount */}
-          <div className="flex items-baseline justify-between pt-2">
-            <div>
-              <p className="text-xs text-stone-500 font-medium">受託幼兒</p>
-              <p className="text-sm font-bold text-stone-800">{settlement.child_name}</p>
-            </div>
-            <div className="text-right">
-              <span className="text-xs font-semibold text-stone-500 mr-1.5">應付總金額</span>
-              <span className="text-3xl font-black text-primary font-mono">
-                NT$ {settlement.total_amount.toLocaleString()}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Settlement Blocking Notice (if incomplete) */}
-        {isBlocked && (
-          <section className="w-full p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
-            <span className="material-symbols-outlined text-[20px] text-amber-600 mt-0.5 shrink-0">warning</span>
-            <div className="flex flex-col gap-1">
-              <p className="text-xs font-bold">暫無法完成費用計算</p>
-              <p className="text-xs text-amber-800">{blockingReason}</p>
-            </div>
-          </section>
-        )}
-
-        {/* 2. Breakdown Categories: 5 Standard Categories */}
-        <section className="w-full bg-white rounded-2xl p-4 shadow-sm border border-surface-container-high flex flex-col gap-3">
-          <h2 className="text-xs font-bold text-stone-700 uppercase tracking-wider">
-            費用項目明細
-          </h2>
-
-          <div className="flex flex-col divide-y divide-stone-100">
-            {/* Category 1: 基本托育費 */}
-            {settlement.base_amount > 0 && (
-              <div className="py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-stone-600">
-                    <span className="material-symbols-outlined text-[16px]">calendar_today</span>
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-stone-800">基本托育費</span>
-                    <span className="block text-[11px] text-stone-500">常規約定時段 09:00 - 18:00</span>
-                  </div>
-                </div>
-                <strong className="text-xs font-bold text-stone-900 font-mono">
-                  NT$ {settlement.base_amount.toLocaleString()}
-                </strong>
-              </div>
-            )}
-
-            {/* Category 2: 逾時托育 (MANDATORY DEMO ITEM) */}
-            <div
-              onClick={() => setShowEvidenceModal(true)}
-              className="py-3 flex items-center justify-between cursor-pointer group hover:bg-rose-50/50 rounded-xl px-2 -mx-2 transition-all"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-primary-container/20 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-[18px]">schedule</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-primary">逾時托育</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-primary font-semibold">
-                      點擊查看依據
-                    </span>
-                  </div>
-                  <span className="block text-xs text-stone-500 mt-0.5">
-                    18:00 托育結束 ➔ 18:31 簽退接回 (31分鐘 / 2單位)
-                  </span>
-                </div>
-              </div>
-              <div className="text-right">
-                <strong className="text-base font-black text-primary font-mono">
-                  NT$ {settlement.overtime_amount.toLocaleString()}
-                </strong>
-                <span className="block text-[10px] text-stone-400 group-hover:text-primary transition-colors">
-                  計算依據 ↗
-                </span>
-              </div>
-            </div>
-
-            {/* Other categories (Only show if actual data exists) */}
-            {settlement.lines
-              .filter((l) => l.item_type !== 'BASE' && l.item_type !== 'OVERTIME')
-              .map((l) => (
-                <div key={l.id} className="py-2.5 flex items-center justify-between">
-                  <span className="text-xs font-bold text-stone-800">{l.item_name}</span>
-                  <strong className="text-xs font-bold text-stone-900 font-mono">
-                    NT$ {l.amount.toLocaleString()}
-                  </strong>
-                </div>
-              ))}
-          </div>
-        </section>
-
-        {/* 3. Evidence Detail Card (Interactive or Expandable Modal) */}
-        {showEvidenceModal && (
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div className="w-full max-w-[480px] bg-white rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl flex flex-col gap-4 border border-stone-200 animate-in fade-in slide-in-from-bottom-6 duration-200">
-              {/* Modal Header */}
-              <div className="flex items-center justify-between pb-2 border-b border-stone-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-primary-container/20 flex items-center justify-center text-primary">
-                    <span className="material-symbols-outlined text-[16px]">calculate</span>
-                  </div>
-                  <h3 className="text-sm font-bold text-stone-900">計算依據 (Evidence Detail)</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowEvidenceModal(false)}
-                  className="w-7 h-7 rounded-full bg-stone-100 text-stone-600 flex items-center justify-center hover:bg-stone-200 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[16px]">close</span>
-                </button>
-              </div>
-
-              {/* Exact 7 Parameters Required by Golden Path */}
-              <div className="p-3.5 rounded-xl bg-stone-50 flex flex-col gap-2 text-xs">
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">契約托育至</span>
-                  <strong className="text-stone-800 font-bold">{ev.scheduled_end}</strong>
-                </div>
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">實際接回</span>
-                  <strong className="text-primary font-bold">{ev.actual_checkout}</strong>
-                </div>
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">逾時</span>
-                  <strong className="text-stone-800 font-bold">{ev.overtime_minutes} 分鐘</strong>
-                </div>
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">計費方式</span>
-                  <strong className="text-stone-800 font-semibold">每 30 分鐘 NT$ {ev.unit_rate}</strong>
-                </div>
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">計費單位</span>
-                  <strong className="text-stone-800 font-bold">{ev.units}</strong>
-                </div>
-                <div className="flex justify-between items-center py-0.5">
-                  <span className="text-stone-500">計算</span>
-                  <strong className="text-stone-800 font-mono font-semibold">{ev.units} × NT$ {ev.unit_rate}</strong>
-                </div>
-                <div className="flex justify-between items-center pt-2 border-t border-stone-200">
-                  <span className="text-stone-700 font-bold">本筆金額</span>
-                  <strong className="text-base font-black text-primary font-mono">
-                    NT$ {ev.overtime_fee}
-                  </strong>
-                </div>
-              </div>
-
-              {/* Provenance & Sourcing Box (Section L) */}
-              <div className="p-3 rounded-xl bg-primary-fixed/20 border border-primary-container/20 flex flex-col gap-1.5 text-[11px] text-stone-600">
-                <div className="flex items-center justify-between">
-                  <span className="text-stone-500">紀錄來源</span>
-                  <span className="font-semibold text-stone-800 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px] text-primary">auto_awesome</span>
-                    {formatProvenanceSource(ev.source_type)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-stone-500">簽退事實證據</span>
-                  <span className="text-stone-800">CareEvent CHECK_OUT (已確認現行版本)</span>
-                </div>
-                {childIdParam && (
-                  <div className="pt-1.5 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowEvidenceModal(false);
-                        navigate(`/timeline?child_id=${childIdParam}`);
-                      }}
-                      className="text-primary hover:underline font-bold flex items-center gap-0.5"
-                    >
-                      <span>前往時間軸查看該筆簽退紀錄</span>
-                      <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* CRITICAL DEMO DISCLAIMER (Mandatory by Section K) */}
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0">verified</span>
-                <span>金額由契約規則與確認後的托育紀錄計算，AI 不參與費用決定。</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowEvidenceModal(false)}
-                className="w-full py-2.5 rounded-full bg-stone-900 text-white font-bold text-xs hover:bg-stone-800 transition-colors"
-              >
-                關閉依據說明
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="pt-2 pb-6"><p>費用依據；此頁不保存確認。</p>
-          <p className="text-center text-[11px] text-stone-500 leading-relaxed px-4">
-            CareLink 費用紀錄由托育事實與契約條款確定性換算，保留版本歷史，不取代正式發票或收據。
-          </p>
-        </div>
+        {body}
       </div>
-    </main>
+    </Page>
   );
 }

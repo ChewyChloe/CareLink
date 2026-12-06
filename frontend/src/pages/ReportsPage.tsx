@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, Figures, LoadingState, Page, StatTile } from '../components/ui';
+import { Button, CareIcon, CareIconName, EmptyState, ErrorState, LoadingState, Page, StatCard, StatGrid } from '../components/ui';
 import { useApi } from '../lib/useApi';
 import { InsightsHeaderExtra, ViewSwitch } from '../features/insights/InsightsHeader';
 import { DailyBarChart } from '../features/insights/DailyBarChart';
@@ -11,11 +11,24 @@ import { useInsights } from '../features/insights/useInsights';
 
 const nf = new Intl.NumberFormat('zh-TW');
 const quiet = (text: string) => <p className="text-[15px] text-ink-2">{text}</p>;
+const hours = (m: number) => `${Math.round(m / 60)}小時`;
+
+/** A chart in a white card with its sticker, title and a short note on the right. */
+const ChartCard: React.FC<{ icon: CareIconName; title: string; note?: string; children: React.ReactNode }> = ({ icon, title, note, children }) => (
+  <section aria-label={title} className="rounded-[20px] bg-paper-raised border border-rule px-3.5 py-4 flex flex-col gap-2">
+    <div className="flex items-center gap-2.5">
+      <CareIcon name={icon} size={50} />
+      <h2 className="flex-1 text-[21px] text-ink font-heavy">{title}</h2>
+      {note && <span className="text-[15px] text-ink-2">{note}</span>}
+    </div>
+    {children}
+  </section>
+);
 
 /** Section heading with an optional ink-3 note and trailing link on the right. */
 const Heading: React.FC<{ title: string; note?: React.ReactNode; action?: React.ReactNode }> = ({ title, note, action }) => (
   <div className="flex items-baseline justify-between gap-3">
-    <h2 className="text-[17px] text-ink">{title}</h2>
+    <h2 className="text-[21px] text-ink font-heavy">{title}</h2>
     {(note || action) && <div className="flex items-baseline gap-3 text-[14px] text-ink-3 tabular-nums">{note}{action}</div>}
   </div>
 );
@@ -55,35 +68,33 @@ export const ReportsPage: React.FC = () => {
           />
         ) : (
           <>
-            <section aria-label={`${monthLabel}統計`}>
-              <Figures>
-                <StatTile label="紀錄" value={nf.format(report.total_records)} unit="筆" />
-                <StatTile label="有紀錄的天數" value={report.attendance_days} unit="天" />
-                <StatTile label={`喝奶總量，共 ${report.milk_total_count} 次`} value={nf.format(report.milk_total_volume_ml)} unit="ml" />
-                <StatTile
-                  label="每段睡眠平均"
-                  value={report.nap_average_minutes > 0 ? formatMinutes(report.nap_average_minutes) : <span className="text-ink-3 text-[20px]">未記錄</span>}
-                />
-              </Figures>
-            </section>
+            <StatGrid label={`${monthLabel}統計`}>
+              <StatCard tone="sun" icon="nav-handoff" value={nf.format(report.total_records)} unit="筆" label="紀錄" />
+              <StatCard tone="ok" icon="calendar" value={report.attendance_days} unit="天" label="有紀錄的天數" />
+              <StatCard icon="milk" value={nf.format(report.milk_total_volume_ml)} unit=" ml" label={`喝奶總量・共${report.milk_total_count}次`} />
+              <StatCard
+                tone="peach"
+                icon="sleep"
+                value={report.nap_average_minutes > 0 ? formatMinutes(report.nap_average_minutes).replace(/\s/g, '') : <span className="text-ink-3 text-[19px]">未記錄</span>}
+                label="每段睡眠平均"
+              />
+            </StatGrid>
 
-            <section aria-label="每天喝奶量" className="flex flex-col gap-3">
-              <Heading title="每天喝奶量" note={milkDays > 0 ? `${milkDays} 天有奶量` : undefined} />
+            <ChartCard icon="milk" title="每天喝奶量" note={milkDays > 0 ? `${milkDays}天有奶量` : undefined}>
               {milkDays > 0
                 ? <DailyBarChart month={month} values={milk} format={(v) => `${nf.format(v)} ml`} label={`${monthLabel}每天喝奶量`} />
                 : quiet(report.milk_total_count > 0 ? `有 ${report.milk_total_count} 次喝奶，但沒有填寫奶量。` : '這個月沒有喝奶紀錄。')}
-            </section>
+            </ChartCard>
 
-            <section aria-label="每天睡眠時間" className="flex flex-col gap-3">
-              <Heading title="每天睡眠時間" note={sleepDays > 0 ? `${sleepDays} 天有睡眠紀錄` : undefined} />
+            <ChartCard icon="sleep" title="每天睡眠時間" note={sleepDays > 0 ? `${sleepDays}天有睡眠紀錄` : undefined}>
               {sleepDays > 0
-                ? <DailyBarChart month={month} values={sleep} format={formatMinutes} label={`${monthLabel}每天睡眠時間`} />
+                ? <DailyBarChart month={month} values={sleep} format={formatMinutes} axisFormat={hours} unitStep={60} label={`${monthLabel}每天睡眠時間`} />
                 : quiet('這個月沒有睡眠紀錄。')}
-            </section>
+            </ChartCard>
           </>
         )}
 
-        <section aria-label="身高體重" className="flex flex-col gap-3">
+        <section aria-label="身高體重" className="rounded-[20px] bg-paper-raised border border-rule px-3.5 py-4 flex flex-col gap-3">
           <Heading
             title="身高體重"
             note="全部量測，不限本月"
@@ -99,7 +110,8 @@ export const ReportsPage: React.FC = () => {
           {growth.length > 0 ? <GrowthList items={growth} /> : quiet('還沒有身高、體重或頭圍紀錄。')}
         </section>
 
-        <p className="text-[13px] leading-relaxed text-ink-3">
+        <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2 border-t border-rule pt-3">
+          <span aria-hidden className="shrink-0 w-6 h-6 rounded-full border-2 border-ink-2 text-[13px] leading-5 text-center">i</span>
           數字都來自托育現場的手動紀錄，不含生長曲線推算或醫療建議。
         </p>
       </>
@@ -109,8 +121,10 @@ export const ReportsPage: React.FC = () => {
   return (
     <Page
       title="月報"
-      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('，') : undefined}
-      actions={<ViewSwitch current="reports" hrefFor={ins.hrefFor} />}
+      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('・') : undefined}
+      profile
+      sticky={false}
+      className="pt-4"
       headerExtra={(
         <InsightsHeaderExtra
           list={ins.children}
@@ -120,6 +134,7 @@ export const ReportsPage: React.FC = () => {
           currentMonth={ins.currentMonth}
           onMonth={ins.setMonth}
           showMonth={Boolean(child)}
+          view={<ViewSwitch current="reports" hrefFor={ins.hrefFor} />}
         />
       )}
     >

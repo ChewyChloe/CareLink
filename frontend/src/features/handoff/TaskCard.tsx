@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Card } from '../../components/ui';
+import { Button, Card, CareIcon } from '../../components/ui';
 import { cx } from '../../lib/cx';
 import { Role, SupplyReminder, amountText, formatDue, isOverdue, itemTitle } from './types';
 
@@ -16,7 +16,7 @@ const TaskText: React.FC<{ task: SupplyReminder; role: Role; aside?: React.React
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[17px] leading-6 text-ink min-w-0">{itemTitle(task)}</p>
+        <p className="text-[18px] leading-6 text-ink font-medium-ink min-w-0">{itemTitle(task)}</p>
         {aside}
       </div>
       {amount && <p className="text-[15px] text-ink-2 mt-0.5">{amount}</p>}
@@ -59,11 +59,15 @@ export const TaskCard: React.FC<{
   }
 
   return (
-    <Card as="article" aria-label={itemTitle(task)} className="flex flex-col gap-3">
-      <TaskText task={task} role={role} />
+    <Card as="article" tone={canPack ? 'sun' : 'ok'} aria-label={itemTitle(task)} className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <CareIcon name="handoff" size={48} />
+        <span className="w-px self-stretch bg-ink/15" aria-hidden />
+        <TaskText task={task} role={role} />
+      </div>
       <div className="flex items-center gap-5">
-        {canPack && <Button variant={primary ? 'primary' : 'outline'} className="flex-1" loading={pending} onClick={() => run(onPack)}>我已準備</Button>}
-        {canReceive && <Button variant={primary ? 'primary' : 'outline'} className="flex-1" loading={pending} onClick={() => run(onReceive)}>確認收到</Button>}
+        {canPack && <Button variant={primary ? 'primary' : 'tonal'} className="flex-1" loading={pending} onClick={() => run(onPack)}>我已準備</Button>}
+        {canReceive && <Button variant={primary ? 'primary' : 'tonal'} className="flex-1" loading={pending} onClick={() => run(onReceive)}>確認收到</Button>}
         {canPack && <button type="button" className={cx(textLink, 'shrink-0')} onClick={() => onShop(task)}>購買選項</button>}
       </div>
     </Card>

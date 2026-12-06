@@ -11,7 +11,10 @@ const items: Array<{ to: string; label: string; icon: CareIconName }> = [
 
 /** Mobile: four sticker tabs and the yellow ＋ that opens 記錄. Desktop: the same as a left rail. */
 export function Navigation() {
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
+  // 月曆 and 月報 belong to 日誌; the contract belongs to 帳單.
+  const alsoActive = (to: string) =>
+    (to === '/timeline' && /^\/(calendar|reports)/.test(pathname)) || (to === '/billing' && /^\/contracts?$/.test(pathname));
   // Keep only the selected child and preview flags when switching sections.
   const keep = new URLSearchParams(search);
   const carry = new URLSearchParams();
@@ -26,7 +29,7 @@ export function Navigation() {
         'flex flex-col items-center justify-center gap-0.5 rounded-[18px] text-[13px] transition-colors',
         'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink',
         rail ? 'w-20 py-2' : 'h-[calc(var(--bottom-nav-height)-10px)] mx-1',
-        isActive ? 'bg-sun-mid text-ink font-medium-ink' : 'text-ink-2 hover:bg-well',
+        isActive || alsoActive(it.to) ? 'bg-sun-mid text-ink font-medium-ink' : 'text-ink-2 hover:bg-well',
       )}
     >
       <CareIcon name={it.icon} size={34} />

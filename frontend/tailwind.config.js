@@ -13,6 +13,8 @@ export default {
         'sun': 'rgb(var(--sun) / <alpha-value>)',
         'sun-soft': 'rgb(var(--sun-soft) / <alpha-value>)',
         'sun-mid': 'rgb(var(--sun-mid) / <alpha-value>)',
+        'sky-soft': 'rgb(var(--sky-soft) / <alpha-value>)',
+        'peach-strong': 'rgb(var(--peach-strong) / <alpha-value>)',
         'ok-chip': 'rgb(var(--ok-chip) / <alpha-value>)',
         'dot-green': 'rgb(var(--dot-green) / <alpha-value>)',
         'dot-blue': 'rgb(var(--dot-blue) / <alpha-value>)',

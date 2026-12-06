@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { EmptyState, ErrorState, Figures, LoadingState, Page, Skeleton, StatTile } from '../components/ui';
+import { EmptyState, ErrorState, LoadingState, Page, Skeleton, StatCard, StatGrid } from '../components/ui';
 import { MonthSummaryData } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
 import { InsightsHeaderExtra, ViewSwitch } from '../features/insights/InsightsHeader';
@@ -37,18 +37,16 @@ export function CalendarPage() {
     return (
       <>
 
-        <section aria-label="本月統計">
-          {loading ? (
-            <Figures>{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</Figures>
-          ) : (
-            <Figures>
-              <StatTile label="紀錄" value={totals.records} unit="筆" />
-              <StatTile label="喝奶" value={totals.feeds} unit="次" />
-              <StatTile label="睡眠" value={totals.sleeps} unit="次" />
-              <StatTile label="有紀錄的天數" value={totals.days} unit="天" />
-            </Figures>
-          )}
-        </section>
+        {loading ? (
+          <StatGrid label="本月統計">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px]" />)}</StatGrid>
+        ) : (
+          <StatGrid label="本月統計">
+            <StatCard tone="sun" icon="nav-handoff" value={totals.records} unit="筆" label="紀錄" />
+            <StatCard tone="ok" icon="milk" value={totals.feeds} unit="次" label="喝奶" />
+            <StatCard tone="sky" icon="sleep" value={totals.sleeps} unit="次" label="睡眠" />
+            <StatCard tone="peach" icon="calendar" value={totals.days} unit="天" label="有紀錄的天數" />
+          </StatGrid>
+        )}
 
         <section aria-label="每日紀錄" className="flex flex-col gap-3">
           {loading ? (
@@ -61,7 +59,7 @@ export function CalendarPage() {
           )}
           <p className="text-[14px] leading-relaxed text-ink-2">
             {!loading && totals.records === 0 && '這個月還沒有已確認的紀錄。'}
-            格子裡的數字是當天已確認的紀錄筆數，標「<span className="text-accent">交班</span>」的那天有交班還沒確認。點日期可以看那天的日誌。
+            格子裡的數字是當天已確認的紀錄筆數，標「<span className="text-accent">交班</span>」的那天有交班還沒確認。點日期即可查看當天日誌。
           </p>
         </section>
       </>
@@ -71,8 +69,10 @@ export function CalendarPage() {
   return (
     <Page
       title="月曆"
-      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('，') : undefined}
-      actions={<ViewSwitch current="calendar" hrefFor={ins.hrefFor} />}
+      subtitle={child ? [child.nickname, child.ageText].filter(Boolean).join('・') : undefined}
+      profile
+      sticky={false}
+      className="pt-4"
       headerExtra={(
         <InsightsHeaderExtra
           list={ins.children}
@@ -82,6 +82,7 @@ export function CalendarPage() {
           currentMonth={ins.currentMonth}
           onMonth={ins.setMonth}
           showMonth={Boolean(child)}
+          view={<ViewSwitch current="calendar" hrefFor={ins.hrefFor} />}
         />
       )}
     >

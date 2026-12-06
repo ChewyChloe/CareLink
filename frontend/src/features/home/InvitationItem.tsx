@@ -1,24 +1,43 @@
 import React from 'react';
-import { Button } from '../../components/ui';
+import { Button, CareIcon } from '../../components/ui';
 import { cx } from '../../lib/cx';
 import { Invitation, formatDateTime, invitationStatus, roleLabel } from './invitations';
 
-/** One row of the invitation log: who it was for, its state in words, and the activate action when due. */
+/** One invitation as a white card: who it was for, its state as a pill, and the activate action when due. */
 export const InvitationItem: React.FC<{ inv: Invitation; busy: boolean; onActivate?: () => void }> = ({ inv, busy, onActivate }) => {
   const st = invitationStatus(inv);
   const canActivate = inv.status === 'ACCEPTED' && st.label === '待你啟用' && onActivate;
   const code = inv.accepted_by ? inv.accepted_by.slice(-6) : '';
   return (
-    <li className="py-3 flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[16px] text-ink">{roleLabel(inv.target_role)}邀請</p>
-        <span className={cx('text-[15px] shrink-0', st.attention ? 'text-accent' : st.done ? 'text-ok' : 'text-ink-3')}>{st.label}</span>
+    <li className="rounded-[20px] bg-paper-raised border border-rule px-4 py-4 flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <CareIcon name="nav-handoff" size={64} />
+        <span className="w-px self-stretch bg-rule" aria-hidden />
+        <div className="min-w-0 flex-1 flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[20px] text-ink font-heavy">{roleLabel(inv.target_role)}邀請</p>
+            <span className={cx('h-7 px-3 rounded-full text-[14px] leading-7', st.done ? 'bg-ok-chip text-ok' : st.attention || inv.status === 'PENDING' ? 'bg-sun-mid text-ink' : 'bg-well-2 text-ink-2')}>{st.label}</span>
+          </div>
+          <p className="text-[15px] leading-6 text-ink-2">{st.hint}</p>
+          {!canActivate && (
+            <p className="text-[15px] text-ink-2 tabular-nums border-t border-rule pt-2 mt-1">
+              有效至 {formatDateTime(inv.expires_at)}・{code ? <>核對碼 <span className="text-ink">{code}</span></> : '尚未接受'}
+            </p>
+          )}
+        </div>
       </div>
-      <p className="text-[14px] text-ink-2">{st.hint}</p>
-      <p className="text-[14px] text-ink-3 tabular-nums">
-        有效至 {formatDateTime(inv.expires_at)}，{code ? <>核對碼 <span className="text-ink">{code}</span></> : '尚未接受'}
-      </p>
-      {canActivate && <Button onClick={onActivate} disabled={busy} className="mt-2 self-start">核對後啟用</Button>}
+      {canActivate && (
+        <div className="flex flex-col gap-2 border-t border-rule pt-3">
+          <p className="text-[15px] text-ink-2 tabular-nums">有效至 {formatDateTime(inv.expires_at)}</p>
+          <div className="flex items-center gap-3">
+            <span className="flex-1 min-w-0 h-12 rounded-full border border-rule bg-paper overflow-hidden flex items-center">
+              <span className="h-full px-4 bg-well flex items-center text-[15px] text-ink-2">核對碼</span>
+              <span className="flex-1 text-center text-[19px] text-ink font-heavy tracking-widest tabular-nums">{code}</span>
+            </span>
+            <Button onClick={onActivate} disabled={busy} className="shrink-0">核對後啟用</Button>
+          </div>
+        </div>
+      )}
     </li>
   );
 };

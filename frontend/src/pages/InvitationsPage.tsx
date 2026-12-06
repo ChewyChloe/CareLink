@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { BottomSheet, Button, ChildTabs, EmptyState, ErrorState, InlineAlert, LoadingState, Page, useToast } from '../components/ui';
+import { BottomSheet, Button, CareIcon, ChildTabs, EmptyState, ErrorState, InlineAlert, LoadingState, Page, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { InvitationItem } from '../features/home/InvitationItem';
@@ -69,28 +69,32 @@ export function InvitationsPage() {
     return (
       <>
         <section aria-labelledby="inv-new" className="flex flex-col gap-3">
-          <h2 id="inv-new" className="text-[17px] text-ink">邀請保母照顧{childName}</h2>
-          <ol className="flex flex-col gap-1.5 text-[15px] leading-6 text-ink-2">
+          <div className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
+            <h2 id="inv-new" className="flex-1 text-[24px] leading-8 text-ink font-heavy">邀請保母照顧{childName}</h2>
+            <CareIcon name="message" size={84} />
+          </div>
+          <ol className="flex flex-col">
             {STEPS.map((s, i) => (
-              <li key={s} className="grid grid-cols-[1.25rem_1fr]">
-                <span className="text-ink-3 tabular-nums">{i + 1}.</span>
+              <li key={s} className={'flex items-center gap-4 py-3 text-[17px] leading-7 text-ink ' + (i ? 'border-t border-rule' : '')}>
+                <span className="shrink-0 w-10 h-10 rounded-full bg-accent-soft flex items-center justify-center text-[19px] font-heavy tabular-nums">{i + 1}</span>
+                <span className="w-px self-stretch bg-rule" aria-hidden />
                 <span>{s}</span>
               </li>
             ))}
           </ol>
-          <Button size="lg" block variant={quietCreate ? 'outline' : 'primary'} onClick={create} loading={busy && !confirming} disabled={busy || list.loading} className="mt-1">建立保母邀請</Button>
+          <Button size="lg" block variant={quietCreate ? 'tonal' : 'primary'} onClick={create} loading={busy && !confirming} disabled={busy || list.loading} className="rounded-[20px] min-h-[64px] text-[22px]">建立保母邀請</Button>
         </section>
 
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
         {url && <InviteLinkCard url={url} childName={childName} />}
 
-        <section aria-labelledby="inv-list" className="flex flex-col gap-2">
-          <h2 id="inv-list" className="text-[17px] text-ink">邀請紀錄</h2>
+        <section aria-labelledby="inv-list" className="flex flex-col gap-3 border-t border-rule pt-5">
+          <h2 id="inv-list" className="text-[22px] text-ink font-heavy">邀請紀錄</h2>
           {list.error ? <ErrorState message={`邀請載入失敗：${list.error.message}`} onRetry={list.reload} />
             : list.loading && !list.data ? <LoadingState label="載入邀請" rows={1} />
             : items.length === 0 ? <p className="text-[15px] text-ink-2">還沒有建立過邀請。</p>
             : (
-              <ul className="divide-y divide-rule border-y border-rule">
+              <ul className="flex flex-col gap-3">
                 {items.map((i) => <InvitationItem key={i.id} inv={i} busy={busy} onActivate={() => setConfirming(i)} />)}
               </ul>
             )}
@@ -104,6 +108,7 @@ export function InvitationsPage() {
       title="照護邀請"
       subtitle={childId && guardians.length <= 1 ? childName : undefined}
       back="/children"
+      plainBack
       headerExtra={guardians.length > 1 ? <ChildTabs items={guardians.map((g) => ({ id: g.childId, name: g.childAlias || '孩子' }))} value={childId} onChange={selectChild} /> : undefined}
     >
       {body()}
@@ -111,11 +116,11 @@ export function InvitationsPage() {
         open={Boolean(confirming)}
         onClose={closeConfirm}
         title="啟用這位保母？"
-        footer={<div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => setConfirming(null)} disabled={busy}>再確認一下</Button><Button onClick={() => confirming && activate(confirming)} loading={busy}>確定啟用</Button></div>}
+        footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setConfirming(null)} disabled={busy}>再確認一下</Button><Button onClick={() => confirming && activate(confirming)} loading={busy}>確定啟用</Button></div>}
       >
         <div className="flex flex-col gap-3 text-[15px] leading-6 text-ink">
           <p>請先和保母核對接受的帳號。接受這份邀請的帳號核對碼是</p>
-          <p className="border-y border-rule py-3 text-center text-[30px] leading-10 text-ink tabular-nums">{confirming?.accepted_by?.slice(-6) || '未知'}</p>
+          <p className="rounded-2xl bg-well py-3 text-center text-[32px] leading-10 text-ink font-heavy tabular-nums tracking-widest">{confirming?.accepted_by?.slice(-6) || '未知'}</p>
           <p className="text-[14px] text-ink-2">保母接受後，她的畫面上也會顯示一組核對碼。兩邊一樣才啟用，不一樣請不要啟用。啟用後，保母就能查看並記錄{childName}的資料。</p>
         </div>
       </BottomSheet>
