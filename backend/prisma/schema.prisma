@@ -74,6 +74,7 @@ model Child {
   guardian_instructions GuardianInstruction[]
   supply_drafts         SupplyDraft[]
   care_arrangements     CareArrangement[]
+  line_group            LineGroupChild?
 
   @@map("children")
 }
@@ -670,4 +671,48 @@ model CareArrangement {
 
   @@index([child_id, care_date])
   @@map("care_arrangements")
+}
+
+/// A LINE group the caregiver's official account was added to (parents + caregiver + bot).
+/// Notices for the children linked to it go to the group; children with no group get private messages.
+model LineGroup {
+  id            String    @id @default(uuid()) @db.Uuid
+  channel_id    String
+  line_group_id String
+  joined_at     DateTime  @default(now()) @db.Timestamptz
+  left_at       DateTime? @db.Timestamptz
+  created_at    DateTime  @default(now()) @db.Timestamptz
+  updated_at    DateTime  @updatedAt @db.Timestamptz
+
+  children LineGroupChild[]
+
+  @@unique([channel_id, line_group_id])
+  @@map("line_groups")
+}
+
+/// A child belongs to at most one group; brothers and sisters may share one.
+model LineGroupChild {
+  child_id  String   @id @db.Uuid
+  group_id  String   @db.Uuid
+  linked_by String   @db.Uuid
+  linked_at DateTime @default(now()) @db.Timestamptz
+
+  child Child     @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  group LineGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@index([group_id])
+  @@map("line_group_children")
+}
+
+/// A short code the caregiver makes in the app and posts in the group to link it to children.
+model LineGroupLinkCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  code       String    @unique
+  created_by String    @db.Uuid
+  child_ids  String[]  @db.Uuid
+  expires_at DateTime  @db.Timestamptz
+  used_at    DateTime? @db.Timestamptz
+  created_at DateTime  @default(now()) @db.Timestamptz
+
+  @@map("line_group_link_codes")
 }

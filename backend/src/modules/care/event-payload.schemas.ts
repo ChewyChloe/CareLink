@@ -100,6 +100,14 @@ export const GrowthMeasurementPayloadSchema = z.object({
   },
 );
 
+/** 身體狀況: a cold, fever, illness or injury the other side should hear about now. */
+export const HEALTH_CONDITIONS = ['COLD', 'FEVER', 'SICK', 'INJURY', 'OTHER'] as const;
+export const HealthPayloadSchema = z.object({
+  condition: z.enum(HEALTH_CONDITIONS, { required_error: 'condition must be COLD, FEVER, SICK, INJURY or OTHER' }),
+  description: z.string().max(300).optional(),
+  note: z.string().optional(),
+});
+
 export const NotePayloadSchema = z.object({
   note_type: z.enum(['TEACHER_REMARK', 'PARENT_COMMENT'], {
     required_error: 'note_type must be TEACHER_REMARK or PARENT_COMMENT',
@@ -124,6 +132,7 @@ export const EventPayloadSchemas: Record<string, z.ZodSchema> = {
   HYGIENE: HygienePayloadSchema,
   GROWTH_MEASUREMENT: GrowthMeasurementPayloadSchema,
   NOTE: NotePayloadSchema,
+  HEALTH: HealthPayloadSchema,
   SLEEP_START: SimplePayloadSchema,
   SLEEP_END: SimplePayloadSchema,
   CHECK_IN: SimplePayloadSchema,
@@ -149,6 +158,7 @@ export const ALL_CARE_EVENT_TYPES = [
   'HYGIENE',
   'GROWTH_MEASUREMENT',
   'NOTE',
+  'HEALTH',
 ] as const;
 
 export type CareEventType = (typeof ALL_CARE_EVENT_TYPES)[number];

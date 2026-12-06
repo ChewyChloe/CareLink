@@ -1,0 +1,150 @@
+import * as crypto from 'crypto';
+import { PrismaService } from '../../prisma/prisma.service';
+import { MessageEncryptionService } from '../line/crypto/message-encryption.service';
+import { LineWebhookService } from '../line/line-webhook.service';
+import { AiService } from '../ai/ai.service';
+import { DraftService } from '../care/draft.service';
+import { ExtractionWorker } from '../jobs/extraction.worker';
+import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
+
+describe('parseLinkText', () => {
+  it('reads the code in the forms people type', () => {
+    expect(parseLinkText('綁定 123456')).toBe('123456');
+    expect(parseLinkText(' 綁定１２３４５６ ')).toBe('123456');
+    expect(parseLinkText('綁定 12345')).toBeNull();
+    expect(parseLinkText('今天綁定 123456 好嗎')).toBeNull();
+  });
+});
+
+describe('LINE groups (live PostgreSQL)', () => {
+  jest.setTimeout(30000);
+  const prisma = new PrismaService();
+  const run = crypto.randomUUID().slice(0, 8);
+  const channel = `grp-${run}`;
+  const lineGroupId = `Cgroup${run}`;
+  const config: any = { get: (k: string) => ({ MESSAGE_ENCRYPTION_KEY: '01234567890123456789012345678901', LINE_PROVIDER_ID: 'ci' } as any)[k] };
+  const encryption = new MessageEncryptionService(config);
+  const replies: string[] = [];
+  const pushes: string[] = [];
+  const line: any = {
+    replyTextMessage: async (_t: string, text: string) => { replies.push(text); return true; },
+    pushFlexMessage: async (to: string) => { pushes.push(to); return true; },
+    pushTextMessage: async (to: string) => { pushes.push(to); return true; },
+  };
+  const webhook = new LineWebhookService(prisma, encryption, config, undefined, line);
+  const groups = new LineGroupsService(prisma);
+  const extraction = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, line, config, new DraftService(prisma));
+  let caregiver: any, mom: any, auntie: any, big: any, small: any, other: any;
+  const users: string[] = [];
+  const children: string[] = [];
+  let n = 0;
+
+  const user = async (name: string) => {
+    const u = await prisma.user.create({ data: { line_provider_id: 'ci', line_sub: `U${name}${run}` } });
+    users.push(u.id); return u;
+  };
+  const child = async (alias: string) => {
+    const c = await prisma.child.create({ data: { display_alias: alias, created_by: caregiver.id } });
+    children.push(c.id);
+    const rel = await prisma.careRelationship.create({ data: { child_id: c.id, caregiver_user_id: caregiver.id, starts_at: new Date() } });
+    await prisma.accessGrant.create({ data: { user_id: caregiver.id, child_id: c.id, relationship_id: rel.id, role: 'CAREGIVER', scopes: ['CARE_READ', 'CARE_WRITE'] } });
+    await prisma.accessGrant.create({ data: { user_id: mom.id, child_id: c.id, relationship_id: rel.id, role: 'GUARDIAN', scopes: ['CARE_READ', 'CARE_WRITE'] } });
+    return c;
+  };
+  const event = (type: string, from: any, extra: Record<string, any> = {}) => ({
+    type, mode: 'active', timestamp: Date.now(), webhookEventId: `${run}-${++n}`, deliveryContext: { isRedelivery: false },
+    replyToken: `reply-${n}`, source: { type: 'group', groupId: lineGroupId, userId: from?.line_sub }, ...extra,
+  }) as any;
+  const say = (from: any, text: string) => webhook.handleWebhook({ destination: channel, events: [event('message', from, { message: { id: `m${run}-${++n}`, type: 'text', text } })] } as any, channel);
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    caregiver = await user('care'); mom = await user('mom'); auntie = await user('auntie');
+    big = await child('湯圓'); small = await child('湯包'); other = await child('別家');
+    // "other" belongs to another caregiver's care for this test: drop this caregiver's grant on it
+    await prisma.accessGrant.updateMany({ where: { child_id: other.id, user_id: caregiver.id }, data: { revoked_at: new Date() } });
+  });
+  beforeEach(() => { replies.length = 0; pushes.length = 0; });
+
+  afterAll(async () => {
+    await prisma.lineGroup.deleteMany({ where: { channel_id: channel } });
+    await prisma.lineGroupLinkCode.deleteMany({ where: { created_by: { in: users } } });
+    const msgs = await prisma.sourceMessage.findMany({ where: { channel_id: channel }, select: { id: true } });
+    const ev = await prisma.careEvent.findMany({ where: { child_id: { in: children } }, select: { id: true } });
+    await prisma.careEventRevision.deleteMany({ where: { care_event_id: { in: ev.map((e) => e.id) } } });
+    await prisma.attendanceSession.deleteMany({ where: { relationship: { child_id: { in: children } } } }).catch(() => undefined);
+    await prisma.careEvent.deleteMany({ where: { child_id: { in: children } } });
+    await prisma.auditLog.deleteMany({ where: { actor_user_id: { in: users } } }).catch(() => undefined);
+    await prisma.draftBatch.deleteMany({ where: { source_message_id: { in: msgs.map((m) => m.id) } } });
+    await prisma.job.deleteMany({ where: { dedupe_key: { contains: channel } } });
+    await prisma.sourceMessage.deleteMany({ where: { channel_id: channel } });
+    await prisma.webhookReceipt.deleteMany({ where: { channel_id: channel } });
+    await prisma.accessGrant.deleteMany({ where: { child_id: { in: children } } });
+    await prisma.careRelationship.deleteMany({ where: { child_id: { in: children } } });
+    await prisma.child.deleteMany({ where: { id: { in: children } } });
+    await prisma.user.deleteMany({ where: { id: { in: users } } });
+    await prisma.$disconnect();
+  });
+
+  it('only the caregiver makes a code, and only for their own children', async () => {
+    await expect(groups.createCode(mom.id, [big.id])).rejects.toThrow('只有照顧孩子的保母');
+    await expect(groups.createCode(caregiver.id, [big.id, other.id])).rejects.toThrow('只有照顧孩子的保母');
+    const c = await groups.createCode(caregiver.id, [big.id, small.id]);
+    expect(c.text).toMatch(/^綁定 \d{6}$/);
+  });
+
+  it('says how to link when added to a group, and ignores the group until linked', async () => {
+    await webhook.handleWebhook({ destination: channel, events: [event('join', null)] } as any, channel);
+    expect(replies).toEqual([GROUP_TEXT.joined]);
+    const [r] = await say(mom, '12:30喝120');
+    expect(r.status).toBe('group_not_linked');
+    expect(await prisma.sourceMessage.count({ where: { channel_id: channel } })).toBe(0);
+  });
+
+  it('links brothers and sisters to one group when the caregiver posts the code', async () => {
+    const c = await groups.createCode(caregiver.id, [big.id, small.id]);
+    expect((await say(mom, c.text))[0].status).toBe('group_link_refused');
+    expect(replies).toEqual([GROUP_TEXT.notOwner]);
+    expect((await say(caregiver, c.text))[0].status).toBe('group_linked');
+    expect(replies[1]).toBe(GROUP_TEXT.linked(['湯圓', '湯包']));
+    expect((await say(caregiver, c.text))[0].status).toBe('group_link_refused'); // used once only
+    const s = await groups.status(mom.id, small.id);
+    expect(s.linked).toBe(true);
+    expect(s.children.map((x) => x.name).sort()).toEqual(['湯包', '湯圓'].sort());
+  });
+
+  it('a group message is saved as a record without posting anything back', async () => {
+    const c = await groups.createCode(caregiver.id, [big.id]); // just 湯圓 now: 湯包 keeps its link
+    await say(caregiver, c.text);
+    await groups.unlink(caregiver.id, small.id);
+    replies.length = 0;
+    const [r] = await say(caregiver, '12:30喝奶120ml');
+    expect(r.status).toBe('created');
+    const job = await prisma.job.findUniqueOrThrow({ where: { id: r.jobId! } });
+    expect(job.payload_refs).toMatchObject({ groupId: expect.any(String) });
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('SUCCEEDED');
+    const draft = await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } });
+    expect(draft).toMatchObject({ status: 'CONFIRMED', child_id: big.id });
+    expect(await prisma.careEvent.count({ where: { child_id: big.id, event_type: 'FEED' } })).toBe(1);
+    expect(pushes).toEqual([]);
+    expect(replies).toEqual([]);
+    // something unclear (no unit) waits in the app as a draft, still without a word in the group
+    const [r2] = await say(caregiver, '15:00喝100');
+    const res2 = await extraction.processExtractJob(r2.jobId!, 'mock');
+    expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res2.draftBatchId! } })).status).toBe('NEEDS_INPUT');
+    expect(pushes).toEqual([]);
+  });
+
+  it('a message from someone not caring for the child records nothing', async () => {
+    const [r] = await say(auntie, '13:00喝100');
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('DEAD');
+    expect(pushes).toEqual([]);
+  });
+
+  it('when the account leaves the group, notices go back to private messages', async () => {
+    await webhook.handleWebhook({ destination: channel, events: [event('leave', null)] } as any, channel);
+    expect((await groups.status(caregiver.id, big.id)).linked).toBe(false);
+  });
+});

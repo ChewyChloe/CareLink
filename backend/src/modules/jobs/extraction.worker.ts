@@ -1,3 +1,4 @@
+import { DraftService } from '../care/draft.service';
 import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -27,6 +28,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
     private readonly encryptionService: MessageEncryptionService,
     @Optional() private readonly lineMessagingService?: LineMessagingService,
     @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly draftService?: DraftService,
   ) {}
 
   onModuleInit() {
@@ -206,8 +208,13 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         include: { child: true },
       });
 
+      // A message in a LINE group is about the children linked to that group only.
+      const groupId = (payloadRefs as any)?.groupId as string | undefined;
+      const groupChildren = groupId
+        ? new Set((await this.prisma.lineGroupChild.findMany({ where: { group_id: groupId }, select: { child_id: true } })).map((c) => c.child_id))
+        : null;
       authorizedChildren = grants
-        .filter((g) => g.child)
+        .filter((g) => g.child && (!groupChildren || groupChildren.has(g.child.id)))
         .map((g) => ({ id: g.child.id, displayAlias: g.child.display_alias }));
 
       // Resolve care relationship if present
@@ -313,7 +320,17 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       });
 
       // 10.5 Deliver Flex Confirmation Card to LINE user
-      const targetLineUser = (payloadRefs as any)?.lineUserId;
+      // In a group nothing is posted back ("不用再發一次"): a complete record is saved as it is,
+      // anything unclear waits in the app. One-to-one chats get the usual confirmation card.
+      const inGroup = Boolean((payloadRefs as any)?.groupId);
+      const targetLineUser = inGroup ? undefined : (payloadRefs as any)?.lineUserId;
+      if (inGroup && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
+        try {
+          await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
+        } catch (confirmErr: any) {
+          this.logger.warn(`Group message draft ${draft.id} left for the app: ${confirmErr.message}`);
+        }
+      }
       if (this.lineMessagingService && targetLineUser && draft) {
         try {
           const miniAppChannelId = this.configService?.get<string>('LINE_MINI_APP_CHANNEL_ID') || '';

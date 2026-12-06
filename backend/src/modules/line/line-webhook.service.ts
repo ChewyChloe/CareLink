@@ -8,6 +8,7 @@ import { LineMessagingService } from './line-messaging.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { FlexMessageBuilder } from './flex/flex-message.builder';
 import { SupplyReminderService } from '../handoff/supply-reminder.service';
+import { GROUP_TEXT, linkGroupByCode, linkedGroup, markGroupLeft, parseLinkText } from '../line-groups/line-groups.service';
 
 export interface WebhookProcessResult {
   eventId: string;
@@ -26,12 +27,19 @@ export interface WebhookProcessResult {
     | 'unsupported_event'
     | 'missing_source_user'
     | 'user_not_registered'
-    | 'quick_record_prompt_sent';
+    | 'quick_record_prompt_sent'
+    | 'group_joined'
+    | 'group_left'
+    | 'group_linked'
+    | 'group_link_refused'
+    | 'group_not_linked';
   receiptId?: string;
   sourceMessageId?: string;
   jobId?: string;
   eventCount?: number;
   error?: string;
+  /** A short text to answer in the chat the event came from (sent after the event is saved). */
+  replyText?: string;
 }
 
 @Injectable()
@@ -59,6 +67,12 @@ export class LineWebhookService {
     for (const event of payload.events) {
       const result = await this.processSingleEvent(event, channelId);
       results.push(result);
+
+      if (result.replyText && event.replyToken && this.lineMessagingService) {
+        await this.lineMessagingService.replyTextMessage(event.replyToken, result.replyText).catch((err) => {
+          this.logger.warn(`reply failed for ${event.webhookEventId}: ${err.message}`);
+        });
+      }
 
       if (result.status === 'created' && result.jobId && this.extractionWorker) {
         this.extractionWorker.processExtractJob(result.jobId).catch((err) => {
@@ -115,6 +129,15 @@ export class LineWebhookService {
         case 'unsend':
           return this.handleUnsendEvent(tx, event, channelId, receipt.id);
 
+        case 'join':
+          // Added to a group: say how to link it. Rooms are not used.
+          if (event.source?.type !== 'group') return { eventId: event.webhookEventId, eventType: 'join', status: 'unsupported_event', receiptId: receipt.id };
+          return { eventId: event.webhookEventId, eventType: 'join', status: 'group_joined', receiptId: receipt.id, replyText: GROUP_TEXT.joined };
+
+        case 'leave':
+          if (event.source?.groupId) await markGroupLeft(tx, channelId, event.source.groupId, new Date(event.timestamp));
+          return { eventId: event.webhookEventId, eventType: 'leave', status: 'group_left', receiptId: receipt.id };
+
         case 'postback':
           return this.handlePostbackEvent(event, receipt.id);
 
@@ -151,6 +174,26 @@ export class LineWebhookService {
     }
 
     const lineMessageId = event.message.id;
+
+    // In a group: the link code, then only messages of groups linked to children.
+    let groupId: string | null = null;
+    if (event.source?.type === 'room') {
+      return { eventId: event.webhookEventId, eventType: 'message', status: 'unsupported_event', receiptId };
+    }
+    if (event.source?.type === 'group' && event.source.groupId) {
+      const code = isAudio ? null : parseLinkText(event.message.text);
+      if (code) {
+        const author = event.source.userId ? await tx.user.findUnique({
+          where: { line_provider_id_line_sub: { line_provider_id: this.configService.get<string>('LINE_PROVIDER_ID') || 'default_provider', line_sub: event.source.userId } },
+          select: { id: true },
+        }) : null;
+        const linked = await linkGroupByCode(tx, { channelId, lineGroupId: event.source.groupId, authorUserId: author?.id || null, code });
+        return { eventId: event.webhookEventId, eventType: 'message', status: linked.ok ? 'group_linked' : 'group_link_refused', receiptId, replyText: linked.reply };
+      }
+      const group = await linkedGroup(tx, channelId, event.source.groupId);
+      if (!group) return { eventId: event.webhookEventId, eventType: 'message', status: 'group_not_linked', receiptId };
+      groupId = group.id;
+    }
 
     // Check if an unsend tombstone or prior message already exists
     const existingMessage = await tx.sourceMessage.findUnique({
@@ -244,6 +287,7 @@ export class LineWebhookService {
           lineMessageId,
           lineUserId: event.source?.userId,
           replyToken: event.replyToken,
+          ...(groupId ? { groupId } : {}),
           ...(isAudio ? { audioDurationMs: event.message.duration ?? null } : {}),
         },
         status: 'READY',

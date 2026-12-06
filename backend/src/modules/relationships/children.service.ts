@@ -277,6 +277,9 @@ export class ChildrenService {
           case 'NOTE':
             label = '日誌叮嚀';
             break;
+          case 'HEALTH':
+            label = `身體狀況 ${({ COLD: '感冒', FEVER: '發燒', SICK: '生病', INJURY: '受傷' } as Record<string, string>)[p.condition] || ''}`.trim();
+            break;
           case 'PLANNED_PICKUP':
             label = `預計接送 ${p.pickup_time || ''}`.trim();
             break;

@@ -13,6 +13,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ArrangementsModule } from './modules/arrangements/arrangements.module';
+import { LineGroupsModule } from './modules/line-groups/line-groups.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { ArrangementsModule } from './modules/arrangements/arrangements.module';
     AuditModule,
     JobsModule,
     ArrangementsModule,
+    LineGroupsModule,
   ],
 })
 export class AppModule {}

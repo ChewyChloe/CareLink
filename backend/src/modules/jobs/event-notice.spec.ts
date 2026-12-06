@@ -1,22 +1,25 @@
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EventNoticeWorker } from './event-notice.worker';
-import { EVENT_NOTICE_KIND, queueEventNotices } from '../notifications/event-notice';
+import { EVENT_NOTICE_KIND, queueEventNotices, worthNotice } from '../notifications/event-notice';
 import { buildEventNoticeBubble, eventNoticeAltText } from '../line/flex/event-notice-flex.builder';
 
 describe('event notice card', () => {
   const base = { childAlias: '湯圓', time: '13:05', recordedBy: '保母', appUrl: 'https://liff.line.me/x/timeline', assetBase: 'https://app.example.com' };
   it('says what happened, plainly', () => {
-    const t = buildEventNoticeBubble({ ...base, eventType: 'TEMPERATURE', payload: { value_celsius: 38.2, measurement_site: '耳溫' } });
-    const json = JSON.stringify(t);
-    expect(json).toContain('湯圓量了體溫');
+    const json = JSON.stringify(buildEventNoticeBubble({ ...base, eventType: 'TEMPERATURE', payload: { value_celsius: 38.2, measurement_site: '耳溫' } }));
+    expect(json).toContain('湯圓的體溫');
     expect(json).toContain('https://app.example.com/line/temperature.png');
     expect(json).toContain('保母記錄');
-    expect(eventNoticeAltText({ ...base, eventType: 'CHECK_OUT', payload: { person: '媽媽' } })).toContain('湯圓接回家了');
-    for (const type of ['TEMPERATURE', 'MEDICATION', 'CHECK_IN', 'CHECK_OUT', 'PLANNED_PICKUP']) {
-      const j = JSON.stringify(buildEventNoticeBubble({ ...base, eventType: type, payload: { value_celsius: 38.2, name: '退燒藥', person: '爸爸', pickup_time: '17:30' } }));
-      expect(j).not.toMatch(/正常|健康|乖|發燒|NT\$|元/);
-    }
+    expect(json).not.toMatch(/正常|健康|乖|發燒|偏高|NT\$|元/);
+    expect(eventNoticeAltText({ ...base, eventType: 'HEALTH', payload: { condition: 'INJURY', description: '跌倒擦傷膝蓋，已清潔' } }))
+      .toBe('湯圓受傷了，13:05，跌倒擦傷膝蓋，已清潔');
+  });
+  it('only illness, injury and a temperature from 37.5 are sent at once', () => {
+    expect(worthNotice('HEALTH', { condition: 'COLD' })).toBe(true);
+    expect(worthNotice('TEMPERATURE', { value_celsius: 37.5 })).toBe(true);
+    expect(worthNotice('TEMPERATURE', { value_celsius: 36.8 })).toBe(false);
+    for (const t of ['FEED', 'SLEEP_START', 'DIAPER', 'CHECK_IN', 'CHECK_OUT', 'MEDICATION']) expect(worthNotice(t, {})).toBe(false);
   });
 });
 
@@ -77,7 +80,7 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
     await prisma.$disconnect();
   });
 
-  it('queues only the important kinds, once each', async () => {
+  it('queues only the kinds that may need it, once each', async () => {
     const temp = await record('TEMPERATURE', caregiver.id, { value_celsius: 37.9 });
     const feed = await record('FEED', caregiver.id, { amount: 120 });
     expect(await queueEventNotices(prisma, [temp, feed])).toBe(1);
@@ -85,35 +88,42 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
     expect(await prisma.job.count({ where: { kind: EVENT_NOTICE_KIND, dedupe_key: { in: [`notice:${temp.id}`, `notice:${feed.id}`] } } })).toBe(1);
   });
 
-  it("the caregiver's record goes to each current parent once, not to the caregiver", async () => {
-    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 37.9, measurement_site: '耳溫' });
+  it("the caregiver's record goes to each current parent once", async () => {
+    const e = await record('HEALTH', caregiver.id, { condition: 'INJURY', description: '跌倒擦傷' });
     await queueEventNotices(prisma, [e]);
     const job = await jobFor(e.id);
-    const res = await worker.processJob(job.id);
-    expect(res.status).toBe('SUCCEEDED');
+    expect((await worker.processJob(job.id)).status).toBe('SUCCEEDED');
     expect(pushed.map((p) => p.to).sort()).toEqual([dad.line_sub, mom.line_sub].sort());
-    expect(pushed[0].alt).toContain('湯圓量了體溫');
+    expect(pushed[0].alt).toContain('湯圓受傷了');
     expect(pushed[0].key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
     expect((await worker.processJob(job.id)).status).toBe('SKIPPED');
     expect(pushed).toHaveLength(2);
   });
 
-  it("a parent's planned pickup goes to the caregiver and the other parent", async () => {
-    const e = await record('PLANNED_PICKUP', mom.id, { pickup_time: '17:30', person: '媽媽' });
+  it("a parent's record goes to the caregiver", async () => {
+    const e = await record('HEALTH', mom.id, { condition: 'COLD', description: '昨晚開始流鼻水' });
     await queueEventNotices(prisma, [e]);
     await worker.processJob((await jobFor(e.id)).id);
-    expect(pushed.map((p) => p.to).sort()).toEqual([caregiver.line_sub, dad.line_sub].sort());
+    expect(pushed.map((p) => p.to)).toEqual([caregiver.line_sub]);
+    expect(pushed[0].alt).toContain('湯圓感冒了');
+  });
+
+  it('a temperature under 37.5 waits for the evening summary', async () => {
+    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 36.7 });
+    await queueEventNotices(prisma, [e]);
+    expect(await worker.processJob((await jobFor(e.id)).id)).toEqual({ status: 'SUCCEEDED', reason: 'not for notice' });
+    expect(pushed).toEqual([]);
   });
 
   it('a record taken back before sending is not sent', async () => {
-    const e = await record('MEDICATION', caregiver.id, { name: '退燒藥' }, 'VOID');
+    const e = await record('HEALTH', caregiver.id, { condition: 'SICK' }, 'VOID');
     await queueEventNotices(prisma, [e]);
     expect(await worker.processJob((await jobFor(e.id)).id)).toEqual({ status: 'SUCCEEDED', reason: 'voided' });
     expect(pushed).toEqual([]);
   });
 
   it('a failed push is tried again for that parent only', async () => {
-    const e = await record('CHECK_OUT', caregiver.id, { person: '爸爸' });
+    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 38.4 });
     await queueEventNotices(prisma, [e]);
     const job = await jobFor(e.id);
     failFor = new Set([dad.line_sub]);
@@ -123,5 +133,25 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
     await prisma.job.update({ where: { id: job.id }, data: { next_run_at: new Date() } });
     expect((await worker.processJob(job.id)).status).toBe('SUCCEEDED');
     expect(pushed.map((p) => p.to)).toEqual([mom.line_sub, dad.line_sub]);
+  });
+
+  it('goes to the LINE group instead when the child has one', async () => {
+    const group = await prisma.lineGroup.create({ data: { channel_id: `ch-${run}`, line_group_id: `C${run}` } });
+    await prisma.lineGroupChild.create({ data: { child_id: child.id, group_id: group.id, linked_by: caregiver.id } });
+    try {
+      const e = await record('HEALTH', caregiver.id, { condition: 'FEVER' });
+      await queueEventNotices(prisma, [e]);
+      await worker.processJob((await jobFor(e.id)).id);
+      expect(pushed.map((p) => p.to)).toEqual([`C${run}`]);
+      // the account was taken out of the group: private messages again
+      await prisma.lineGroup.update({ where: { id: group.id }, data: { left_at: new Date() } });
+      pushed.length = 0;
+      const e2 = await record('HEALTH', caregiver.id, { condition: 'FEVER' });
+      await queueEventNotices(prisma, [e2]);
+      await worker.processJob((await jobFor(e2.id)).id);
+      expect(pushed.map((p) => p.to).sort()).toEqual([dad.line_sub, mom.line_sub].sort());
+    } finally {
+      await prisma.lineGroup.delete({ where: { id: group.id } });
+    }
   });
 });

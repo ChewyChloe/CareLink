@@ -17,6 +17,7 @@ const META: Record<string, Meta> = {
   HYGIENE: { label: '清潔', icon: 'shower', tone: 'tertiary' },
   TEMPERATURE: { label: '體溫', icon: 'device_thermostat', tone: 'primary' },
   MEDICATION: { label: '用藥', icon: 'medication', tone: 'error' },
+  HEALTH: { label: '身體狀況', icon: 'healing', tone: 'error' },
   ACTIVITY: { label: '活動', icon: 'toys', tone: 'success' },
   GROWTH_MEASUREMENT: { label: '生長', icon: 'straighten', tone: 'success' },
   NOTE: { label: '叮嚀', icon: 'chat', tone: 'neutral' },
@@ -34,6 +35,7 @@ const join = (...parts: unknown[]) => parts.map(str).filter(Boolean).join('，')
 const MILK: Record<string, string> = { FORMULA: '配方奶', BREAST_MILK: '母乳', OTHER: '其他' };
 const DIAPER: Record<string, string> = { WET: '尿濕', SOILED: '便便', MIXED: '尿＋便', DRY: '乾爽' };
 const MEAL_DONE: Record<string, string> = { FULL: '吃完', PARTIAL: '吃一些', REFUSED: '沒吃' };
+export const HEALTH_LABEL: Record<string, string> = { COLD: '感冒', FEVER: '發燒', SICK: '生病', INJURY: '受傷', OTHER: '其他' };
 const HYGIENE: Record<string, string> = { BATH: '洗澡', CLOTHING_CHANGE: '換衣服', HAND_WASH: '洗手', ORAL_CARE: '口腔清潔' };
 
 /** One-line description of what was recorded. Empty string when nothing beyond the type was recorded. */
@@ -58,6 +60,8 @@ export function eventSummary(type: string, payload: Record<string, any> = {}, du
       return join(p.value_celsius !== undefined ? `${p.value_celsius}°C` : '', p.measurement_site || p.site);
     case 'MEDICATION':
       return join(p.medication_name, p.dosage_text);
+    case 'HEALTH':
+      return join(HEALTH_LABEL[p.condition], p.description);
     case 'ACTIVITY':
       return join(p.title || p.activity_type, p.duration_minutes ? `${p.duration_minutes} 分鐘` : '');
     case 'GROWTH_MEASUREMENT':

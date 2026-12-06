@@ -13,6 +13,7 @@ const MAP: Record<string, { icon: CareIconName; dot: Dot }> = {
   HYGIENE: { icon: 'diaper', dot: 'blue' },
   TEMPERATURE: { icon: 'temperature', dot: 'orange' },
   MEDICATION: { icon: 'medicine', dot: 'orange' },
+  HEALTH: { icon: 'medicine', dot: 'orange' },
   ACTIVITY: { icon: 'activity', dot: 'yellow' },
   GROWTH_MEASUREMENT: { icon: 'growth', dot: 'yellow' },
   NOTE: { icon: 'message', dot: 'yellow' },
@@ -35,5 +36,5 @@ export const DOT_CLASS: Record<Dot, string> = {
 export const CATEGORY_STICKER: Record<string, CareIconName> = {
   FEED: 'milk', SLEEP: 'sleep', DIAPER: 'diaper', MEAL: 'baby-food', TEMPERATURE: 'temperature',
   PICKUP: 'pickup', MEDICATION: 'medicine', ACTIVITY: 'activity', GROWTH_MEASUREMENT: 'growth',
-  BOWEL_MOVEMENT: 'diaper', HYGIENE: 'diaper', NOTE: 'message',
+  BOWEL_MOVEMENT: 'diaper', HYGIENE: 'diaper', NOTE: 'message', HEALTH: 'medicine',
 };

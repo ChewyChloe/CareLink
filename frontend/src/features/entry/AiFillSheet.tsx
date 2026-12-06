@@ -18,7 +18,7 @@ export interface AiFillResult { transcript: string; entries: FilledEntry[]; manu
 /** Kinds the AI does not fill in, mapped to the entry form that records them. */
 export const MANUAL_CATEGORY: Record<string, string> = {
   DIAPER: 'DIAPER', TEMPERATURE: 'TEMPERATURE', MEDICATION: 'MEDICATION', BOWEL_MOVEMENT: 'BOWEL_MOVEMENT',
-  ACTIVITY: 'ACTIVITY', HYGIENE: 'HYGIENE', GROWTH: 'GROWTH_MEASUREMENT', GROWTH_MEASUREMENT: 'GROWTH_MEASUREMENT', NOTE: 'NOTE',
+  ACTIVITY: 'ACTIVITY', HYGIENE: 'HYGIENE', GROWTH: 'GROWTH_MEASUREMENT', GROWTH_MEASUREMENT: 'GROWTH_MEASUREMENT', NOTE: 'NOTE', HEALTH: 'HEALTH',
 };
 
 interface Row extends FilledEntry { keep: boolean; time: string; amount: string; description: string }

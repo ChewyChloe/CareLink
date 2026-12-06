@@ -1,22 +1,21 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
-import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
 import { buildEventNoticeBubble, eventNoticeAltText } from '../line/flex/event-notice-flex.builder';
-import { EVENT_NOTICE_KIND } from '../notifications/event-notice';
+import { EVENT_NOTICE_KIND, worthNotice } from '../notifications/event-notice';
+import { noticeTargets, pushToTargets } from '../notifications/notice-delivery';
 import { taipeiDate, taipeiTime } from '../daily-summary/day-digest';
 import { publicAssetBase } from './daily-summary.worker';
 
 const MAX_ATTEMPTS = 5;
-const PARENT_ROLES = ['GUARDIAN', 'CO_PARENT'];
 /** A notice that could not go out within this time is no longer news: drop it. */
 const STALE_AFTER_MS = 6 * 3600_000;
 
 /**
- * EVENT_NOTICE jobs: tell the parents about one important record as soon as it is saved.
- * Who to tell is decided when sending, so a parent added or removed in between is respected.
- * Each person is told once: the job remembers who has been sent the card, and LINE's retry key
- * stops a double send when a push succeeded but the reply was lost.
+ * EVENT_NOTICE jobs: tell the other side about an illness, injury or fever record as soon as it
+ * is saved. Who to tell is decided when sending, so a parent added or removed in between is
+ * respected. Each target is told once: the job remembers where the card went, and LINE's retry
+ * key stops a double send when a push succeeded but the reply was lost.
  */
 @Injectable()
 export class EventNoticeWorker implements OnModuleInit, OnModuleDestroy {
@@ -67,32 +66,29 @@ export class EventNoticeWorker implements OnModuleInit, OnModuleDestroy {
     if (!event || !rev) return this.finish(jobId, 'DEAD', 'EVENT_NOT_FOUND');
     // Taken back before it went out: nothing to tell.
     if (rev.action === 'VOID') return this.finish(jobId, 'SUCCEEDED', 'voided');
+    if (!worthNotice(event.event_type, rev.payload as any)) return this.finish(jobId, 'SUCCEEDED', 'not for notice');
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
-    const recipients = await this.recipients(event.child_id, event.created_by, event.event_type, now);
-    const authorRole = await this.prisma.accessGrant.findFirst({
-      where: { user_id: event.created_by, child_id: event.child_id }, select: { role: true }, orderBy: { created_at: 'desc' },
+    // Whoever recorded it, the other side hears about it: the group if the child has one.
+    const authorIsCaregiver = Boolean(await this.prisma.accessGrant.count({
+      where: { user_id: event.created_by, child_id: event.child_id, role: 'CAREGIVER', revoked_at: null },
+    }));
+    const targets = await noticeTargets(this.prisma, event.child_id, {
+      audience: authorIsCaregiver ? 'PARENTS' : 'CAREGIVERS', excludeUserId: event.created_by,
+      // The last try goes to each person, in case the group cannot be reached.
+      preferGroup: job.attempts < MAX_ATTEMPTS, now,
     });
     const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
-    const date = taipeiDate(rev.occurred_at);
     const input = {
       childAlias: event.child.display_alias || '寶寶',
       eventType: event.event_type,
       time: taipeiTime(rev.occurred_at),
       payload: (rev.payload || {}) as Record<string, any>,
-      recordedBy: authorRole?.role === 'CAREGIVER' ? '保母' : '家長',
-      appUrl: liffId ? `https://liff.line.me/${liffId}/timeline?child_id=${event.child_id}&date=${date}` : null,
+      recordedBy: authorIsCaregiver ? '保母' : '家長',
+      appUrl: liffId ? `https://liff.line.me/${liffId}/timeline?child_id=${event.child_id}&date=${taipeiDate(rev.occurred_at)}` : null,
       assetBase: publicAssetBase(),
     };
-    const bubble = buildEventNoticeBubble(input);
-    const alt = eventNoticeAltText(input);
-
-    let failed = false;
-    for (const r of recipients) {
-      if (sent.has(r.id)) continue;
-      const ok = await this.line.pushFlexMessage(r.line_sub, alt, bubble, retryKey(`${event.id}:${r.id}`));
-      if (ok) sent.add(r.id); else failed = true;
-    }
+    const failed = await pushToTargets(this.line, targets, eventNoticeAltText(input), buildEventNoticeBubble(input), sent, event.id);
     const sentTo = [...sent];
     if (!failed) {
       await this.prisma.job.update({ where: { id: jobId }, data: { status: 'SUCCEEDED', lease_until: null, last_error_code: null, payload_refs: { ...refs, sent: sentTo } } });
@@ -109,40 +105,9 @@ export class EventNoticeWorker implements OnModuleInit, OnModuleDestroy {
     return { status: 'RETRY', reason: 'LINE_PUSH_FAILED', sentTo };
   }
 
-  /**
-   * The child's parents, except whoever recorded it. A pickup a parent planned also goes to
-   * the caregiver, who has to have the child ready.
-   */
-  private async recipients(childId: string, authorId: string, eventType: string, now: Date) {
-    const roles = eventType === 'PLANNED_PICKUP' ? [...PARENT_ROLES, 'CAREGIVER'] : PARENT_ROLES;
-    const grants = await this.prisma.accessGrant.findMany({
-      where: {
-        child_id: childId, role: { in: roles }, revoked_at: null, user_id: { not: authorId },
-        starts_at: { lte: now }, OR: [{ ends_at: null }, { ends_at: { gt: now } }],
-      },
-      select: { user_id: true, role: true },
-    });
-    const authorIsCaregiver = Boolean(await this.prisma.accessGrant.count({
-      where: { user_id: authorId, child_id: childId, role: 'CAREGIVER', revoked_at: null },
-    }));
-    // A pickup the caregiver noted down is for the parents only.
-    const wanted = grants.filter((g) => g.role !== 'CAREGIVER' || !authorIsCaregiver).map((g) => g.user_id);
-    if (!wanted.length) return [];
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: [...new Set(wanted)] }, status: 'ACTIVE', line_sub: { not: '' } },
-      select: { id: true, line_sub: true },
-    });
-    return users.filter((u) => u.line_sub);
-  }
-
   private async finish(jobId: string, status: 'SUCCEEDED' | 'DEAD', reason?: string) {
     await this.prisma.job.update({ where: { id: jobId }, data: { status, lease_until: null, last_error_code: status === 'DEAD' ? reason : null } });
     return { status, reason };
   }
 }
 
-/** LINE's retry key must be a UUID; a stable one per event and person. */
-function retryKey(seed: string) {
-  const h = crypto.createHash('sha256').update(`notice:${seed}`).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}

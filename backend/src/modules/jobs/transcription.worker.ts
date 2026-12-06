@@ -78,7 +78,8 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
     const refs = (job.payload_refs || {}) as Record<string, any>;
     const lineUserId: string | undefined = refs.lineUserId;
-    const tell = (text: string) => (lineUserId && this.line ? this.line.pushTextMessage(lineUserId, text, uuidFor(`${jobId}:${text.length}`)) : Promise.resolve(false));
+    // In a group nothing is posted back: everyone heard the voice note already.
+    const tell = (text: string) => (lineUserId && this.line && !refs.groupId ? this.line.pushTextMessage(lineUserId, text, uuidFor(`${jobId}:${text.length}`)) : Promise.resolve(false));
 
     const source = refs.sourceMessageId ? await this.prisma.sourceMessage.findUnique({ where: { id: refs.sourceMessageId } }) : null;
     if (!source) return this.finish(jobId, 'DEAD', 'SOURCE_MESSAGE_NOT_FOUND');

@@ -137,6 +137,16 @@ export const CATEGORIES: EntryCategory[] = [
     summary: (s) => count(s.medication_count),
   },
   {
+    key: 'HEALTH', label: '身體狀況', hint: '感冒、生病、受傷',
+    fields: [
+      { kind: 'choice', key: 'condition', label: '狀況', columns: 4, options: [{ value: 'COLD', label: '感冒' }, { value: 'FEVER', label: '發燒' }, { value: 'SICK', label: '生病' }, { value: 'INJURY', label: '受傷' }] },
+      { kind: 'textarea', key: 'description', label: '說明', placeholder: '例：下午跌倒，膝蓋擦傷，已清潔', required: true },
+    ],
+    defaults: { condition: 'COLD', description: '' },
+    eventType: () => 'HEALTH',
+    payload: (v) => ({ condition: v.condition, description: v.description.trim() }),
+  },
+  {
     key: 'HYGIENE', label: '清潔', hint: '洗澡、換衣', note: true,
     fields: [{ kind: 'choice', key: 'type', label: '項目', options: [{ value: 'BATH', label: '洗澡' }, { value: 'CLOTHING_CHANGE', label: '換衣服' }, { value: 'HAND_WASH', label: '洗手' }, { value: 'ORAL_CARE', label: '口腔清潔' }, { value: 'OTHER', label: '其他' }] }],
     defaults: { type: 'CLOTHING_CHANGE' },

@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
 import { FlexMessageBuilder } from '../line/flex/flex-message.builder';
 import { CommerceLinkResolver } from '../handoff/commerce-link.resolver';
+import { childGroup } from '../notifications/notice-delivery';
 
 /** If the item still has not reached the caregiver, remind again every 3 days, at most 3 times. */
 export const FOLLOW_UP_DAYS = 3;
@@ -168,14 +169,15 @@ export class SupplyReminderWorker implements OnModuleInit, OnModuleDestroy {
       return { status: 'SKIPPED', reason: 'due_at has not arrived yet' };
     }
 
-    // 6. Resolve guardian LINE identity
-    const guardianLineSub = task.assignee?.line_sub || payloadRefs.guardianLineSub;
+    // 6. The child's LINE group if it has one, otherwise the parent asked to bring it.
+    const group = task.relationship?.child_id ? await childGroup(this.prisma, task.relationship.child_id) : null;
+    const guardianLineSub = group?.line_group_id || task.assignee?.line_sub || payloadRefs.guardianLineSub;
     if (!guardianLineSub) {
       await this.markJobDead(jobId, 'GUARDIAN_LINE_SUB_MISSING');
       return { status: 'DEAD', reason: 'Guardian has no LINE identity' };
     }
 
-    if (task.assignee?.status !== 'ACTIVE') {
+    if (!group && task.assignee?.status !== 'ACTIVE') {
       await this.markJobDead(jobId, 'GUARDIAN_INACTIVE');
       return { status: 'DEAD', reason: 'Guardian user is not active' };
     }
