@@ -317,7 +317,6 @@ const DaySheet: React.FC<{
                 ))}
               </div>
               {c.absence && <Button variant="ghost" disabled={busy} onClick={() => onLeave(c.date, null)}>取消請假</Button>}
-              <p className="text-[13px] text-ink-2">有醫院收據的病假才算退費。</p>
             </div>
           )}
           <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-ink underline underline-offset-2">看這天的日誌</Link>
