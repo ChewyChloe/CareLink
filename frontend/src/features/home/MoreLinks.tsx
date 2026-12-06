@@ -8,6 +8,7 @@ interface Item { to: string; label: string; hint: string; icon: CareIconName; on
 export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string; onAddChild?: () => void }> = ({ showInvitations, childQuery = '', onAddChild }) => {
   const navigate = useNavigate();
   const items: Item[] = [
+    { to: `/arrangements${childQuery}`, label: '臨托・延托・夜托', hint: '先跟對方說好，對方在 LINE 上就能回覆', icon: 'calendar' },
     { to: `/calendar${childQuery}`, label: '月曆與月報', hint: '每天記了什麼、這個月的成長', icon: 'calendar' },
     ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給家長，核對後啟用', icon: 'profile' as CareIconName }] : []),
     ...(showInvitations ? [{ to: '/line-group', label: 'LINE 群組', hint: '提醒發到家長和保母的群組', icon: 'message' as CareIconName }] : []),

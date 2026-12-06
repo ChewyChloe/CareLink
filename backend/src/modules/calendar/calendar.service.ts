@@ -62,6 +62,15 @@ export class CalendarService {
   }
 
   /** The caregiver looking after a child now (the first, if there were ever several). */
+  /** Only people caring for the child (either side) may see that child's caregiver's days off. */
+  async assertCanSee(userId: string, childId: string) {
+    const now = new Date();
+    const n = await this.prisma.accessGrant.count({
+      where: { user_id: userId, child_id: childId, revoked_at: null, starts_at: { lte: now }, OR: [{ ends_at: null }, { ends_at: { gt: now } }] },
+    });
+    if (!n) throw new ForbiddenException('沒有這個孩子的照護權限');
+  }
+
   async caregiverOf(childId: string): Promise<string | null> {
     const now = new Date();
     const g = await this.prisma.accessGrant.findFirst({

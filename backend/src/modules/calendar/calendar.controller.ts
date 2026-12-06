@@ -30,6 +30,7 @@ export class CalendarController {
    */
   @Get('days')
   async days(@CurrentUser() user: AuthenticatedUser, @Query('from') from: string, @Query('to') to: string, @Query('child_id') childId?: string) {
+    if (childId) await this.calendar.assertCanSee(user.id, childId);
     const caregiver = childId ? await this.calendar.caregiverOf(childId) : user.id;
     return this.calendar.days(caregiver, from, to);
   }

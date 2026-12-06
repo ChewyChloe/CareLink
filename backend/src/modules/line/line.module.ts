@@ -8,9 +8,10 @@ import { LineMessagingService } from './line-messaging.service';
 import { CareModule } from '../care/care.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { HandoffModule } from '../handoff/handoff.module';
+import { ArrangementsModule } from '../arrangements/arrangements.module';
 
 @Module({
-  imports: [CareModule, forwardRef(() => JobsModule), forwardRef(() => HandoffModule)],
+  imports: [CareModule, ArrangementsModule, forwardRef(() => JobsModule), forwardRef(() => HandoffModule)],
   controllers: [LineWebhookController],
   providers: [
     LineWebhookService,

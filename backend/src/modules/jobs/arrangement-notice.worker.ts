@@ -3,10 +3,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
 import { buildArrangementFlex } from '../line/flex/arrangement-flex.builder';
 import { describeArrangement, KIND_LABEL, ROLE_LABEL } from '../arrangements/arrangement-text';
+import { Audience, noticeTargets, NoticeTarget, pushToTargets } from '../notifications/notice-delivery';
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 5;
 
-/** Delivers ARRANGEMENT_NOTICE jobs: one LINE push per recipient, retried with backoff. */
+/**
+ * Delivers ARRANGEMENT_NOTICE jobs. A request or a cancellation goes to the other side; an answer
+ * goes back to the side that asked. The child's LINE group gets one card if there is a group,
+ * otherwise each person gets a private message. The last attempt skips the group, in case the
+ * group is what fails.
+ */
 @Injectable()
 export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ArrangementNoticeWorker.name);
@@ -59,38 +65,58 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
-    const refs = (job.payload_refs || {}) as { arrangementId?: string; event?: any; recipientUserId?: string };
+    const refs = (job.payload_refs || {}) as { arrangementId?: string; event?: any; recipientUserId?: string; actorUserId?: string; sent?: string[] };
 
     const a = refs.arrangementId ? await this.prisma.careArrangement.findUnique({ where: { id: refs.arrangementId }, include: { child: { select: { display_alias: true } } } }) : null;
-    if (!a || !refs.recipientUserId) return this.finish(jobId, 'DEAD', 'ARRANGEMENT_OR_RECIPIENT_MISSING');
+    if (!a) return this.finish(jobId, 'DEAD', 'ARRANGEMENT_MISSING');
     // A request that was already answered or withdrawn needs no "please answer" push any more.
     if (refs.event === 'REQUESTED' && a.status !== 'PENDING') return this.finish(jobId, 'SUCCEEDED', `already ${a.status}`);
 
-    const recipient = await this.prisma.user.findUnique({ where: { id: refs.recipientUserId }, select: { line_sub: true, status: true } });
-    if (!recipient?.line_sub || recipient.status !== 'ACTIVE') return this.finish(jobId, 'DEAD', 'RECIPIENT_UNAVAILABLE');
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
+
+    const asked = a.requested_role === 'GUARDIAN' ? 'PARENTS' : 'CAREGIVERS';
+    const other: Audience = asked === 'PARENTS' ? 'CAREGIVERS' : 'PARENTS';
+    const isAnswer = refs.event === 'ACCEPTED' || refs.event === 'DECLINED';
+    let targets: NoticeTarget[];
+    if (refs.recipientUserId) {
+      // Jobs queued before notices went to groups name one person.
+      const u = await this.prisma.user.findUnique({ where: { id: refs.recipientUserId }, select: { line_sub: true, status: true } });
+      targets = u?.line_sub && u.status === 'ACTIVE' ? [{ key: refs.recipientUserId, to: u.line_sub }] : [];
+    } else {
+      targets = await noticeTargets(this.prisma, a.child_id, {
+        audience: isAnswer ? asked : other,
+        excludeUserId: refs.actorUserId,
+        preferGroup: job.attempts < MAX_ATTEMPTS,
+      });
+    }
+    if (!targets.length) return this.finish(jobId, 'SUCCEEDED', 'no one to tell');
 
     const careDate = a.care_date.toISOString().slice(0, 10);
     const kindLabel = KIND_LABEL[a.kind as keyof typeof KIND_LABEL] || '托育';
     const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
-    const appUrl = liffId ? `https://liff.line.me/${liffId}/children?child_id=${a.child_id}` : null;
+    const appUrl = liffId ? `https://liff.line.me/${liffId}/arrangements?child_id=${a.child_id}` : null;
     const summary = describeArrangement({ ...a, care_date: careDate });
+    const actorRole = isAnswer ? (a.requested_role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN') : a.requested_role;
     const flex = buildArrangementFlex({
       event: refs.event,
       childAlias: a.child?.display_alias || '寶寶',
       kindLabel,
-      whoLabel: ROLE_LABEL[a.requested_role] || '對方',
+      whoLabel: ROLE_LABEL[actorRole] || '對方',
       summary,
       note: a.note,
-      responseNote: refs.event === 'ACCEPTED' || refs.event === 'DECLINED' ? a.response_note : null,
+      responseNote: isAnswer ? a.response_note : null,
       appUrl,
+      reply: refs.event === 'REQUESTED' ? { id: a.id, version: a.lock_version } : null,
     });
-    const ok = await this.line.pushFlexMessage(recipient.line_sub, `CareLink ${kindLabel}：${summary}`, flex, jobId);
+    const sent = new Set<string>(refs.sent || []);
+    const failed = await pushToTargets(this.line, targets, `${a.child?.display_alias || '寶寶'}・${kindLabel}：${summary}`, flex, sent, `arrangement:${a.id}:${refs.event}`);
+    const ok = !failed;
+    if (sent.size) await this.prisma.job.update({ where: { id: jobId }, data: { payload_refs: { ...refs, sent: [...sent] } } });
     if (ok) return this.finish(jobId, 'SUCCEEDED');
     if (job.attempts >= MAX_ATTEMPTS) return this.finish(jobId, 'DEAD', 'MAX_RETRIES_EXCEEDED');
     await this.prisma.job.update({
       where: { id: jobId },
-      data: { status: 'RETRY', lease_until: null, next_run_at: new Date(Date.now() + job.attempts * 5000), last_error_code: 'LINE_PUSH_FAILED' },
+      data: { status: 'RETRY', lease_until: null, next_run_at: new Date(Date.now() + job.attempts * 30_000), last_error_code: 'LINE_PUSH_FAILED' },
     });
     return { status: 'RETRY' };
   }

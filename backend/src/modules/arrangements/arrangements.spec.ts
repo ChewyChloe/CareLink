@@ -22,6 +22,14 @@ describe('describeArrangement', () => {
     expect(json).toContain('家長想安排延托');
     expect(json).not.toMatch(/NT\$|元|\$/);
   });
+  it('a request carries 可以 / 這次沒辦法 buttons that answer in LINE; an answer card does not', () => {
+    const ask = JSON.stringify(buildArrangementFlex({ event: 'REQUESTED', childAlias: '湯圓', kindLabel: '臨托', whoLabel: '保母', summary: '12/7 臨托', reply: { id: 'a1', version: 2 } }));
+    expect(ask).toContain('action=arrangement_reply&id=a1&decision=ACCEPT&v=2');
+    expect(ask).toContain('這次沒辦法');
+    const answer = JSON.stringify(buildArrangementFlex({ event: 'ACCEPTED', childAlias: '湯圓', kindLabel: '臨托', whoLabel: '家長', summary: '12/7 臨托' }));
+    expect(answer).toContain('家長答應了臨托');
+    expect(answer).not.toContain('postback');
+  });
 });
 
 describe('ArrangementsService (live PostgreSQL)', () => {
@@ -36,6 +44,13 @@ describe('ArrangementsService (live PostgreSQL)', () => {
 
   const jobsFor = (arrangementId: string) =>
     prisma.job.findMany({ where: { kind: 'ARRANGEMENT_NOTICE', dedupe_key: { startsWith: `arrangement:${arrangementId}:` } } });
+  /** Runs the notice jobs for one change and returns who got a push. */
+  const deliver = async (arrangementId: string, event: string) => {
+    pushes.length = 0;
+    for (const j of (await jobsFor(arrangementId)).filter((x) => (x.payload_refs as any).event === event)) await worker.processJob(j.id);
+    return pushes.map((p) => p.to).sort();
+  };
+  const sub = (k: string) => `arr-${run}-${k}`;
 
   beforeAll(async () => {
     await prisma.$connect();
@@ -68,11 +83,11 @@ describe('ArrangementsService (live PostgreSQL)', () => {
     expect(a).toMatchObject({ status: 'PENDING', requested_role: 'GUARDIAN', requested_by_me: true, can_respond: false, can_cancel: true });
     expect(a.summary).toContain('延托，19:00 接');
     const jobs = await jobsFor(a.id);
-    expect(jobs.map((j) => (j.payload_refs as any).recipientUserId)).toEqual([ids.caregiver]);
+    expect(jobs).toHaveLength(1);
 
     pushes.length = 0;
     for (const j of jobs) await worker.processJob(j.id);
-    expect(pushes).toEqual([{ to: `arr-${run}-caregiver`, alt: expect.stringContaining('延托') }]);
+    expect(pushes).toEqual([{ to: sub('caregiver'), alt: expect.stringContaining('延托') }]);
     // a second run never pushes twice
     for (const j of jobs) expect((await worker.processJob(j.id)).status).toBe('SKIPPED');
     expect(pushes).toHaveLength(1);
@@ -87,14 +102,14 @@ describe('ArrangementsService (live PostgreSQL)', () => {
     const r = await service.respond(ids.caregiver, a.id, 'ACCEPT', '沒問題');
     expect(r.status).toBe('ACCEPTED');
     await expect(service.respond(ids.caregiver, a.id, 'DECLINE', undefined)).rejects.toThrow('已經回覆過');
-    const accepted = (await jobsFor(a.id)).filter((j) => (j.payload_refs as any).event === 'ACCEPTED');
-    expect(accepted.map((j) => (j.payload_refs as any).recipientUserId)).toEqual([ids.guardian]);
+    // the answer goes back to the parents' side
+    expect(await deliver(a.id, 'ACCEPTED')).toEqual([sub('guardian'), sub('guardian2')].sort());
   });
 
   it('a caregiver can ask too; both parents are reminded; cancelling tells them again', async () => {
     const a = await service.create(ids.caregiver, ids.child, { care_date: shift(today, 1), kind: 'TEMP', start_time: '09:00', end_time: '15:00' });
     const req = (await jobsFor(a.id)).filter((j) => (j.payload_refs as any).event === 'REQUESTED');
-    expect(req.map((j) => (j.payload_refs as any).recipientUserId).sort()).toEqual([ids.guardian, ids.guardian2].sort());
+    expect(req).toHaveLength(1);
     await expect(service.cancel(ids.guardian, a.id)).rejects.toThrow('只有提出的人可以取消');
     const c = await service.cancel(ids.caregiver, a.id);
     expect(c.status).toBe('CANCELLED');
@@ -102,8 +117,25 @@ describe('ArrangementsService (live PostgreSQL)', () => {
     pushes.length = 0;
     for (const j of req) expect((await worker.processJob(j.id)).status).toBe('SUCCEEDED');
     expect(pushes.filter((p) => p.alt.includes('臨托'))).toHaveLength(0);
-    const cancelled = (await jobsFor(a.id)).filter((j) => (j.payload_refs as any).event === 'CANCELLED');
-    expect(cancelled).toHaveLength(2);
+    expect(await deliver(a.id, 'CANCELLED')).toEqual([sub('guardian'), sub('guardian2')].sort());
+  });
+
+  it('with a LINE group, each change is one card in the group; the last try goes to people instead', async () => {
+    const group = await prisma.lineGroup.create({ data: { channel_id: `ch-${run}`, line_group_id: `Carr${run}` } });
+    await prisma.lineGroupChild.create({ data: { child_id: ids.child, group_id: group.id, linked_by: ids.caregiver } });
+    try {
+      const a = await service.create(ids.guardian, ids.child, { care_date: shift(today, 2), kind: 'TEMP', start_time: '08:00', end_time: '17:00' });
+      expect(await deliver(a.id, 'REQUESTED')).toEqual([`Carr${run}`]);
+      await service.respond(ids.caregiver, a.id, 'DECLINE', '那天要回診');
+      const [job] = (await jobsFor(a.id)).filter((x) => (x.payload_refs as any).event === 'DECLINED');
+      await prisma.job.update({ where: { id: job.id }, data: { attempts: 4 } });
+      pushes.length = 0;
+      await worker.processJob(job.id);
+      expect(pushes.map((p) => p.to).sort()).toEqual([sub('guardian'), sub('guardian2')].sort());
+    } finally {
+      await prisma.lineGroupChild.deleteMany({ where: { group_id: group.id } });
+      await prisma.lineGroup.delete({ where: { id: group.id } });
+    }
   });
 
   it('rejects past dates, missing pickup time and people without access', async () => {

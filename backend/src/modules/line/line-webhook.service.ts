@@ -1,3 +1,4 @@
+import { ArrangementsService } from '../arrangements/arrangements.service';
 import { Injectable, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -54,6 +55,7 @@ export class LineWebhookService {
     @Optional() private readonly lineMessagingService?: LineMessagingService,
     @Optional() @Inject(forwardRef(() => ExtractionWorker)) private readonly extractionWorker?: ExtractionWorker,
     @Optional() private readonly supplyReminderService?: SupplyReminderService,
+    @Optional() private readonly arrangements?: ArrangementsService,
   ) {}
 
   /**
@@ -394,6 +396,34 @@ export class LineWebhookService {
   }
 
   /**
+   * 可以 / 這次沒辦法 tapped on a 托育安排 card. The answer card that follows goes to the side that
+   * asked (or the group), so a private chat only gets a short line back; problems are always said.
+   */
+  private async answerArrangement(event: LineWebhookEvent, receiptId: string, userId: string, params: URLSearchParams): Promise<WebhookProcessResult> {
+    const id = params.get('id');
+    const decision = params.get('decision');
+    const version = Number(params.get('v')) || undefined;
+    const done = (status: any, error?: string): WebhookProcessResult => ({ eventId: event.webhookEventId, eventType: 'postback', status, receiptId, ...(error ? { error } : {}) });
+    if (!id || (decision !== 'ACCEPT' && decision !== 'DECLINE') || !this.arrangements) return done('postback_received');
+    const say = async (text: string) => {
+      if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, text).catch(() => undefined);
+    };
+    try {
+      const a = await this.arrangements.respond(userId, id, decision, undefined, version);
+      if (event.source?.type !== 'group') await say(decision === 'ACCEPT' ? `已回覆可以：${a.summary}` : `已回覆這次沒辦法：${a.summary}`);
+      return done('confirmed');
+    } catch (err: any) {
+      const status = err?.status;
+      const text = status === 403 ? (String(err.message).includes('另一方') ? '這是你提出的安排，要等對方回覆喔' : '你沒有這個孩子的照護權限')
+        : status === 409 ? '這筆安排已經回覆過、取消，或剛被更新了，請打開 CareLink 看最新狀態'
+        : status === 404 ? '找不到這筆安排，可能已經取消了'
+        : '現在沒辦法回覆，請打開 CareLink 再試一次';
+      await say(text);
+      return done('postback_failed', err?.message);
+    }
+  }
+
+  /**
    * Handles postback events (e.g. from LINE Flex confirmation cards).
    * Validates user identity and delegates to DraftService for atomic confirmation/cancellation.
    */
@@ -415,6 +445,7 @@ export class LineWebhookService {
       'confirm_supply_draft',
       'cancel_supply_draft',
       'quick_record',
+      'arrangement_reply',
     ];
     if (!action || !knownActions.includes(action)) {
       return {
@@ -477,6 +508,8 @@ export class LineWebhookService {
         receiptId,
       };
     }
+
+    if (action === 'arrangement_reply') return this.answerArrangement(event, receiptId, user.id, params);
 
     if (action === 'confirm_supply_draft') {
       const supplyDraftId = params.get('id');

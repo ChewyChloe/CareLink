@@ -35,28 +35,22 @@ export class ArrangementsService {
     return grant;
   }
 
-  /** Active users on the given side of this child, other than `exceptUserId`. */
-  private async sideUsers(tx: Prisma.TransactionClient, childId: string, role: string, exceptUserId: string) {
-    const grants = await tx.accessGrant.findMany({
-      where: { child_id: childId, role, revoked_at: null, user_id: { not: exceptUserId }, OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }] },
-      select: { user_id: true },
+  /**
+   * One notice job per change. The worker decides where it goes: the child's LINE group if there is
+   * one, otherwise each person on the receiving side (not the one who made the change).
+   */
+  private async queueNotice(tx: Prisma.TransactionClient, arrangementId: string, event: NoticeEvent, actorUserId: string) {
+    await tx.job.createMany({
+      data: [{
+        kind: 'ARRANGEMENT_NOTICE',
+        dedupe_key: `arrangement:${arrangementId}:${event}`,
+        payload_refs: { arrangementId, event, actorUserId },
+        status: 'READY',
+        attempts: 0,
+        next_run_at: new Date(),
+      }],
+      skipDuplicates: true,
     });
-    return [...new Set(grants.map((g) => g.user_id))];
-  }
-
-  private async queueNotices(tx: Prisma.TransactionClient, arrangementId: string, event: NoticeEvent, recipients: string[]) {
-    for (const userId of recipients) {
-      await tx.job.create({
-        data: {
-          kind: 'ARRANGEMENT_NOTICE',
-          dedupe_key: `arrangement:${arrangementId}:${event}:${userId}`,
-          payload_refs: { arrangementId, event, recipientUserId: userId },
-          status: 'READY',
-          attempts: 0,
-          next_run_at: new Date(),
-        },
-      });
-    }
   }
 
   private view(a: any, userId: string, myRole: string) {
@@ -109,8 +103,7 @@ export class ArrangementsService {
           requested_role: grant.role,
         },
       });
-      const other = grant.role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN';
-      await this.queueNotices(tx, a.id, 'REQUESTED', await this.sideUsers(tx, childId, other, userId));
+      await this.queueNotice(tx, a.id, 'REQUESTED', userId);
       return a;
     });
     return this.view(created, userId, grant.role);
@@ -141,7 +134,7 @@ export class ArrangementsService {
         data: { status, responded_by: userId, responded_at: new Date(), response_note: note?.trim() || null, lock_version: { increment: 1 } },
       });
       if (res.count !== 1) throw new ConflictException('這筆安排剛被更新，請重新整理');
-      await this.queueNotices(tx, id, status, [a.requested_by]);
+      await this.queueNotice(tx, id, status, userId);
       return tx.careArrangement.findUniqueOrThrow({ where: { id } });
     });
     return this.view(updated, userId, grant.role);
@@ -156,8 +149,7 @@ export class ArrangementsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const res = await tx.careArrangement.updateMany({ where: { id, status: a.status }, data: { status: 'CANCELLED', lock_version: { increment: 1 } } });
       if (res.count !== 1) throw new ConflictException('這筆安排剛被更新，請重新整理');
-      const other = grant.role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN';
-      await this.queueNotices(tx, id, 'CANCELLED', await this.sideUsers(tx, a.child_id, other, userId));
+      await this.queueNotice(tx, id, 'CANCELLED', userId);
       return tx.careArrangement.findUniqueOrThrow({ where: { id } });
     });
     return this.view(updated, userId, grant.role);

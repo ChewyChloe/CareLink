@@ -5,6 +5,7 @@ import { LineWebhookService } from '../line/line-webhook.service';
 import { AiService } from '../ai/ai.service';
 import { DraftService } from '../care/draft.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
+import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
 import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
 
 describe('parseLinkText', () => {
@@ -33,6 +34,8 @@ describe('LINE groups (live PostgreSQL)', () => {
   };
   const webhook = new LineWebhookService(prisma, encryption, config, undefined, line);
   const groups = new LineGroupsService(prisma);
+  const arrangements = new ArrangementsService(prisma);
+  const answering = new LineWebhookService(prisma, encryption, config, undefined, line, undefined, undefined, arrangements);
   const extraction = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, line, config, new DraftService(prisma));
   let caregiver: any, mom: any, auntie: any, big: any, small: any, other: any;
   const users: string[] = [];
@@ -146,5 +149,34 @@ describe('LINE groups (live PostgreSQL)', () => {
   it('when the account leaves the group, notices go back to private messages', async () => {
     await webhook.handleWebhook({ destination: channel, events: [event('leave', null)] } as any, channel);
     expect((await groups.status(caregiver.id, big.id)).linked).toBe(false);
+  });
+
+  it('answers a 托育安排 from the 可以 / 這次沒辦法 buttons, in the group or in private', async () => {
+    const tap = (from: any, data: string, source: 'group' | 'user' = 'group') => answering.handleWebhook({ destination: channel, events: [{
+      ...event('postback', from, { postback: { data } }),
+      ...(source === 'user' ? { source: { type: 'user', userId: from.line_sub } } : {}),
+    }] } as any, channel);
+    const a = await arrangements.create(caregiver.id, big.id, { care_date: taipeiToday(), kind: 'OVERTIME', end_time: '19:00' });
+    const b = await arrangements.create(caregiver.id, big.id, { care_date: taipeiToday(), kind: 'OVERTIME', end_time: '20:00' });
+    try {
+      // the one who asked cannot answer
+      expect((await tap(caregiver, `action=arrangement_reply&id=${a.id}&decision=ACCEPT&v=1`))[0].status).toBe('postback_failed');
+      expect(replies).toEqual(['這是你提出的安排，要等對方回覆喔']);
+      // in the group: answered quietly, the answer card that follows says it
+      replies.length = 0;
+      expect((await tap(mom, `action=arrangement_reply&id=${a.id}&decision=ACCEPT&v=1`))[0].status).toBe('confirmed');
+      expect(replies).toEqual([]);
+      expect((await prisma.careArrangement.findUnique({ where: { id: a.id } }))!.status).toBe('ACCEPTED');
+      // tapping again on the old card
+      expect((await tap(mom, `action=arrangement_reply&id=${a.id}&decision=DECLINE&v=1`))[0].status).toBe('postback_failed');
+      expect(replies[0]).toContain('已經回覆過');
+      // in a private chat a short line comes back
+      replies.length = 0;
+      expect((await tap(mom, `action=arrangement_reply&id=${b.id}&decision=DECLINE&v=1`, 'user'))[0].status).toBe('confirmed');
+      expect(replies).toEqual(['已回覆這次沒辦法：' + b.summary]);
+    } finally {
+      await prisma.job.deleteMany({ where: { dedupe_key: { in: [a.id, b.id].flatMap((id) => ['REQUESTED', 'ACCEPTED', 'DECLINED'].map((e) => `arrangement:${id}:${e}`)) } } });
+      await prisma.careArrangement.deleteMany({ where: { id: { in: [a.id, b.id] } } });
+    }
   });
 });
