@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button, CareIcon, ChildTabs, ChoiceChips, EmptyState, ErrorState, InlineAlert, LoadingState, Page, TextInput, useToast } from '../components/ui';
 import { api } from '../lib/api';
+import { ContractPhotos } from '../features/photos/ContractPhotos';
 import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { PlanResponse, RatePlan, Template, TempCareRates, WEEKDAY_LABEL } from '../features/billing/types';
@@ -49,6 +50,8 @@ export function RatePlanPage() {
   const [plan, setPlan] = useState<RatePlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Contract photos changed here: the parent has to check again (reloading the plan would drop unsaved edits). */
+  const [recheck, setRecheck] = useState(false);
 
   useEffect(() => {
     if (!res.data) return;
@@ -56,6 +59,7 @@ export function RatePlanPage() {
     setTemplate(t);
     setPlan(structuredClone(res.data.plan || res.data.templates[t]));
     setError('');
+    setRecheck(false);
   }, [res.data]);
 
   const selectChild = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
@@ -93,6 +97,7 @@ export function RatePlanPage() {
       return (
         <>
           <p className="text-[16px] text-ink-2">保母照紙本契約填的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕。</p>
+          <ContractPhotos childId={childId} />
           <dl className="rounded-[20px] bg-paper-raised border border-rule px-4">
             {describePlan(d.plan).map(([k, v], i) => (
               <div key={k} className={cx('py-3', i > 0 && 'dash-rule bg-top')}>
@@ -113,9 +118,11 @@ export function RatePlanPage() {
     const t = plan.temp;
     return (
       <>
-        {d.plan && (d.parent_checked_at
+        {d.plan && (d.parent_checked_at && !recheck
           ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。改了數字會再請家長核對。</InlineAlert>
           : <InlineAlert tone="info">家長還沒核對。儲存後家長會看到，請他們和紙本比對。</InlineAlert>)}
+
+        <ContractPhotos childId={childId} onChanged={() => setRecheck(true)} />
 
         <Section title="從哪個範本開始">
           <ChoiceChips label="範本" columns={2} value={template} onChange={pickTemplate} options={(['NEW_BABY', 'OLD_BABY'] as Template[]).map((k) => ({ value: k, label: TEMPLATE_LABEL[k].name }))} />

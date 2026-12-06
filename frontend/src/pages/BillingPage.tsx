@@ -9,6 +9,8 @@ import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { BillLine, DayCell, Extra, money, MonthResponse } from '../features/billing/types';
 import { MonthCalendar, stayText } from '../features/billing/MonthCalendar';
+import type { ContractPhotosResponse } from '../features/photos/ContractPhotos';
+import { photoUrl } from '../features/photos/photos';
 
 const todayTW = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date());
 const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
@@ -44,6 +46,7 @@ export function BillingPage() {
   const childId = grant?.childId;
   const period = /^\d{4}-\d{2}$/.test(params.get('period') || '') ? params.get('period')! : thisMonth();
   const m = useApi<MonthResponse>(childId ? `/api/children/${childId}/bills/${period}` : null);
+  const contract = useApi<ContractPhotosResponse>(childId ? `/api/children/${childId}/contract-photos` : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [sheet, setSheet] = useState<'extra' | 'paid' | null>(null);
@@ -193,6 +196,19 @@ export function BillingPage() {
             <CareIcon name="download" size={28} />下載 PDF
           </a>
         </div>
+
+        {Array.isArray(contract.data?.photos) && contract.data && contract.data.enabled !== false && (contract.data.photos.length > 0 || caregiver) && (
+          <Link to={planLink} className="rounded-[22px] bg-paper-raised border border-rule p-3 flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+            {contract.data.photos[0]
+              ? <img src={photoUrl(contract.data.photos[0].id)} alt="" className="w-16 h-16 rounded-[14px] object-cover bg-well" />
+              : <span className="w-16 h-16 rounded-[14px] bg-well inline-flex items-center justify-center text-ink-2"><Icon name="add_a_photo" size={28} /></span>}
+            <span className="flex-1 min-w-0">
+              <span className="block text-[17px] text-ink font-heavy">紙本契約</span>
+              <span className="block text-[14px] text-ink-2">{contract.data.photos.length ? `${contract.data.photos.length} 張照片・收費方式` : '還沒放照片，點這裡拍契約'}</span>
+            </span>
+            <Icon name="arrow_forward" size={22} />
+          </Link>
+        )}
 
         <div className="border-t border-rule pt-4 flex items-center gap-4">
           <CareIcon name="billing" size={48} />

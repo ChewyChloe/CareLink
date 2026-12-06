@@ -1,15 +1,16 @@
-import React, { useEffect, useId, useState } from 'react';
-import { BottomSheet, Button, CareIcon, ChoiceChips, InlineAlert, NumberStepper, TextArea, TextInput } from '../../components/ui';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { BottomSheet, Button, CareIcon, ChoiceChips, Icon, InlineAlert, NumberStepper, TextArea, TextInput } from '../../components/ui';
 import { CATEGORY_STICKER } from '../../lib/care-sticker';
 import { cx } from '../../lib/cx';
 import { EntryCategory, FieldDef, Values, validate } from './categories';
+import { MAX_EVENT_PHOTOS } from '../photos/EventPhotos';
 
 const nowHHMM = () => {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export interface EntrySubmission { eventType: string; time: string; payload: Record<string, unknown> }
+export interface EntrySubmission { eventType: string; time: string; payload: Record<string, unknown>; photos?: File[] }
 
 /**
  * Form for one category in a bottom sheet. Values start from the category defaults,
@@ -28,6 +29,7 @@ export const EntrySheet: React.FC<{
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
 
   useEffect(() => {
     if (!category) return;
@@ -36,6 +38,7 @@ export const EntrySheet: React.FC<{
     setNote(initial?.note || '');
     setErrors({});
     setSubmitError(null);
+    setPhotos([]);
   }, [category, initial]);
 
   if (!category) return null;
@@ -52,7 +55,7 @@ export const EntrySheet: React.FC<{
     setSaving(true);
     setSubmitError(null);
     try {
-      await onSubmit({ eventType: category.eventType(values), time, payload });
+      await onSubmit({ eventType: category.eventType(values), time, payload, photos });
     } catch (err) {
       setSubmitError((err as Error).message || '儲存失敗，請再試一次');
     } finally {
@@ -91,10 +94,43 @@ export const EntrySheet: React.FC<{
               {(id) => <TextArea id={id} value={note} rows={2} maxLength={500} placeholder="想補充的細節" onChange={(e) => setNote(e.target.value)} />}
             </Row>
           )}
+          {category.note && (
+            <Row label="照片" optional stacked>
+              {() => <PickPhotos files={photos} onChange={setPhotos} />}
+            </Row>
+          )}
         </div>
         {submitError && <InlineAlert tone="error" title="還沒儲存">{submitError}。填寫內容已保留，可以直接再按一次儲存。</InlineAlert>}
       </form>
     </BottomSheet>
+  );
+};
+
+/** Photos chosen before the record exists: shown from the phone, sent once the record is saved. */
+const PickPhotos: React.FC<{ files: File[]; onChange: (f: File[]) => void }> = ({ files, onChange }) => {
+  const input = useRef<HTMLInputElement>(null);
+  const urls = useMemo(() => files.map((f) => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : '')), [files]);
+  useEffect(() => () => urls.forEach((u) => u && URL.revokeObjectURL(u)), [urls]);
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="要附上的照片">
+      {files.map((_, i) => (
+        <li key={i} className="relative w-[72px] h-[72px] rounded-[14px] overflow-hidden bg-well border border-rule">
+          {urls[i] && <img src={urls[i]} alt="" className="w-full h-full object-cover" />}
+          <button type="button" aria-label={`拿掉第 ${i + 1} 張`} onClick={() => onChange(files.filter((_, j) => j !== i))}
+            className="absolute top-1 right-1 w-7 h-7 rounded-full bg-ink/70 text-paper inline-flex items-center justify-center"><Icon name="close" size={18} /></button>
+        </li>
+      ))}
+      {files.length < MAX_EVENT_PHOTOS && (
+        <li>
+          <button type="button" onClick={() => input.current?.click()}
+            className="w-[72px] h-[72px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 bg-paper border-2 border-dashed border-rule text-ink-2 text-[13px]">
+            <Icon name="add_a_photo" size={24} />加照片
+          </button>
+          <input ref={input} type="file" accept="image/*" multiple hidden aria-label="選照片"
+            onChange={(e) => { const more = Array.from(e.target.files || []); e.target.value = ''; onChange([...files, ...more].slice(0, MAX_EVENT_PHOTOS)); }} />
+        </li>
+      )}
+    </ul>
   );
 };
 

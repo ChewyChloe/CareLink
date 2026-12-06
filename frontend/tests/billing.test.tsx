@@ -3,7 +3,8 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { json, mockFetch, renderPage } from './utils';
 import { BillingPage } from '../src/pages/BillingPage';
 import { RatePlanPage, describePlan } from '../src/pages/RatePlanPage';
-import type { MonthResponse, RatePlan } from '../src/features/billing/types';
+import type { MonthResponse } from '../src/features/billing/types';
+import { RATE_TEMPLATES_FOR_TESTS } from './rate-templates';
 
 const settleAll = async () => { for (let i = 0; i < 6; i++) await act(() => new Promise((r) => setTimeout(r, 0))); };
 const text = () => document.body.textContent || '';
@@ -133,13 +134,7 @@ describe('帳單', () => {
 });
 
 describe('收費方式', () => {
-  const templates = {
-    NEW_BABY: { version: 1, name: '新寶寶', monthly: { amount: 19000, start: '08:00', end: '18:00', weekdays: [1, 2, 3, 4, 5] }, unit_minutes: 30, overtime_hourly: 196,
-      temp: { weekday: { hourly: 196, day_rate: 1300, day_hours: 10, day_threshold_hours: 6 }, holiday: { hourly: 200, day_rate: 2000, day_hours: 10, day_threshold_hours: 6 } },
-      night: { start: '19:00', end: '07:00', weekday_rate: 1500, holiday_rate: 1300, morning_extra_until: '08:00' }, meals: { mode: 'PER_DAY', weekday: 200, holiday: 200 },
-      sick_leave: { refund_from_day: 4, refund_ratio: 0.5, daily_fee: null }, festival_bonuses: [{ label: '春節禮金', amount: null }] } as RatePlan,
-  } as any;
-  templates.OLD_BABY = { ...structuredClone(templates.NEW_BABY), name: '舊寶寶', monthly: { ...templates.NEW_BABY.monthly, amount: null }, overtime_hourly: 130 };
+  const templates = RATE_TEMPLATES_FOR_TESTS;
 
   it('the caregiver starts from a template, edits a number and saves', async () => {
     const calls = mockFetch((url, init) => (init.method === 'PUT' ? json({ plan: JSON.parse(String(init.body)).plan, template: 'NEW_BABY', parent_checked_at: null, can_edit: true, can_check: false, templates })

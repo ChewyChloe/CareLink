@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
+import { EventPhotos } from '../photos/EventPhotos';
 import { displayTime } from '../../lib/care-display';
 import { DOT_CLASS, eventSticker } from '../../lib/care-sticker';
 import { cx } from '../../lib/cx';
@@ -18,7 +19,10 @@ export const EventList: React.FC<{
   onHistory?: (item: CareRecord) => void;
   onCorrect: (item: CareRecord) => void;
   onVoid: (item: CareRecord) => void;
-}> = ({ items, canWrite, onHistory, onCorrect, onVoid }) => {
+  /** Adding photos needs the live record, so not in the preview. */
+  canPhoto?: boolean;
+  onPhotosChanged?: () => void;
+}> = ({ items, canWrite, onHistory, onCorrect, onVoid, canPhoto = false, onPhotosChanged }) => {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <ol className="flex flex-col">
@@ -54,6 +58,9 @@ export const EventList: React.FC<{
               <span className="min-w-0">
                 <span className={cx('text-[16px] leading-6', isVoid ? 'text-ink-3 line-through' : 'text-ink-2')}>{summary}</span>
                 {flag && <span className="ml-2 text-[13px] text-ink-3">{flag}</span>}
+                {(item.photos?.length ?? 0) > 0 && (
+                  <span className="ml-2 inline-flex items-center gap-0.5 text-[13px] text-ink-2 align-middle"><Icon name="photo_camera" size={16} /><span aria-hidden>{item.photos!.length}</span><span className="sr-only">，{item.photos!.length} 張照片</span></span>
+                )}
                 {note && !expanded && <span className="block text-[14px] text-ink-3 truncate">{note}</span>}
               </span>
             </button>
@@ -61,6 +68,7 @@ export const EventList: React.FC<{
               <div id={detailsId} className="bg-well/70 rounded-b-2xl -mt-1 pb-3 pt-1 px-3 flex flex-col gap-2 text-[14px] border-b border-rule">
                 {note && <p className="text-ink leading-relaxed">備註：{note}</p>}
                 {isVoid && item.reason && <p className="text-ink-2">作廢原因：{item.reason}</p>}
+                <EventPhotos eventId={item.event_id} ids={item.photos || []} canAdd={canPhoto && !isVoid} onChanged={() => onPhotosChanged?.()} />
                 {corrected && item.reason && <p className="text-ink-2">更正原因：{item.reason}</p>}
                 <p className="text-[13px] text-ink-3">
                   {[item.provenance_text || SOURCE[item.source_type || ''], item.revision_no > 1 ? `第 ${item.revision_no} 版` : ''].filter(Boolean).join('，') || '已確認的紀錄'}

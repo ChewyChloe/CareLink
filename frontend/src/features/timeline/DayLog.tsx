@@ -108,6 +108,8 @@ export const DayLog: React.FC<{
             onHistory={isPreview ? undefined : (it) => setHistoryOf(it)}
             onCorrect={(it) => setEditing({ item: it, action: 'CORRECT' })}
             onVoid={(it) => setEditing({ item: it, action: 'VOID' })}
+            canPhoto={!isPreview}
+            onPhotosChanged={() => timeline.reload()}
           />
         )}
         {isPreview && <p className="text-[13px] text-ink-3">摘要依上面的合成紀錄計算。</p>}

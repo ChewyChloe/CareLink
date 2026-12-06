@@ -46,21 +46,26 @@ export function newRecordId(): string {
 }
 
 const send = (r: Pick<PendingRecord, 'id' | 'childId' | 'body'>) =>
-  api(`/api/children/${r.childId}/events`, { method: 'POST', body: { ...r.body, client_ref: r.id }, retries: 1 });
+  api<{ event_id?: string } | undefined>(`/api/children/${r.childId}/events`, { method: 'POST', body: { ...r.body, client_ref: r.id }, retries: 1 });
 
 /**
  * Saves a record now, or keeps it on the phone when there is no connection.
  * Resolves 'saved' or 'queued'; throws for anything the server refused.
  */
 export async function saveRecord(r: Omit<PendingRecord, 'id' | 'createdAt'>): Promise<'saved' | 'queued'> {
+  return (await saveRecordWithId(r)).how;
+}
+
+/** saveRecord, also giving the saved record's id (none when it was kept on the phone). */
+export async function saveRecordWithId(r: Omit<PendingRecord, 'id' | 'createdAt'>): Promise<{ how: 'saved' | 'queued'; eventId?: string }> {
   const item: PendingRecord = { ...r, id: newRecordId(), createdAt: new Date().toISOString() };
   // Older records first: if some are waiting, this one waits behind them.
-  if (snapshot.some((p) => p.userId === r.userId && !p.error)) { save([...snapshot, item]); void flushPending(r.userId); return 'queued'; }
+  if (snapshot.some((p) => p.userId === r.userId && !p.error)) { save([...snapshot, item]); void flushPending(r.userId); return { how: 'queued' }; }
   try {
-    await send(item);
-    return 'saved';
+    const res = await send(item);
+    return { how: 'saved', eventId: res?.event_id };
   } catch (e) {
-    if (e instanceof ApiError && e.offline) { save([...snapshot, item]); return 'queued'; }
+    if (e instanceof ApiError && e.offline) { save([...snapshot, item]); return { how: 'queued' }; }
     throw e;
   }
 }

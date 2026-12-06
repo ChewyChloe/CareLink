@@ -28,6 +28,8 @@ export interface TimelineItemDto {
   confirmed_at: string;
   attendance_session_id?: string | null;
   duration_text?: string;
+  /** Ids of photos on this record; each is served at /api/photos/:id. */
+  photos?: string[];
 }
 
 export interface ParentReadStatusDto {

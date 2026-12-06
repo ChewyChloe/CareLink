@@ -69,5 +69,6 @@ export function toRecord(it: any): CareRecord {
     source_message_id: it.source_message_id,
     guardian_instruction_id: it.guardian_instruction_id,
     provenance_text: it.provenance_text,
+    photos: Array.isArray(it.photos) ? it.photos : [],
   };
 }

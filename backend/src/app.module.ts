@@ -13,6 +13,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { ArrangementsModule } from './modules/arrangements/arrangements.module';
 import { LineGroupsModule } from './modules/line-groups/line-groups.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
+import { PhotosModule } from './modules/photos/photos.module';
 import { BillsModule } from './modules/bills/bills.module';
 
 @Module({
@@ -35,6 +36,7 @@ import { BillsModule } from './modules/bills/bills.module';
     LineGroupsModule,
     CalendarModule,
     BillsModule,
+    PhotosModule,
   ],
 })
 export class AppModule {}

@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CareIcon, ChildTabs, EmptyState, ErrorState, LoadingState, Page, useToast } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
-import { saveRecord } from '../lib/outbox';
+import { saveRecordWithId } from '../lib/outbox';
+import { uploadPhoto } from '../features/photos/photos';
 import { CATEGORY_STICKER } from '../lib/care-sticker';
 import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
@@ -57,15 +58,26 @@ export const NewEntryPage: React.FC = () => {
   const today = useMemo(() => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric' }).format(new Date()), []);
 
   // Every record goes through the outbox: with no signal it is kept on the phone and sent later, once.
-  const keep = (label: string, body: Record<string, unknown>) =>
-    saveRecord({ userId: user?.id || '', childId: child!.id, childName: child!.displayAlias, label, body });
+  const keepWithId = (label: string, body: Record<string, unknown>) =>
+    saveRecordWithId({ userId: user?.id || '', childId: child!.id, childName: child!.displayAlias, label, body });
+  const keep = async (label: string, body: Record<string, unknown>) => (await keepWithId(label, body)).how;
   const OFFLINE_SAVED = '沒有網路，已先存在手機，有網路會自動送出';
 
-  const save = async ({ eventType, time, payload }: EntrySubmission) => {
-    const how = await keep(active?.label || '', { event_type: eventType, occurred_at: time, payload });
+  const save = async ({ eventType, time, payload, photos = [] }: EntrySubmission) => {
+    const { how, eventId } = await keepWithId(active?.label || '', { event_type: eventType, occurred_at: time, payload });
     setActive(null);
-    toast(how === 'queued' ? OFFLINE_SAVED : `已記錄${child!.displayAlias}的${active?.label}`);
-    if (how === 'saved') summary.reload();
+    if (how === 'queued') {
+      toast(photos.length ? '沒有網路，紀錄先存在手機；照片沒有送出，有網路後到日誌那筆紀錄補上' : OFFLINE_SAVED);
+      return;
+    }
+    summary.reload();
+    let sent = 0;
+    let failed = '';
+    for (const f of eventId ? photos : []) {
+      try { await uploadPhoto(`/api/care-events/${eventId}/photos`, f); sent++; } catch (e) { failed = (e as Error).message; break; }
+    }
+    const label = `已記錄${child!.displayAlias}的${active?.label}`;
+    toast(failed ? `${label}，但照片沒傳成功（${failed}），可以到日誌那筆紀錄補上` : sent ? `${label}和 ${sent} 張照片` : label);
   };
 
   // Records the AI filled in, checked by the caregiver: each saved through the usual entry.

@@ -15,6 +15,8 @@ export interface CareRecord {
   source_message_id?: string | null;
   guardian_instruction_id?: string | null;
   provenance_text?: string;
+  /** Photo ids, served at /api/photos/:id. */
+  photos?: string[];
 }
 
 export const dayKey = (date: string | Date) =>

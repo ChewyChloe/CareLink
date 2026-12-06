@@ -50,6 +50,7 @@ export class TimelineQueryService extends CareAccessBase {
           orderBy: { revision_no: 'desc' },
         },
         guardian_instruction: true,
+        attachments: { select: { id: true }, orderBy: { created_at: 'asc' } },
       },
     });
 
@@ -185,6 +186,7 @@ export class TimelineQueryService extends CareAccessBase {
         source_message_id: event.source_message_id,
         guardian_instruction_id: event.guardian_instruction_id,
         provenance_text: formatProvenanceText(event.source_type, event.guardian_instruction),
+        photos: (event.attachments || []).map((a: { id: string }) => a.id),
       };
     });
 
