@@ -29,10 +29,10 @@ export const MonthCalendar: React.FC<{ period: string; days: DayCell[]; lines: B
   const lead = new Date(`${period}-01T00:00:00Z`).getUTCDay();
   return (
     <div className="rounded-[22px] bg-paper-raised border border-rule p-3">
-      <div className="grid grid-cols-7 gap-1 text-center text-[13px] text-ink-2 mb-1" aria-hidden>
+      <div className="grid grid-cols-7 gap-1 text-center text-[13px] text-ink-2 mb-2" aria-hidden>
         {HEAD.map((h, i) => <span key={h} className={cx(i === 0 || i === 6 ? 'text-accent' : '')}>{h}</span>)}
       </div>
-      <div role="group" aria-label={`${Number(period.slice(5))} 月`} className="grid grid-cols-7 gap-1">
+      <div role="group" aria-label={`${Number(period.slice(5))} 月`} className="grid grid-cols-7 gap-x-1 gap-y-2.5">
         {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} aria-hidden />)}
         {days.map((d) => {
           const n = Number(d.date.slice(8));
@@ -51,7 +51,7 @@ export const MonthCalendar: React.FC<{ period: string; days: DayCell[]; lines: B
               aria-label={said}
               onClick={() => onPick(d)}
               className={cx(
-                'relative min-h-[58px] rounded-[12px] px-0.5 pt-1 pb-1 flex flex-col items-center gap-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink',
+                'relative min-h-[68px] rounded-[12px] px-0.5 pt-1.5 pb-1.5 flex flex-col items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink',
                 came ? 'bg-ok-soft' : d.holiday ? 'bg-well' : 'bg-paper',
                 d.date === today && 'ring-2 ring-sun',
               )}
@@ -67,7 +67,7 @@ export const MonthCalendar: React.FC<{ period: string; days: DayCell[]; lines: B
           );
         })}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink-2" aria-label="圖例">
+      <ul className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-ink-2" aria-label="圖例">
         <li className="flex items-center gap-1"><span className="w-3.5 h-3.5 rounded bg-ok-soft border border-rule" />有來</li>
         <li className="flex items-center gap-1"><span className="w-3.5 h-3.5 rounded bg-well border border-rule" />放假</li>
         {[['延', 'bg-dot-orange/25', '延托'], ['臨', 'bg-sky-soft', '臨托'], ['夜', 'bg-dot-blue/25', '夜托'], ['病', 'bg-accent-soft', '病假'], ['事', 'bg-well-2', '事假'], ['約', 'bg-sun-soft', '約好的']].map(([t, c, l]) => (
