@@ -77,7 +77,7 @@ export class BillsController {
     const m = await this.bills.forPdf(u.id, childId, period);
     const buf = await renderBillPdf({
       childName: m.child.name, period, bill: m.bill!, status: m.status,
-      sentAt: m.sent_at, confirmedAt: m.confirmed_at, paidAt: m.paid_at, paidMethod: m.paid_method,
+      sentAt: m.sent_at, confirmedAt: m.confirmed_at, paidAt: m.paid_at, paidMethod: m.paid_method, days: m.days,
     });
     const name = `${m.child.name}-${period}-托育費用.pdf`;
     res.setHeader('Content-Type', 'application/pdf');

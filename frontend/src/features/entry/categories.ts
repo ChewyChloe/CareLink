@@ -105,9 +105,9 @@ export const CATEGORIES: EntryCategory[] = [
     summary: (s) => (s.latest_temperature != null ? `最近 ${s.latest_temperature}°C` : null),
   },
   {
-    key: 'PICKUP', label: '接送', hint: '到園、離園', note: true,
+    key: 'PICKUP', label: '接送', hint: '到達、離開', note: true,
     fields: [
-      { kind: 'choice', key: 'type', label: '類型', options: [{ value: 'CHECK_IN', label: '到園' }, { value: 'CHECK_OUT', label: '離園' }, { value: 'PLANNED_PICKUP', label: '預計接回' }] },
+      { kind: 'choice', key: 'type', label: '類型', options: [{ value: 'CHECK_IN', label: '到達' }, { value: 'CHECK_OUT', label: '離開' }, { value: 'PLANNED_PICKUP', label: '預計接回' }] },
       { kind: 'choice', key: 'person', label: '接送人', columns: 4, options: ['媽媽', '爸爸', '祖父母', '其他'].map((x) => ({ value: x, label: x })) },
     ],
     defaults: { type: 'CHECK_IN', person: '媽媽' },

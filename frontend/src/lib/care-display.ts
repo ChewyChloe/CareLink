@@ -53,8 +53,8 @@ export function eventTitle(type: string): string {
     HYGIENE: '清潔衛生',
     GROWTH_MEASUREMENT: '生長測量',
     NOTE: '生活叮嚀',
-    CHECK_IN: '今日到園簽到',
-    CHECK_OUT: '離園接回家',
+    CHECK_IN: '今天到達',
+    CHECK_OUT: '接回家',
     PLANNED_PICKUP: '預約接送提醒',
     NIGHT_STAY: '今晚留宿',
   };
@@ -204,7 +204,7 @@ export function eventDetail(type: string, payload: Record<string, any>, duration
     case 'CHECK_IN':
       return payload.person ? `由 ${payload.person} 送來` : '抵達簽到';
     case 'CHECK_OUT':
-      return payload.person ? `由 ${payload.person} 接回家` : '離園簽退';
+      return payload.person ? `由 ${payload.person} 接回家` : '離開';
     case 'PLANNED_PICKUP':
       return `預計接送時間 ${payload.pickup_time || ''}${payload.person ? ' 由 ' + payload.person : ''}`;
     default:

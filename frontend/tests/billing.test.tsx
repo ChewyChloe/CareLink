@@ -36,7 +36,7 @@ const month = (over: Partial<MonthResponse> = {}): MonthResponse => ({
 
 describe('帳單', () => {
   it('the caregiver marks cash paid on the day, sees what is missing from the records, and sends the bill', async () => {
-    let state = month({ warnings: ['12/3 有到園，但沒有記離園時間，這次沒算進帳單'] });
+    let state = month({ warnings: ['12/3 有到達，但沒有記離開時間，這次沒算進帳單'] });
     const calls = mockFetch((url, init) => {
       if (url === '/api/children/A/bills/2026-12') return json(state);
       if (url.endsWith('/cash')) {
@@ -51,7 +51,7 @@ describe('帳單', () => {
     await settleAll();
     expect(text()).toMatch(/還沒送出/);
     expect(text()).toMatch(/NT\$20,000/);
-    expect(text()).toMatch(/12\/3 有到園，但沒有記離園時間/);
+    expect(text()).toMatch(/12\/3 有到達，但沒有記離開時間/);
     fireEvent.click(screen.getAllByRole('button', { name: '當天收了現金' })[0]);
     await settleAll();
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/cash'))!.init.body))).toEqual({ key: 'TEMP:2026-12-05', paid: true });

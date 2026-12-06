@@ -76,14 +76,14 @@ describe('帳單 (live PostgreSQL)', () => {
     await expect(bills.getPlan(ids.stranger, ids.child)).rejects.toThrow('沒有這個孩子的照護權限');
   });
 
-  it('works the month out from 到園 / 離園, the calendar and sick leave', async () => {
+  it('works the month out from 到達 / 離開, the calendar and sick leave', async () => {
     for (const d of ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']) await bills.setAbsence(ids.caregiver, ids.child, d, { kind: 'SICK', receipt: true });
     await expect(bills.setAbsence(ids.mom, ids.child, '2026-12-18', { kind: 'PERSONAL' })).rejects.toThrow('只有保母');
     const m = await bills.month(ids.caregiver, ids.child, P);
     const by = Object.fromEntries(m.bill!.lines.map((l) => [l.key, l.amount]));
     expect(by).toMatchObject({ BASE: 19000, 'OVERTIME:2026-12-01': 196, 'TEMP:2026-12-05': 800, 'MEAL:WORKDAY': 200, 'MEAL:HOLIDAY': 200, SICK_REFUND: -450 });
     expect(m.bill!.amount_due).toBe(19000 + 196 + 800 + 400 - 450);
-    expect(m.warnings).toEqual(['12/3 有到園，但沒有記離園時間，這次沒算進帳單']);
+    expect(m.warnings).toEqual(['12/3 有到達，但沒有記離開時間，這次沒算進帳單']);
     expect(m.holidays).toContain('2026-12-25');
     expect(m.absences).toHaveLength(4);
     // the month calendar: one cell per day
@@ -138,7 +138,7 @@ describe('帳單 (live PostgreSQL)', () => {
 
   it('renders the bill as a PDF in 粉圓', async () => {
     const m = await bills.forPdf(ids.mom, ids.child, P);
-    const pdf = await renderBillPdf({ childName: m.child.name, period: P, bill: m.bill!, status: m.status, sentAt: m.sent_at, confirmedAt: m.confirmed_at, paidAt: m.paid_at, paidMethod: m.paid_method });
+    const pdf = await renderBillPdf({ childName: m.child.name, period: P, bill: m.bill!, status: m.status, sentAt: m.sent_at, confirmedAt: m.confirmed_at, paidAt: m.paid_at, paidMethod: m.paid_method, days: m.days });
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeLessThan(400_000); // the font is cut down to the characters used
     expect(pdf.toString('latin1')).toContain('Huninn');

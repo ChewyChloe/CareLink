@@ -30,7 +30,7 @@ const extrasOf = (b: { lines: BillLine[] }): Extra[] =>
   b.lines.filter((l) => l.type === 'EXTRA').map((l) => ({ key: l.key.replace(/^EXTRA:/, ''), label: l.label, amount: l.amount }));
 
 /**
- * 費用帳務: the month's bill worked out from 到園 / 離園 and the rate plan. The caregiver records
+ * 費用帳務: the month's bill worked out from 到達 / 離開 and the rate plan. The caregiver records
  * sick days, 禮金 and cash paid on the day, then sends it; the parent confirms; the caregiver
  * marks it paid. Both can download it as a PDF.
  */
@@ -75,7 +75,7 @@ export function BillingPage() {
 
     if (!d.bill) {
       return caregiver
-        ? <EmptyState icon="receipt_long" title="先設定收費方式" description="照紙本契約填一次月費、延托、臨托、夜托的價錢，帳單就會照到園、離園時間自動算。" action={<Link to={planLink}><Button>設定收費方式</Button></Link>} />
+        ? <EmptyState icon="receipt_long" title="先設定收費方式" description="照紙本契約填一次月費、延托、臨托、夜托的價錢，帳單就會照到達、離開時間自動算。" action={<Link to={planLink}><Button>設定收費方式</Button></Link>} />
         : <EmptyState icon="receipt_long" title="保母還沒設定收費方式" description="保母照紙本契約填好後，這裡就會有每個月的帳單。" />;
     }
     const b = d.bill;
@@ -196,7 +196,7 @@ export function BillingPage() {
 
         <div className="border-t border-rule pt-4 flex items-center gap-4">
           <CareIcon name="billing" size={48} />
-          <p className="text-[14px] leading-6 text-ink-2">金額照到園、離園紀錄、政府行事曆和{caregiver ? '你填的' : '保母填的'}<Link to={planLink} className="underline">收費方式</Link>計算，AI 不參與。這不是發票或收據。</p>
+          <p className="text-[14px] leading-6 text-ink-2">金額照到達、離開紀錄、政府行事曆和{caregiver ? '你填的' : '保母填的'}<Link to={planLink} className="underline">收費方式</Link>計算，AI 不參與。這不是發票或收據。</p>
         </div>
 
         <DaySheet cell={d.days.find((c) => c.date === day) || null} lines={b.lines} childId={childId} caregiver={caregiver && !d.paid_at}
@@ -290,7 +290,7 @@ const DaySheet: React.FC<{
       {c && (
         <div className="flex flex-col gap-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[16px]">
-            <dt className="text-ink-2">到園・離園</dt>
+            <dt className="text-ink-2">到達・離開</dt>
             <dd className="text-ink">{c.stays.length ? c.stays.map(stayText).join('、') : '沒有紀錄'}</dd>
             {c.absence && (<><dt className="text-ink-2">請假</dt><dd className="text-ink">{leaveText}</dd></>)}
             {c.arrangements.length > 0 && (<><dt className="text-ink-2">約好的</dt><dd className="text-ink">{c.arrangements.map((a) => `${KIND[a.kind]}${a.start_time ? ` ${a.start_time}` : ''}${a.end_time ? `–${a.end_time}` : ''}`).join('、')}</dd></>)}

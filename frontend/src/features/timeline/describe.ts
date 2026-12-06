@@ -21,8 +21,8 @@ const META: Record<string, Meta> = {
   ACTIVITY: { label: '活動', icon: 'toys', tone: 'success' },
   GROWTH_MEASUREMENT: { label: '生長', icon: 'straighten', tone: 'success' },
   NOTE: { label: '叮嚀', icon: 'chat', tone: 'neutral' },
-  CHECK_IN: { label: '到園', icon: 'login', tone: 'primary' },
-  CHECK_OUT: { label: '離園', icon: 'logout', tone: 'primary' },
+  CHECK_IN: { label: '到達', icon: 'login', tone: 'primary' },
+  CHECK_OUT: { label: '離開', icon: 'logout', tone: 'primary' },
   PLANNED_PICKUP: { label: '預計接回', icon: 'schedule', tone: 'primary' },
   NIGHT_STAY: { label: '留宿', icon: 'night_shelter', tone: 'tertiary' },
 };

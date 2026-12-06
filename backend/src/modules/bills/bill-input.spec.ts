@@ -7,7 +7,7 @@ const DEC = monthDates('2026-12');
 const LATER = at('2027-01-05T12:00:00');
 
 describe('pairStays', () => {
-  it('pairs 到園 with the next 離園; a 夜托 ends past midnight on the day it began', () => {
+  it('pairs 到達 with the next 離開; a 夜托 ends past midnight on the day it began', () => {
     const { stays, warnings } = pairStays([
       p('CHECK_OUT', '2026-12-01T18:31:00'), p('CHECK_IN', '2026-12-01T08:02:00'),
       p('CHECK_IN', '2026-12-04T19:00:00'), p('CHECK_OUT', '2026-12-05T07:40:00'),
@@ -26,9 +26,9 @@ describe('pairStays', () => {
     expect(stays.get('2026-12-03')).toHaveLength(1);
     expect(stays.has('2026-12-02')).toBe(false);
     expect(warnings).toEqual([
-      '12/2 有到園，但沒有記離園時間，這次沒算進帳單',
-      '12/7 17:30 有離園，但前面沒有到園紀錄，這次沒算進帳單',
-      '12/9 到園到離園超過 36 小時，可能少記一次離園，這次沒算進帳單',
+      '12/2 有到達，但沒有記離開時間，這次沒算進帳單',
+      '12/7 17:30 有離開，但前面沒有到達紀錄，這次沒算進帳單',
+      '12/9 到達到離開超過 36 小時，可能少記一次離開，這次沒算進帳單',
     ]);
   });
 

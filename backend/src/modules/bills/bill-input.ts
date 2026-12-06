@@ -2,7 +2,7 @@ import { RatePlan } from '../billing/rate-plan';
 import { DayInput, Stay } from '../billing/month-engine';
 
 /**
- * Turns records into what the month engine needs: stays from 到園 / 離園 times, the type of each
+ * Turns records into what the month engine needs: stays from 到達 / 離開 times, the type of each
  * day from the calendar, and absences. Pure, so every rule here has a test.
  */
 
@@ -24,11 +24,11 @@ export const shiftDate = (date: string, days: number) => new Date(Date.parse(`${
 export const isoWeekday = (date: string) => { const w = new Date(`${date}T00:00:00Z`).getUTCDay(); return w === 0 ? 7 : w; };
 
 export interface Point { at: Date; type: 'CHECK_IN' | 'CHECK_OUT' }
-/** Longest stay taken as real; anything longer is almost surely a missing 離園. */
+/** Longest stay taken as real; anything longer is almost surely a missing 離開. */
 const MAX_STAY_MINUTES = 36 * 60;
 
 /**
- * Pairs each 到園 with the next 離園. A stay belongs to the day the child arrived; a pickup the
+ * Pairs each 到達 with the next 離開. A stay belongs to the day the child arrived; a pickup the
  * next morning ends past 1440 minutes. Problems are said, not guessed around.
  */
 export function pairStays(points: Point[], dates: string[], now: Date): { stays: Map<string, Stay[]>; warnings: string[] } {
@@ -39,18 +39,18 @@ export function pairStays(points: Point[], dates: string[], now: Date): { stays:
   let open: Date | null = null;
   for (const p of sorted) {
     if (p.type === 'CHECK_IN') {
-      if (open && inMonth.has(localDate(open))) warnings.push(`${md(localDate(open))} 有到園，但沒有記離園時間，這次沒算進帳單`);
+      if (open && inMonth.has(localDate(open))) warnings.push(`${md(localDate(open))} 有到達，但沒有記離開時間，這次沒算進帳單`);
       open = p.at;
       continue;
     }
     if (!open) {
-      if (inMonth.has(localDate(p.at))) warnings.push(`${md(localDate(p.at))} ${hm(p.at)} 有離園，但前面沒有到園紀錄，這次沒算進帳單`);
+      if (inMonth.has(localDate(p.at))) warnings.push(`${md(localDate(p.at))} ${hm(p.at)} 有離開，但前面沒有到達紀錄，這次沒算進帳單`);
       continue;
     }
     const day = localDate(open);
     const minutes = (p.at.getTime() - open.getTime()) / 60_000;
     if (inMonth.has(day)) {
-      if (minutes > MAX_STAY_MINUTES) warnings.push(`${md(day)} 到園到離園超過 36 小時，可能少記一次離園，這次沒算進帳單`);
+      if (minutes > MAX_STAY_MINUTES) warnings.push(`${md(day)} 到達到離開超過 36 小時，可能少記一次離開，這次沒算進帳單`);
       else {
         const start = localMinutes(open);
         const list = stays.get(day) || [];
@@ -62,7 +62,7 @@ export function pairStays(points: Point[], dates: string[], now: Date): { stays:
   }
   // Still at the caregiver's now is not a problem; an old open stay is.
   if (open && inMonth.has(localDate(open)) && now.getTime() - open.getTime() > 20 * 3600_000) {
-    warnings.push(`${md(localDate(open))} 有到園，但沒有記離園時間，這次沒算進帳單`);
+    warnings.push(`${md(localDate(open))} 有到達，但沒有記離開時間，這次沒算進帳單`);
   }
   return { stays, warnings };
 }

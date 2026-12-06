@@ -251,7 +251,7 @@ export class ChildrenService {
             label = '今日已簽到';
             break;
           case 'CHECK_OUT':
-            label = '已簽退離園';
+            label = '已離開';
             break;
           case 'MEAL':
             label = `用餐 (${p.meal_type || '副食'})`;

@@ -237,7 +237,7 @@ export function RatePlanPage() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <CareIcon name="billing" size={56} />
-          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填，帳單會照這些數字和到園、離園時間自動算。</p>
+          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填，帳單會照這些數字和到達、離開時間自動算。</p>
         </div>
         {body()}
       </div>

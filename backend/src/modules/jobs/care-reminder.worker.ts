@@ -155,7 +155,7 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     return { status, ...(failed ? { reason: 'LINE_PUSH_FAILED' } : {}), sentTo };
   }
 
-  /** Whether a 離園 record (not taken back) exists for that Taipei day. */
+  /** Whether a 離開 record (not taken back) exists for that Taipei day. */
   private async checkedOut(childId: string, date: string) {
     const from = new Date(`${date}T00:00:00+08:00`);
     const events = await this.prisma.careEvent.findMany({

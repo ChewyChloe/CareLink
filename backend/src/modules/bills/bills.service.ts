@@ -24,7 +24,7 @@ export const canonical = (v: unknown): string =>
 export const billHash = (b: MonthBill) => crypto.createHash('sha256').update(canonical(b)).digest('hex');
 
 /**
- * 帳單: a child's month worked out from 到園 / 離園 records, the government calendar and the rate
+ * 帳單: a child's month worked out from 到達 / 離開 records, the government calendar and the rate
  * plan copied from the paper contract. The caregiver checks it, adds 禮金, marks what was paid in
  * cash and sends it; the parent confirms what was sent; the caregiver marks it paid.
  */
@@ -147,7 +147,7 @@ export class BillsService {
     const absences = new Map<string, AbsenceRow>(absenceRows.map((a) => [dayKey(a.date), { date: dayKey(a.date), kind: a.kind as AbsenceRow['kind'], receipt: a.receipt }]));
     const days = buildDays(dates, holidays, stays, absences);
     // A 臨托 that was absence-marked by mistake: say so rather than drop either.
-    for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 記了請假，也有到園紀錄，請確認`);
+    for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 記了請假，也有到達紀錄，請確認`);
 
     const bill = calculateMonth({
       period, plan, days,
