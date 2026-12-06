@@ -103,7 +103,7 @@ The env file needs these values:
 | `LINE_CHANNEL_ACCESS_TOKEN` | From your LINE Messaging API channel |
 | `LINE_PROVIDER_ID` | Your LINE provider ID |
 | `LINE_MINI_APP_CHANNEL_ID` | Your LIFF channel ID |
-| `GEMINI_API_KEY` | Google AI Studio API key |
+| `GEMINI_API_KEY` | Google AI Studio API key. Also turns on voice notes (LINE voice messages and hold-to-talk in the app); without it only typed messages are understood |
 | `SESSION_SECRET` | Any string, 32+ characters |
 
 4. Install dependencies and run migrations:

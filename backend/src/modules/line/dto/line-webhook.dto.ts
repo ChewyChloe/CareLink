@@ -13,6 +13,8 @@ export interface LineTextMessage {
   id: string;
   type: string;
   text?: string;
+  /** Audio messages: length in milliseconds. */
+  duration?: number;
 }
 
 export interface LineUnsendDetail {

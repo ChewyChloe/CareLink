@@ -102,6 +102,30 @@ export class LineMessagingService {
     }
   }
 
+  /** Pushes a plain text message to a LINE user ID. */
+  async pushTextMessage(toUserId: string, text: string, retryKey?: string): Promise<boolean> {
+    const token = this.getAccessToken();
+    if (!token) {
+      this.logger.warn('LINE_CHANNEL_ACCESS_TOKEN missing; push skipped');
+      return false;
+    }
+    try {
+      const res = await fetch(this.pushEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(retryKey ? { 'X-Line-Retry-Key': retryKey } : {}) },
+        body: JSON.stringify({ to: toUserId, messages: [{ type: 'text', text }] }),
+      });
+      if (!res.ok) {
+        this.logger.warn(`LINE text push failed (HTTP ${res.status})`);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      this.logger.error(`Error sending LINE text push: ${err.message}`);
+      return false;
+    }
+  }
+
   /**
    * Pushes a Flex message directly to a LINE user ID.
    */

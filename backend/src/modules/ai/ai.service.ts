@@ -5,6 +5,12 @@ import { GeminiCareExtractionProvider } from './provider/gemini-care-extraction.
 import { MockCareExtractionProvider } from './provider/mock-care-extraction.provider';
 import { AiInputSanitizer, AuthorizedChildCandidate } from './sanitizer/ai-input-sanitizer';
 import { DEFAULT_GEMINI_MODEL } from './prompts/care-extraction.prompt';
+import { GeminiTranscriptionProvider, MAX_AUDIO_BYTES, SpeechTranscriber } from './provider/gemini-transcription.provider';
+
+/** Voice notes need a speech model; without one only typed messages work. */
+export class TranscriptionUnavailableError extends Error {
+  constructor() { super('TRANSCRIPTION_UNAVAILABLE'); }
+}
 
 export interface ExtractOptions {
   text: string;
@@ -26,10 +32,13 @@ export class AiService {
   private readonly geminiProvider: GeminiCareExtractionProvider;
   private readonly mockProvider: MockCareExtractionProvider;
   private readonly hasGeminiKey: boolean;
+  /** Tests swap in a fake here. */
+  transcriber: SpeechTranscriber;
 
   constructor(private readonly configService: ConfigService) {
     this.geminiProvider = new GeminiCareExtractionProvider(configService);
     this.mockProvider = new MockCareExtractionProvider();
+    this.transcriber = new GeminiTranscriptionProvider(configService);
 
     const apiKey = this.configService.get<string>('GEMINI_API_KEY') || '';
     this.hasGeminiKey = Boolean(apiKey.trim() && !apiKey.startsWith('your_'));
@@ -104,6 +113,15 @@ export class AiService {
       childIdToTokenMap: sanitized.childIdToTokenMap,
       availableTokens: sanitized.availableTokens,
     };
+  }
+
+  canTranscribe() { return this.transcriber.isConfigured(); }
+
+  /** A voice note as text. Throws TranscriptionUnavailableError when no speech model is set up. */
+  async transcribeAudio(audio: Buffer, mimeType: string): Promise<string> {
+    if (!this.transcriber.isConfigured()) throw new TranscriptionUnavailableError();
+    if (!audio.length || audio.length > MAX_AUDIO_BYTES) throw new Error('AUDIO_SIZE_INVALID');
+    return this.transcriber.transcribe(audio, mimeType);
   }
 
   getGeminiStatus(): { configured: boolean; model: string; verificationStatus: string } {

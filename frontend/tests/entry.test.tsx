@@ -72,4 +72,48 @@ describe('deep link', () => {
     renderPage(<NewEntryPage />, { path: '/entry?child_id=B&tab=growth', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER', scopes: ['CARE_WRITE'] }] } });
     await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/頭圍/));
   });
+
+  it('typing a sentence fills in records to check; only the kept ones are saved, in the usual shape', async () => {
+    const posts: any[] = [];
+    const fills: any[] = [];
+    mockFetch((url, init) => {
+      if (url === '/api/children') return json([{ id: 'B', displayAlias: '合成 B' }]);
+      if (url.endsWith('/summary')) return json({ total_records: 0 });
+      if (url.endsWith('/ai-fill')) {
+        fills.push(JSON.parse(String(init.body)));
+        return json({
+          transcript: '11:40喝150，13:10睡著，換尿布',
+          entries: [
+            { event_type: 'FEED', occurred_at: '2026-12-06T03:40:00.000Z', temporal_status: 'ACTUAL', payload: { milk_type: 'FORMULA', unit: 'ml', amount: 150 }, needs: [], heard: '11:40喝150' },
+            { event_type: 'SLEEP_START', occurred_at: '2026-12-06T05:10:00.000Z', temporal_status: 'ACTUAL', payload: {}, needs: [], heard: '13:10睡著' },
+            { event_type: 'MEAL', occurred_at: null, temporal_status: 'ACTUAL', payload: { meal_type: '午餐', description: '', completion: 'UNKNOWN' }, needs: ['time', 'description'], heard: '吃了' },
+          ],
+          manual: ['DIAPER'],
+        });
+      }
+      if (url.endsWith('/events') && init.method === 'POST') { posts.push(JSON.parse(String(init.body))); return json({ id: `e${posts.length}` }); }
+      throw new Error('unexpected ' + url);
+    });
+    renderPage(<ToastProvider><NewEntryPage /></ToastProvider>, { path: '/entry', user });
+    await settle();
+    fireEvent.change(screen.getByLabelText('用打字記錄'), { target: { value: '11:40喝150，13:10睡著，換尿布' } });
+    fireEvent.click(screen.getByRole('button', { name: '整理' }));
+    await settle();
+    expect(fills).toEqual([{ text: '11:40喝150，13:10睡著，換尿布' }]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/你寫的內容/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '尿布' })).toBeInTheDocument();
+    // The meal lacks a time and a dish: nothing can be saved until it is filled in or left out.
+    expect(within(dialog).getByRole('button', { name: '記錄這 3 筆' })).toBeDisabled();
+    const keep = within(dialog).getAllByRole('checkbox');
+    fireEvent.click(keep[2]);
+    fireEvent.change(within(dialog).getByLabelText('喝奶紀錄的時間'), { target: { value: '11:45' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '記錄這 2 筆' }));
+    await settle();
+    expect(posts).toEqual([
+      { event_type: 'FEED', occurred_at: '2026-12-06T11:45:00+08:00', payload: { milk_type: 'FORMULA', unit: 'ml', amount: 150 } },
+      { event_type: 'SLEEP_START', occurred_at: '2026-12-06T13:10:00+08:00', payload: {} },
+    ]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

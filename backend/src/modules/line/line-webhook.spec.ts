@@ -226,6 +226,40 @@ describe('Stage 2: LINE Messaging API Webhook Tests', () => {
     });
   });
 
+  describe('2b. Voice messages', () => {
+    it('stores no text for a voice note and queues a TRANSCRIBE job instead of EXTRACT', async () => {
+      const results = await webhookService.handleWebhook({
+        destination: 'Utest_bot_channel',
+        events: [{
+          type: 'message', mode: 'active', timestamp: 1625642911000,
+          source: { type: 'user', userId: 'U123456789' }, webhookEventId: 'evt_voice_001',
+          deliveryContext: { isRedelivery: false },
+          message: { id: 'line_voice_1', type: 'audio', duration: 8200 },
+        }],
+      });
+      expect(results[0].status).toBe('created');
+      const msg = Array.from(sourceMessagesTable.values())[0];
+      expect(msg.body_ciphertext).toBeNull();
+      const job = Array.from(jobsTable.values())[0];
+      expect(job.kind).toBe('TRANSCRIBE');
+      expect(job.dedupe_key).toBe('transcribe:Utest_bot_channel:line_voice_1');
+      expect(job.payload_refs).toMatchObject({ sourceMessageId: msg.id, lineMessageId: 'line_voice_1', audioDurationMs: 8200 });
+    });
+
+    it('still ignores stickers and images', async () => {
+      const results = await webhookService.handleWebhook({
+        destination: 'Utest_bot_channel',
+        events: [{
+          type: 'message', mode: 'active', timestamp: 1625642911000,
+          source: { type: 'user', userId: 'U123456789' }, webhookEventId: 'evt_sticker_001',
+          deliveryContext: { isRedelivery: false }, message: { id: 'line_sticker_1', type: 'sticker' },
+        }],
+      });
+      expect(results[0].status).toBe('unsupported_event');
+      expect(jobsTable.size).toBe(0);
+    });
+  });
+
   describe('3. Webhook Idempotency (Deduplication)', () => {
     it('should acknowledge redelivered webhook without creating duplicate message or job', async () => {
       const event: LineWebhookEvent = {

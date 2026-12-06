@@ -131,7 +131,8 @@ export class LineWebhookService {
   }
 
   /**
-   * Handles text message events.
+   * Handles text and voice messages. A voice note is transcribed first (TRANSCRIBE job),
+   * then goes through the same extraction as a typed message.
    */
   private async handleMessageEvent(
     tx: any,
@@ -139,7 +140,8 @@ export class LineWebhookService {
     channelId: string,
     receiptId: string,
   ): Promise<WebhookProcessResult> {
-    if (event.message?.type !== 'text' || !event.message?.text) {
+    const isAudio = event.message?.type === 'audio' && Boolean(event.message?.id);
+    if (!isAudio && (event.message?.type !== 'text' || !event.message?.text)) {
       return {
         eventId: event.webhookEventId,
         eventType: 'message',
@@ -181,7 +183,8 @@ export class LineWebhookService {
     }
 
     // Encrypt raw message body using AES-256-GCM
-    const encryptedBody = this.encryptionService.encrypt(event.message.text);
+    // A voice note has no text yet: the transcription job fills it in.
+    const encryptedBody = isAudio ? null : this.encryptionService.encrypt(event.message.text!);
 
     // 24-hour retention window per System Architecture
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -230,10 +233,10 @@ export class LineWebhookService {
 
     // Create EXTRACT Job in jobs table
     // payload_refs only contains internal references (NO message body in job payload!)
-    const dedupeKey = `extract:${channelId}:${lineMessageId}`;
+    const dedupeKey = `${isAudio ? 'transcribe' : 'extract'}:${channelId}:${lineMessageId}`;
     const job = await tx.job.create({
       data: {
-        kind: 'EXTRACT',
+        kind: isAudio ? 'TRANSCRIBE' : 'EXTRACT',
         dedupe_key: dedupeKey,
         payload_refs: {
           sourceMessageId: sourceMessage.id,
@@ -241,6 +244,7 @@ export class LineWebhookService {
           lineMessageId,
           lineUserId: event.source?.userId,
           replyToken: event.replyToken,
+          ...(isAudio ? { audioDurationMs: event.message.duration ?? null } : {}),
         },
         status: 'READY',
         attempts: 0,

@@ -7,6 +7,8 @@ import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { CATEGORIES, DailySummary, EntryCategory } from '../features/entry/categories';
 import { EntrySheet, EntrySubmission } from '../features/entry/EntrySheet';
+import { VoicePanel } from '../features/entry/VoicePanel';
+import { AiFillResult, AiFillSheet, MANUAL_CATEGORY } from '../features/entry/AiFillSheet';
 
 interface ChildInfo { id: string; displayAlias: string }
 
@@ -38,6 +40,7 @@ export const NewEntryPage: React.FC = () => {
   const child = list.find((c) => c.id === params.get('child_id')) || list[0];
   const summary = useApi<DailySummary>(child ? `/api/children/${child.id}/summary` : null);
   const [active, setActive] = useState<EntryCategory | null>(null);
+  const [filled, setFilled] = useState<AiFillResult | null>(null);
 
   // Links like /entry?tab=growth open that category's form directly, once.
   const tab = params.get('tab');
@@ -58,12 +61,25 @@ export const NewEntryPage: React.FC = () => {
     summary.reload();
   };
 
+  // Records the AI filled in, checked by the caregiver: each saved through the usual entry.
+  const saveFilled = (body: Record<string, unknown>) => api(`/api/children/${child!.id}/events`, { method: 'POST', body }).then(() => undefined);
+  /** saved < 0: some were saved before an error, and the sheet stays open with the rest. */
+  const filledDone = (saved: number) => {
+    summary.reload();
+    if (saved >= 0) { setFilled(null); toast(`已記錄${child!.displayAlias}的 ${saved} 筆紀錄`); }
+  };
+  const manualLabels = (filled?.manual || [])
+    .map((t) => CATEGORIES.find((c) => c.key === MANUAL_CATEGORY[t]))
+    .filter((c, i, all): c is EntryCategory => Boolean(c) && all.indexOf(c) === i)
+    .map((c) => ({ key: c.key, label: c.label }));
+  const openManual = (key: string) => { setFilled(null); setActive(CATEGORIES.find((c) => c.key === key) || null); };
+
   const selectChild = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
 
   const body = () => {
     if (children.loading) return <LoadingState label="載入孩子資料" rows={4} />;
     if (children.error) return <ErrorState message={children.error.message} onRetry={children.reload} />;
-    if (!child) return <EmptyState icon="child_care" title="還沒有可以記錄的孩子" description="接受家長的照護邀請後，就能在這裡記錄。" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有可以記錄的孩子" description="到首頁新增你照顧的孩子，就能在這裡記錄。" />;
     if (summary.error) return <ErrorState message={`今日摘要載入失敗：${summary.error.message}`} onRetry={summary.reload} />;
     const s = summary.data;
     const main = MAIN.map((k) => CATEGORIES.find((c) => c.key === k)).filter(Boolean) as EntryCategory[];
@@ -108,18 +124,7 @@ export const NewEntryPage: React.FC = () => {
           ))}
         </div>
 
-        <section aria-labelledby="voice-heading" className="rounded-card bg-ok-soft px-5 py-4 flex flex-col gap-3">
-          <h2 id="voice-heading" className="text-[20px] text-ink font-heavy">用說的也可以</h2>
-          <p className="self-start relative bg-paper-raised rounded-[20px] px-4 py-2.5 text-[16px] text-ink">
-            「十點半喝奶 150，十一點睡著」
-          </p>
-          <p className="text-[14px] leading-6 text-ink-2">
-            現在可以在 LINE 傳這樣的文字給 CareLink，會整理成草稿讓你確認。App 內直接按住說話，下一版上線。
-          </p>
-          <button type="button" disabled className="h-14 rounded-full bg-sun/60 text-ink/70 font-heavy text-[19px] inline-flex items-center justify-center gap-2 cursor-not-allowed">
-            <CareIcon name="microphone" size={40} className="opacity-70" />按住說話・即將推出
-          </button>
-        </section>
+        <VoicePanel childId={child.id} onResult={setFilled} />
       </>
     );
   };
@@ -135,6 +140,7 @@ export const NewEntryPage: React.FC = () => {
       ) : undefined}
     >
       {body()}
+      <AiFillSheet result={filled} childName={child?.displayAlias || ''} manualLabels={manualLabels} onClose={() => setFilled(null)} onSave={saveFilled} onDone={filledDone} onManual={openManual} />
       <EntrySheet category={active} childName={child?.displayAlias || ''} onClose={() => setActive(null)} onSubmit={save} />
     </Page>
   );

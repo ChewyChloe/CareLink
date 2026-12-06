@@ -28,7 +28,7 @@ docker run --env-file backend/.env -p 3000:3000 carelink
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_PROVIDER_ID`、`LINE_MESSAGING_CHANNEL_ID`、`LINE_MINI_APP_CHANNEL_ID` | LINE Developers Console |
 | `SESSION_SECRET` | 32 字元以上隨機字串 |
 | `MESSAGE_ENCRYPTION_KEY` | 32 位元組金鑰 |
-| `GEMINI_API_KEY`、`GEMINI_MODEL` | Google AI Studio |
+| `GEMINI_API_KEY`、`GEMINI_MODEL` | Google AI Studio。同一把金鑰也負責聽語音（LINE 語音訊息、App 按住說話）；沒設定時只能用打字 |
 
 映像檔預設 `NODE_ENV=production`、`PORT=3000`、`STATIC_DIR=/app/public`。
 
