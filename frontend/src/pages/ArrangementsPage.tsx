@@ -302,7 +302,10 @@ const AskSheet: React.FC<{
           <TextInput type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} aria-label="其他日期" />
           {dayNote && <p className={cx('text-[15px]', day?.holiday ? 'text-ink font-medium-ink' : 'text-ink-2')}>{dayNote}</p>}
           {day?.holiday && kind === 'OVERTIME' && (
-            <p className="text-[15px] text-ink-2">假日沒有平常的收托，要不要改成<button type="button" className="underline text-ink mx-0.5" onClick={() => pickKind('TEMP')}>臨托</button>？</p>
+            <div className="rounded-2xl bg-sun-soft px-4 py-3 flex flex-col gap-2">
+              <p className="text-[15px] text-ink">這天放假，保母平常不收托，所以不算延托。這天要托的話，請選「臨托」（假日臨托）。</p>
+              <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => pickKind('TEMP')}>改成臨托</Button>
+            </div>
           )}
         </div>
 
