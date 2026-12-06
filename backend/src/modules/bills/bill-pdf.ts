@@ -165,7 +165,7 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
     swatch(OK, top);
     swatch(SOFT, top + 22);
     doc.fillColor(INK2).fontSize(12)
-      .text('有來，寫到達到離開的時間', left + 30, top, { width: width - 30 })
+      .text('有來', left + 30, top, { width: width - 30 })
       .text('放假', left + 30, top + 22, { width: width - 30 })
       .text('延：延托　臨：臨托　夜：夜托', left, top + 44, { width })
       .text('病：病假　事：事假　約：約好的托育', left, top + 66, { width });
