@@ -47,7 +47,9 @@ export async function linkGroupByCode(
     create: { channel_id: p.channelId, line_group_id: p.lineGroupId },
     update: { left_at: null },
   });
-  const ids = [...new Map(children.map((c: any) => [c.id, c])).values()] as any[];
+  // In the order the caregiver picked them, not the order the database returns them.
+  const ids = ([...new Map(children.map((c: any) => [c.id, c])).values()] as any[])
+    .sort((a, b) => code.child_ids.indexOf(a.id) - code.child_ids.indexOf(b.id));
   for (const c of ids) {
     await db.lineGroupChild.upsert({
       where: { child_id: c.id },
