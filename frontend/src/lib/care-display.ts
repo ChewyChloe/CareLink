@@ -200,7 +200,7 @@ export function eventDetail(type: string, payload: Record<string, any>, duration
     case 'NOTE':
       return String(payload.content || '');
     case 'CHECK_IN':
-      return '抵達托育中心 · 體溫正常';
+      return payload.person ? `由 ${payload.person} 送來` : '抵達簽到';
     case 'CHECK_OUT':
       return payload.person ? `由 ${payload.person} 接回家` : '離園簽退';
     case 'PLANNED_PICKUP':
