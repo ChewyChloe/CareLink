@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildDayDigest, DigestEvent } from './day-digest';
-import { buildDailySummaryCarousel, dailySummaryAltText } from '../line/flex/daily-summary-flex.builder';
+import { buildDailySummaryCarousel, dailySummaryAltText, glyphKeys } from '../line/flex/daily-summary-flex.builder';
 import { DailySummaryWorker, publicAssetBase } from '../jobs/daily-summary.worker';
 
 const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+08:00`);
@@ -47,10 +47,12 @@ describe('buildDailySummaryCarousel', () => {
 
   it('is a few full cards: overview, 吃喝睡, 照護與活動, then the journal', () => {
     expect(flex.type).toBe('carousel');
-    const titles = flex.contents.map((b: any) => b.body.contents[1].contents.at(-1).contents[0].text);
-    expect(titles).toEqual(['湯圓今天的一天', '吃喝睡', '照護與活動', '看完整日誌']);
+    // titles are 粉圓 images, since LINE text cannot use a custom font
+    const titles = flex.contents.map((b: any) => b.body.contents[1].contents.at(-1).contents[0].url);
+    expect(titles).toEqual(['day', 'eat-sleep', 'care', 'journal'].map((k) => `https://app.example.com/line/type/title-${k}.png`));
     // the overview has the 2×2 of the day's numbers
-    for (const v of ['270 ml', '1h25m', '1 餐', '1 次']) expect(JSON.stringify(flex.contents[0])).toContain(`"text":"${v}"`);
+    const cover = JSON.stringify(flex.contents[0]);
+    for (const k of ['g-2', 'g-7', 'g-0', 'g-space', 'g-ml', 'g-h', 'g-m', 'g-meal', 'g-times']) expect(cover).toContain(`/line/type/${k}.png`);
     // milk, meals and naps share one timeline, in time order
     expect(JSON.stringify(flex.contents[1]).match(/"text":"\d\d:\d\d"/g)).toEqual(['"text":"09:30"', '"text":"10:40"', '"text":"12:30"', '"text":"14:00"']);
     expect(json).toContain('08:05 到・17:40 媽媽接回');
@@ -61,6 +63,14 @@ describe('buildDailySummaryCarousel', () => {
     const only = buildDailySummaryCarousel({ childAlias: '湯圓', digest: buildDayDigest([day[1]], DAY), assetBase: null });
     expect(only.contents).toHaveLength(2); // overview + 吃喝睡; no journal card without a link
     expect(JSON.stringify(only)).not.toContain('"type":"image"');
+    // without images the titles and numbers fall back to text
+    expect(JSON.stringify(only)).toContain('"text":"今天的一天"');
+    expect(JSON.stringify(only)).toContain('"text":"150 ml"');
+  });
+  it('numbers are split into glyph images; anything without a glyph stays text', () => {
+    expect(glyphKeys('270 ml')).toEqual(['2', '7', '0', 'space', 'ml']);
+    expect(glyphKeys('1h25m')).toEqual(['1', 'h', '2', '5', 'm']);
+    expect(glyphKeys('36.8°C')).toBeNull();
   });
   it('makes no judgements and shows no prices', () => {
     expect(json).not.toMatch(/正常|健康|乖|NT\$|元/);

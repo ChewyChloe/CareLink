@@ -1,4 +1,5 @@
 import { DayDigest, fmtDuration } from '../../daily-summary/day-digest';
+import { GLYPH_TEXT, GLYPH_WIDTH, TITLE_TEXT, TITLE_WIDTH, TYPE_HEIGHT } from './huninn-type';
 
 /**
  * The evening summary as a swipeable LINE carousel of a few full cards:
@@ -26,6 +27,39 @@ export interface DailySummaryInput {
 }
 
 type Row = { time: string; icon: string; text: string };
+type TitleKey = keyof typeof TITLE_TEXT;
+
+/**
+ * Titles and big numbers are drawn in 粉圓 (LINE text cannot use a custom font): fixed title
+ * images, and numbers put together from one image per glyph. Plain text when there is no image host.
+ */
+const sized = (url: string, w: number, boxHeight: number) => ({
+  type: 'image', url, flex: 0, align: 'start', aspectMode: 'fit',
+  aspectRatio: `${w}:${TYPE_HEIGHT}`, size: `${Math.round((w / TYPE_HEIGHT) * boxHeight)}px`,
+});
+function typeTitle(base: string | null, key: TitleKey, boxHeight = 34) {
+  return base ? sized(`${base}/line/type/title-${key}.png`, TITLE_WIDTH[key], boxHeight) : text(TITLE_TEXT[key], { size: 'xl', weight: 'bold' });
+}
+/** "270 ml" → glyph keys, or null when a character has no glyph image. */
+export function glyphKeys(value: string): string[] | null {
+  const keys: string[] = [];
+  const byText = Object.entries(GLYPH_TEXT).sort((a, b) => b[1].length - a[1].length);
+  for (let i = 0; i < value.length;) {
+    const hit = byText.find(([, t]) => value.startsWith(t, i));
+    if (!hit) return null;
+    keys.push(hit[0]);
+    i += hit[1].length;
+  }
+  return keys;
+}
+function typeNumber(base: string | null, value: string, boxHeight: number, fallback: Record<string, any>) {
+  const keys = base ? glyphKeys(value) : null;
+  if (!base || !keys) return text(value, fallback);
+  return {
+    type: 'box', layout: 'horizontal', spacing: 'none', flex: 0,
+    contents: keys.map((k) => sized(`${base}/line/type/g-${k}.png`, GLYPH_WIDTH[k], boxHeight)),
+  };
+}
 
 const md = (date: string) => {
   const [y, m, d] = date.split('-').map(Number);
@@ -42,7 +76,7 @@ const img = (base: string | null, name: string, size: string) =>
 const vrule = (h: string) => ({ type: 'box', layout: 'vertical', flex: 0, width: '2px', height: h, backgroundColor: '#63402818', contents: [] });
 
 /** The top of every card: who and which day, then the card's sticker and title. */
-function header(input: DailySummaryInput, icon: string, title: string, sub?: string) {
+function header(input: DailySummaryInput, icon: string, title: TitleKey, sub?: string) {
   const base = input.assetBase || null;
   return [
     { type: 'box', layout: 'horizontal', alignItems: 'center', contents: [
@@ -52,8 +86,8 @@ function header(input: DailySummaryInput, icon: string, title: string, sub?: str
     { type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'lg', alignItems: 'center', contents: [
       ...img(base, icon, '60px'), ...(base ? [vrule('48px')] : []),
       { type: 'box', layout: 'vertical', flex: 1, contents: [
-        text(title, { size: 'xl', weight: 'bold' }),
-        ...(sub ? [text(sub, { size: 'sm', color: C.ink2 })] : []),
+        typeTitle(base, title),
+        ...(sub ? [text(sub, { size: 'sm', color: C.ink2, margin: 'xs' })] : []),
       ] },
     ] },
   ];
@@ -79,7 +113,7 @@ function tile(base: string | null, icon: string, value: string, label: string) {
   return {
     type: 'box', layout: 'horizontal', flex: 1, spacing: 'sm', alignItems: 'center', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md',
     contents: [...img(base, icon, '32px'), { type: 'box', layout: 'vertical', flex: 1, contents: [
-      text(value, { size: 'md', weight: 'bold', wrap: false }), text(label, { size: 'xxs', color: C.ink2, wrap: false }),
+      typeNumber(base, value, 24, { size: 'md', weight: 'bold', wrap: false }), text(label, { size: 'xxs', color: C.ink2, wrap: false }),
     ] }],
   };
 }
@@ -110,7 +144,7 @@ export function buildDailySummaryCarousel(input: DailySummaryInput): Record<stri
     grid.push({ type: 'box', layout: 'horizontal', spacing: 'sm', margin: i ? 'sm' : 'lg', contents: tiles[i + 1] ? [tiles[i], tiles[i + 1]] : [tiles[i], { type: 'filler' }] });
   }
   bubbles.push(bubble(input, C.sunSoft, [
-    ...header(input, 'mascot', `${input.childAlias}今天的一天`, span || undefined),
+    ...header(input, 'mascot', 'day', span || undefined),
     ...grid,
     { type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
       pill(`${d.total} 筆紀錄`, C.sunMid), { type: 'filler' },
@@ -126,7 +160,7 @@ export function buildDailySummaryCarousel(input: DailySummaryInput): Record<stri
   ].sort((a, b) => a.time.localeCompare(b.time));
   if (eatSleep.length) {
     const sub = [d.feed_total_ml && `奶 ${d.feed_total_ml} ml`, d.sleeps.length && `睡 ${fmtDuration(d.sleep_total_minutes)}`, d.meals.length && `${d.meals.length} 餐`].filter(Boolean).join('・');
-    bubbles.push(bubble(input, C.okSoft, [...header(input, 'milk', '吃喝睡', sub), timeline(input, eatSleep)]));
+    bubbles.push(bubble(input, C.okSoft, [...header(input, 'milk', 'eat-sleep', sub), timeline(input, eatSleep)]));
   }
 
   // 3. 照護與活動
@@ -138,7 +172,7 @@ export function buildDailySummaryCarousel(input: DailySummaryInput): Record<stri
   if (care.length || d.diapers || d.bowel_movements) {
     const sub = [d.diapers && `換尿布 ${d.diapers} 次`, d.bowel_movements && `大便 ${d.bowel_movements} 次`, d.activities.length && `${d.activities.length} 個活動`].filter(Boolean).join('・');
     bubbles.push(bubble(input, C.peach, [
-      ...header(input, d.activities.length ? 'activity' : 'temperature', '照護與活動', sub || undefined),
+      ...header(input, d.activities.length ? 'activity' : 'temperature', 'care', sub || undefined),
       ...(care.length ? [timeline(input, care)] : []),
     ]));
   }
@@ -154,7 +188,7 @@ export function buildDailySummaryCarousel(input: DailySummaryInput): Record<stri
       contents: [{ type: 'button', style: 'secondary', color: C.sun, height: 'md', action: { type: 'uri', label: '打開今日日誌', uri: input.appUrl } }],
     } : undefined;
     bubbles.push(bubble(input, C.raised, [
-      ...header(input, d.notes.length ? 'message' : 'journal', d.notes.length ? '今天的記事' : '看完整日誌', d.notes.length ? undefined : '每一筆紀錄，也可以留言給老師'),
+      ...header(input, d.notes.length ? 'message' : 'journal', d.notes.length ? 'notes' : 'journal', d.notes.length ? undefined : '每一筆紀錄，也可以留言給老師'),
       ...notes,
     ], footer));
   }
