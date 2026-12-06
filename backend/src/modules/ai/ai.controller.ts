@@ -17,8 +17,8 @@ export class ExtractTestDto {
   text: string;
   @IsOptional() @IsString() @MaxLength(80)
   childAlias?: string;
-  @IsOptional() @IsIn(['gemini', 'mock'])
-  forceProvider?: 'gemini' | 'mock';
+  @IsOptional() @IsIn(['claude', 'gemini', 'mock'])
+  forceProvider?: 'claude' | 'gemini' | 'mock';
 }
 
 @Controller(['ai', 'api/ai'])

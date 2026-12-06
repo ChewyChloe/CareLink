@@ -89,7 +89,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
   /**
    * Processes a single EXTRACT job by ID according to state machine and security boundaries.
    */
-  async processExtractJob(jobId: string, forceProvider?: 'gemini' | 'mock'): Promise<JobProcessingResult> {
+  async processExtractJob(jobId: string, forceProvider?: 'claude' | 'gemini' | 'mock'): Promise<JobProcessingResult> {
     // 1. Claim job lease
     let job: any;
     let payloadRefs: { source_message_id?: string } = {};

@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CareExtractionProvider, CareExtractionResult } from './provider/care-extraction-provider.interface';
 import { GeminiCareExtractionProvider } from './provider/gemini-care-extraction.provider';
+import { ClaudeCareExtractionProvider } from './provider/claude-care-extraction.provider';
+import { GroqTranscriptionProvider } from './provider/groq-transcription.provider';
 import { MockCareExtractionProvider } from './provider/mock-care-extraction.provider';
 import { AiInputSanitizer, AuthorizedChildCandidate } from './sanitizer/ai-input-sanitizer';
 import { DEFAULT_GEMINI_MODEL } from './prompts/care-extraction.prompt';
@@ -17,8 +19,10 @@ export interface ExtractOptions {
   authorizedChildren?: AuthorizedChildCandidate[];
   referenceDate?: string;
   messageSentAt?: Date;
-  forceProvider?: 'gemini' | 'mock';
+  forceProvider?: AiProviderName;
 }
+
+export type AiProviderName = 'claude' | 'gemini' | 'mock';
 
 export interface ExtractResultWithSanitization extends CareExtractionResult {
   tokenToChildIdMap: Record<string, string>;
@@ -30,18 +34,25 @@ export interface ExtractResultWithSanitization extends CareExtractionResult {
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly geminiProvider: GeminiCareExtractionProvider;
+  private readonly claudeProvider: ClaudeCareExtractionProvider;
   private readonly mockProvider: MockCareExtractionProvider;
   private readonly hasGeminiKey: boolean;
+  /** Which model turns text into records when nothing forces one. */
+  readonly textProvider: AiProviderName;
   /** Tests swap in a fake here. */
   transcriber: SpeechTranscriber;
 
   constructor(private readonly configService: ConfigService) {
     this.geminiProvider = new GeminiCareExtractionProvider(configService);
+    this.claudeProvider = new ClaudeCareExtractionProvider(configService);
     this.mockProvider = new MockCareExtractionProvider();
-    this.transcriber = new GeminiTranscriptionProvider(configService);
 
     const apiKey = this.configService.get<string>('GEMINI_API_KEY') || '';
     this.hasGeminiKey = Boolean(apiKey.trim() && !apiKey.startsWith('your_'));
+    this.textProvider = pickTextProvider(this.configService.get<string>('AI_PROVIDER'), this.claudeProvider.isConfigured(), this.hasGeminiKey);
+    // Claude does not take audio: voice goes to Whisper on Groq when it has a key, else Gemini.
+    const groq = new GroqTranscriptionProvider(configService);
+    this.transcriber = groq.isConfigured() ? groq : new GeminiTranscriptionProvider(configService);
   }
 
   /**
@@ -62,13 +73,8 @@ export class AiService {
 
     // 2. Select Provider
     let provider: CareExtractionProvider;
-    if (options.forceProvider === 'gemini') {
-      provider = this.geminiProvider;
-    } else if (options.forceProvider === 'mock') {
-      provider = this.mockProvider;
-    } else {
-      provider = this.hasGeminiKey ? this.geminiProvider : this.mockProvider;
-    }
+    const which = options.forceProvider || this.textProvider;
+    provider = which === 'claude' ? this.claudeProvider : which === 'gemini' ? this.geminiProvider : this.mockProvider;
 
     // 3. Execute Extraction
     const extractionResult = await provider.extract({
@@ -125,9 +131,12 @@ export class AiService {
     return this.transcriber.transcribe(audio, mimeType);
   }
 
-  getGeminiStatus(): { configured: boolean; model: string; verificationStatus: string } {
+  getGeminiStatus(): { configured: boolean; model: string; verificationStatus: string; textProvider: AiProviderName; claudeModel: string; voice: string } {
     const configuredModel = this.configService.get<string>('GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
     return {
+      textProvider: this.textProvider,
+      claudeModel: this.claudeProvider.model,
+      voice: this.transcriber instanceof GroqTranscriptionProvider ? 'groq' : this.transcriber.isConfigured() ? 'gemini' : 'none',
       configured: this.hasGeminiKey,
       model: configuredModel.trim(),
       verificationStatus: this.hasGeminiKey
@@ -135,4 +144,13 @@ export class AiService {
         : 'LIVE_GEMINI_VERIFICATION_PENDING',
     };
   }
+}
+
+/** AI_PROVIDER wins when its key is there; otherwise Claude, then Gemini, then the offline rules. */
+export function pickTextProvider(wanted: string | undefined, hasClaude: boolean, hasGemini: boolean): AiProviderName {
+  const w = (wanted || '').trim().toLowerCase();
+  if (w === 'mock') return 'mock';
+  if (w === 'claude' && hasClaude) return 'claude';
+  if (w === 'gemini' && hasGemini) return 'gemini';
+  return hasClaude ? 'claude' : hasGemini ? 'gemini' : 'mock';
 }
