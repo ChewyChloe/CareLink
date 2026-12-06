@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
 import { TimelineItemDto } from './timeline.dto';
 import { CreateManualEventDto } from './manual-entry.dto';
 import { validateEventPayload } from './event-payload.schemas';
@@ -18,6 +18,12 @@ export class ManualEventService extends CareAccessBase {
     dto: CreateManualEventDto,
   ): Promise<TimelineItemDto> {
     const grant = await this.assertChildAccess(childId, userId);
+
+    // Sent again after a dropped connection: answer with the record already saved.
+    if (dto.client_ref) {
+      const again = await this.replay(childId, userId, dto.client_ref);
+      if (again) return again;
+    }
 
     const hasCareWrite =
       grant.role === 'CAREGIVER' ||
@@ -105,6 +111,7 @@ export class ManualEventService extends CareAccessBase {
     const result = await this.prisma.$transaction(async (tx) => {
       const careEvent = await tx.careEvent.create({
         data: {
+          client_ref: dto.client_ref || null,
           child_id: childId,
           relationship_id: relationshipId!,
           created_by: userId,
@@ -202,7 +209,16 @@ export class ManualEventService extends CareAccessBase {
       });
 
       return { careEvent, revision };
+    }).catch((e: any) => {
+      // The same record arrived twice at once: the other request saved it.
+      if (e?.code === 'P2002' && dto.client_ref) return null;
+      throw e;
     });
+    if (!result) {
+      const again = await this.replay(childId, userId, dto.client_ref!);
+      if (again) return again;
+      throw new ConflictException('這筆紀錄已經存過了');
+    }
 
     // Tell the parents about important records; the record is saved either way.
     await queueEventNotices(this.prisma, [result.careEvent]).catch((e) =>
@@ -231,6 +247,35 @@ export class ManualEventService extends CareAccessBase {
       source_message_id: null,
       guardian_instruction_id: result.careEvent.guardian_instruction_id,
       provenance_text: formatProvenanceText('MANUAL', attachedInstruction),
+    };
+  }
+
+  /** The record saved earlier under this client_ref, in the shape a new one is returned in. */
+  private async replay(childId: string, userId: string, clientRef: string): Promise<TimelineItemDto | null> {
+    const e = await this.prisma.careEvent.findUnique({ where: { client_ref: clientRef }, include: { revisions: { orderBy: { revision_no: 'asc' } } } });
+    if (!e) return null;
+    if (e.child_id !== childId || e.created_by !== userId) throw new ConflictException('這筆紀錄的編號重複了，請重新記錄');
+    const first = e.revisions[0];
+    const payload = (first?.payload || {}) as Record<string, any>;
+    return {
+      event_id: e.id,
+      child_id: e.child_id,
+      revision_no: first.revision_no,
+      event_type: e.event_type,
+      temporal_status: payload.temporal_status || 'ACTUAL',
+      occurred_at: first.occurred_at.toISOString(),
+      payload,
+      status: 'RECORDED',
+      action: 'RECORD',
+      reason: null,
+      supersedes_revision_id: null,
+      confirmed_by: first.confirmed_by,
+      confirmed_at: first.confirmed_at.toISOString(),
+      attendance_session_id: e.attendance_session_id,
+      source_type: 'MANUAL',
+      source_message_id: null,
+      guardian_instruction_id: e.guardian_instruction_id,
+      provenance_text: formatProvenanceText('MANUAL', null),
     };
   }
 }

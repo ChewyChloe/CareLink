@@ -295,6 +295,8 @@ model CareEvent {
   source_message_id       String?             @db.Uuid
   guardian_instruction_id String?             @db.Uuid
   current_revision_id     String?             @db.Uuid
+  /// Made by the phone for a record saved without signal and sent later: the same one is saved once.
+  client_ref              String?             @unique @db.Uuid
   created_by              String              @db.Uuid
   created_at              DateTime            @default(now()) @db.Timestamptz
   updated_at              DateTime            @updatedAt @db.Timestamptz

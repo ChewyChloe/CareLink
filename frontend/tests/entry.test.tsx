@@ -33,7 +33,7 @@ describe('new entry', () => {
     await settle();
     expect(posts).toHaveLength(1);
     expect(posts[0].url).toBe('/api/children/B/events');
-    expect(posts[0].body).toEqual({ event_type: 'FEED', occurred_at: '10:30', payload: { milk_type: 'BREAST_MILK', amount: 150, unit: 'ml' } });
+    expect(posts[0].body).toEqual({ event_type: 'FEED', occurred_at: '10:30', payload: { milk_type: 'BREAST_MILK', amount: 150, unit: 'ml' }, client_ref: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -111,8 +111,8 @@ describe('deep link', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '記錄這 2 筆' }));
     await settle();
     expect(posts).toEqual([
-      { event_type: 'FEED', occurred_at: '2026-12-06T11:45:00+08:00', payload: { milk_type: 'FORMULA', unit: 'ml', amount: 150 } },
-      { event_type: 'SLEEP_START', occurred_at: '2026-12-06T13:10:00+08:00', payload: {} },
+      { event_type: 'FEED', occurred_at: '2026-12-06T11:45:00+08:00', payload: { milk_type: 'FORMULA', unit: 'ml', amount: 150 }, client_ref: expect.any(String) },
+      { event_type: 'SLEEP_START', occurred_at: '2026-12-06T13:10:00+08:00', payload: {}, client_ref: expect.any(String) },
     ]);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

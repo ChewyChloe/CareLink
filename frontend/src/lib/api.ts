@@ -9,6 +9,10 @@ export class ApiError extends Error {
 }
 
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
+/** Mobile networks can hang without failing: give up and say so rather than spin forever. */
+const READ_TIMEOUT_MS = 15_000;
+const WRITE_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 90_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function messageFor(status: number, body: any): string {
@@ -23,9 +27,24 @@ function messageFor(status: number, body: any): string {
 
 export interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
-  /** Extra attempts for GET when the network drops or the server is briefly unavailable. */
+  /**
+   * Extra attempts when the network drops or the server is briefly unavailable. GETs get 2;
+   * a write only when the caller says it is safe to send twice (e.g. it carries a client_ref).
+   */
   retries?: number;
+  /** Milliseconds before giving up; defaults depend on the kind of request. */
+  timeoutMs?: number;
 }
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  if (typeof AbortController === 'undefined') return undefined;
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
+/** The error a dropped or timed-out connection gives: worth trying again later. */
+export const isNetworkError = (e: unknown) => e instanceof ApiError && e.offline;
 
 export async function api<T = unknown>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
@@ -43,8 +62,11 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
       throw new ApiError('目前沒有網路連線，資料尚未送出', 0, true);
     }
     let res: Response;
+    const isUpload = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    const timeout = options.timeoutMs ?? (isUpload ? UPLOAD_TIMEOUT_MS : isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+    const { retries: _r, timeoutMs: _t, ...init } = options;
     try {
-      res = await fetch(path, { ...options, method, headers, body, credentials: 'include' });
+      res = await fetch(path, { ...init, method, headers, body, credentials: 'include', signal: options.signal || timeoutSignal(timeout) });
     } catch {
       if (attempt < retries) { await sleep(400 * 2 ** attempt); continue; }
       throw new ApiError('網路連線不穩定，請確認網路後再試', 0, true);

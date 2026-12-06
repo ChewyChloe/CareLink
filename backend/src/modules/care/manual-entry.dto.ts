@@ -1,4 +1,4 @@
-import { IsIn, IsISO8601, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsISO8601, IsUUID, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 /*
  * The global ValidationPipe runs with whitelist + forbidNonWhitelisted, so every
@@ -15,6 +15,9 @@ export class CreateManualEventDto {
   temporal_status?: 'ACTUAL' | 'PLANNED';
   @IsOptional() @IsString()
   guardian_instruction_id?: string;
+  /** Set by the app for each record: sending the same record again (after a dropped connection) saves it once. */
+  @IsOptional() @IsUUID()
+  client_ref?: string;
 }
 
 export class RecordDailyLogViewDto {

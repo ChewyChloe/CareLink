@@ -1,3 +1,4 @@
+import { clearApiCache } from '../lib/useApi';
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { liffService, LiffInitResult } from '../lib/liff/liff';
 import { rememberInvitationToken } from '../lib/invitation-token';
@@ -127,6 +128,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         credentials: 'include',
       });
     } finally {
+      clearApiCache();
       liffService.logout();
       setUser(null);
     }

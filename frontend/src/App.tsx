@@ -6,7 +6,8 @@ import { HolidaysPage } from './pages/HolidaysPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Navigation } from './components/Navigation';
-import { Button, OfflineBanner, ToastProvider } from './components/ui';
+import { Button, ToastProvider } from './components/ui';
+import { ConnectionBar } from './components/ConnectionBar';
 import { ChildrenPage } from './pages/ChildrenPage';
 import { NewEntryPage } from './pages/NewEntryPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -41,7 +42,7 @@ export const AppRoutes: React.FC = () => {
   }
   return (
     <BrowserRouter>
-      <OfflineBanner />
+      <ConnectionBar />
       <div className="min-h-screen bg-surface md:pl-24">
         <Navigation />
         {preview && !user && <p role="status" className="sticky top-0 z-[35] bg-well text-ink-2 border-b border-rule text-[14px] text-center py-1.5">展示模式，以下都是合成資料</p>}

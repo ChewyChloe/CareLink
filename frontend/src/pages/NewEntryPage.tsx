@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CareIcon, ChildTabs, EmptyState, ErrorState, LoadingState, Page, useToast } from '../components/ui';
-import { api } from '../lib/api';
+import { useAuth } from '../auth/AuthContext';
+import { saveRecord } from '../lib/outbox';
 import { CATEGORY_STICKER } from '../lib/care-sticker';
 import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
@@ -34,6 +35,7 @@ function tag(key: string, s?: Partial<DailySummary>): string | null {
 
 export const NewEntryPage: React.FC = () => {
   const toast = useToast();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const children = useApi<ChildInfo[]>('/api/children');
   const list = children.data || [];
@@ -54,19 +56,30 @@ export const NewEntryPage: React.FC = () => {
 
   const today = useMemo(() => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric' }).format(new Date()), []);
 
+  // Every record goes through the outbox: with no signal it is kept on the phone and sent later, once.
+  const keep = (label: string, body: Record<string, unknown>) =>
+    saveRecord({ userId: user?.id || '', childId: child!.id, childName: child!.displayAlias, label, body });
+  const OFFLINE_SAVED = '沒有網路，已先存在手機，有網路會自動送出';
+
   const save = async ({ eventType, time, payload }: EntrySubmission) => {
-    await api(`/api/children/${child!.id}/events`, { method: 'POST', body: { event_type: eventType, occurred_at: time, payload } });
+    const how = await keep(active?.label || '', { event_type: eventType, occurred_at: time, payload });
     setActive(null);
-    toast(`已記錄${child!.displayAlias}的${active?.label}`);
-    summary.reload();
+    toast(how === 'queued' ? OFFLINE_SAVED : `已記錄${child!.displayAlias}的${active?.label}`);
+    if (how === 'saved') summary.reload();
   };
 
   // Records the AI filled in, checked by the caregiver: each saved through the usual entry.
-  const saveFilled = (body: Record<string, unknown>) => api(`/api/children/${child!.id}/events`, { method: 'POST', body }).then(() => undefined);
+  const queuedFilled = useRef(0);
+  const saveFilled = async (body: Record<string, unknown>) => {
+    const label = CATEGORIES.find((c) => c.key === body.event_type)?.label || '紀錄';
+    if ((await keep(label, body)) === 'queued') queuedFilled.current += 1;
+  };
   /** saved < 0: some were saved before an error, and the sheet stays open with the rest. */
   const filledDone = (saved: number) => {
     summary.reload();
-    if (saved >= 0) { setFilled(null); toast(`已記錄${child!.displayAlias}的 ${saved} 筆紀錄`); }
+    const queued = queuedFilled.current;
+    queuedFilled.current = 0;
+    if (saved >= 0) { setFilled(null); toast(queued ? OFFLINE_SAVED : `已記錄${child!.displayAlias}的 ${saved} 筆紀錄`); }
   };
   const manualLabels = (filled?.manual || [])
     .map((t) => CATEGORIES.find((c) => c.key === MANUAL_CATEGORY[t]))

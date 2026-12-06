@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { CareIcon, ChildTabs, EmptyState, ErrorState, IconButton, LoadingState, Page } from '../components/ui';
 import { getTodayKey } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
+import { usePendingRecords } from '../lib/outbox';
 import { CommentsSection } from '../features/timeline/CommentsSection';
 import { DateNav } from '../features/timeline/DateNav';
 import { DayLog } from '../features/timeline/DayLog';
@@ -59,6 +60,8 @@ export function TimelinePage() {
     </div>
   );
 
+  const waiting = usePendingRecords().filter((p) => p.childId === child?.id && !p.error).length;
+
   const body = () => {
     if (!isPreview && me.loading) return <LoadingState label="載入孩子資料" rows={4} />;
     if (!isPreview && me.error) {
@@ -67,6 +70,11 @@ export function TimelinePage() {
     if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立孩子資料或接受照護邀請後，日誌會出現在這裡。" />;
     return (
       <>
+        {waiting > 0 && (
+          <p role="note" className="mb-3 rounded-[20px] bg-sun-soft border border-rule px-4 py-3 text-[15px] text-ink">
+            還有 {waiting} 筆紀錄存在手機上，有網路時會自動送出，送出後才會出現在日誌裡。
+          </p>
+        )}
         <DayLog
           key={`${child.id}:${date}`}
           childId={child.id}
