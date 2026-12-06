@@ -129,7 +129,7 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
     const colW = width / 7;
     const rows = Math.ceil((new Date(`${p.period}-01T00:00:00Z`).getUTCDay() + p.days.length) / 7);
     const cellH = 64;
-    const need = 26 + 18 + rows * cellH + 30;
+    const need = 26 + 18 + rows * cellH + 84;
     top += 18;
     if (top + need > doc.page.height - 90) { doc.addPage(); doc.font('huninn'); top = 48; }
     doc.fillColor(INK).fontSize(14).text(`${m} 月的每一天`, left, top);
@@ -158,7 +158,11 @@ export function renderBillPdf(p: BillPdfInput): Promise<Buffer> {
       }
     });
     top += rows * cellH + 10;
-    doc.fillColor(INK2).fontSize(9).text('綠底：有來，寫到達到離開的時間　米色：放假　延：延托　臨：臨托　夜：夜托　病：病假　事：事假　約：約好的托育', left, top, { width });
+    doc.fillColor(INK2).fontSize(10)
+      .text('綠底：有來，寫到達到離開的時間', left, top, { width })
+      .text('米色：放假', left, top + 18, { width })
+      .text('延：延托　臨：臨托　夜：夜托', left, top + 36, { width })
+      .text('病：病假　事：事假　約：約好的托育', left, top + 54, { width });
   }
 
   // Footnote
