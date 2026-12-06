@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import {
-  BottomSheet, Button, CareIcon, ChildTabs, ChoiceChips, EmptyState, ErrorState, Icon, InlineAlert, LoadingState, Page, TextInput, useToast,
+  BottomSheet, Button, CareIcon, ChildTabs, EmptyState, ErrorState, Icon, InlineAlert, LoadingState, Page, TextInput, useToast,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
-import { Absence, BillLine, Extra, money, MonthResponse } from '../features/billing/types';
+import { BillLine, DayCell, Extra, money, MonthResponse } from '../features/billing/types';
+import { MonthCalendar, stayText } from '../features/billing/MonthCalendar';
 
+const todayTW = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date());
 const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
 const shiftMonth = (p: string, n: number) => { const [y, m] = p.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -44,9 +46,10 @@ export function BillingPage() {
   const m = useApi<MonthResponse>(childId ? `/api/children/${childId}/bills/${period}` : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [sheet, setSheet] = useState<'absence' | 'extra' | 'paid' | null>(null);
+  const [sheet, setSheet] = useState<'extra' | 'paid' | null>(null);
+  const [day, setDay] = useState<string | null>(null);
 
-  useEffect(() => { setError(''); setSheet(null); }, [childId, period]);
+  useEffect(() => { setError(''); setSheet(null); setDay(null); }, [childId, period]);
   const go = (next: Record<string, string>) => { const p = new URLSearchParams(params); Object.entries(next).forEach(([k, v]) => p.set(k, v)); setParams(p, { replace: true }); };
   const base = `/api/children/${childId}/bills/${period}`;
 
@@ -122,6 +125,14 @@ export function BillingPage() {
         )}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
+        {d.days.length > 0 && (
+          <section aria-labelledby="bill-cal" className="flex flex-col gap-2">
+            <h2 id="bill-cal" className="text-[22px] font-heavy text-ink">這個月的每一天</h2>
+            <p className="text-[14px] text-ink-2">點一天看那天怎麼算{caregiver ? '，也可以記病假、事假' : ''}。</p>
+            <MonthCalendar period={period} days={d.days} lines={b.lines} today={todayTW()} onPick={(c) => setDay(c.date)} />
+          </section>
+        )}
+
         <section aria-labelledby="bill-lines" className="flex flex-col gap-2">
           <h2 id="bill-lines" className="text-[22px] font-heavy text-ink">費用明細</h2>
           {b.lines.length === 0 ? <p className="text-[15px] text-ink-2">這個月還沒有費用。</p> : (
@@ -158,10 +169,10 @@ export function BillingPage() {
               ))}
               {d.absences.length === 0 && extras.length === 0 && <li className="py-3 text-[15px] text-ink-2">這個月沒有請假，也沒有禮金或其他項目。</li>}
             </ul>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="tonal" onClick={() => setSheet('absence')}>記請假</Button>
+            <div className="grid grid-cols-1 gap-2">
               <Button variant="tonal" onClick={() => setSheet('extra')}>加上禮金</Button>
             </div>
+            <p className="text-[14px] text-ink-2">要記請假，點上面月曆的那一天。</p>
           </section>
         )}
 
@@ -188,10 +199,18 @@ export function BillingPage() {
           <p className="text-[14px] leading-6 text-ink-2">金額照到園、離園紀錄、政府行事曆和{caregiver ? '你填的' : '保母填的'}<Link to={planLink} className="underline">收費方式</Link>計算，AI 不參與。這不是發票或收據。</p>
         </div>
 
+        <DaySheet cell={d.days.find((c) => c.date === day) || null} lines={b.lines} childId={childId} caregiver={caregiver && !d.paid_at}
+          busy={busy === 'absence'} onClose={() => setDay(null)}
+          onLeave={async (date, a) => {
+            setBusy('absence');
+            const path = `/api/children/${childId}/absences/${date}`;
+            const ok = await reloadAfter(a ? api(path, { method: 'PUT', body: a }) : api(path, { method: 'DELETE' }), a ? '已記錄請假' : '已取消請假');
+            setBusy(null);
+            if (ok) setDay(null);
+          }} />
+
         {caregiver && (
           <>
-            <AbsenceSheet open={sheet === 'absence'} period={period} onClose={() => setSheet(null)}
-              onSave={async (date, a) => { if (await reloadAfter(api(`/api/children/${childId}/absences/${date}`, { method: 'PUT', body: a }), '已記錄請假')) setSheet(null); }} />
             <ExtraSheet open={sheet === 'extra'} bonuses={d.bonuses} onClose={() => setSheet(null)}
               onSave={async (x) => { if (await act('extra', `${base}/extras`, 'PUT', { extras: [...extras, x] }, `已加上${x.label}`)) setSheet(null); }} />
             <BottomSheet open={sheet === 'paid'} onClose={() => setSheet(null)} title="記錄收款">
@@ -255,32 +274,55 @@ const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy:
   </li>
 );
 
-const AbsenceSheet: React.FC<{ open: boolean; period: string; onClose: () => void; onSave: (date: string, a: Omit<Absence, 'date' | 'note'> & { note?: string }) => void }> = ({ open, period, onClose, onSave }) => {
-  const [date, setDate] = useState('');
-  const [kind, setKind] = useState<'SICK' | 'PERSONAL'>('SICK');
-  const [receipt, setReceipt] = useState(true);
-  const [note, setNote] = useState('');
-  useEffect(() => { if (open) { setDate(''); setKind('SICK'); setReceipt(true); setNote(''); } }, [open]);
-  const [y, m] = period.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+type Leave = { kind: 'SICK' | 'PERSONAL'; receipt: boolean };
+/** One day of the month: when the child came and went, leave, arrangements and what the day cost. */
+const DaySheet: React.FC<{
+  cell: DayCell | null; lines: BillLine[]; childId: string; caregiver: boolean; busy: boolean;
+  onClose: () => void; onLeave: (date: string, a: Leave | null) => void;
+}> = ({ cell, lines, childId, caregiver, busy, onClose, onLeave }) => {
+  const c = cell;
+  const mine = c ? lines.filter((l) => l.date === c.date && l.type !== 'SICK_REFUND') : [];
+  const KIND = { TEMP: '臨托', OVERTIME: '延托', NIGHT: '夜托' } as const;
+  const leaveText = c?.absence ? (c.absence.kind === 'SICK' ? (c.absence.receipt ? '病假（有醫院收據）' : '病假（沒有收據）') : '事假') : '';
+  const same = (a: Leave) => c?.absence?.kind === a.kind && (a.kind === 'PERSONAL' || c.absence.receipt === a.receipt);
   return (
-    <BottomSheet open={open} onClose={onClose} title="記請假" footer={<Button block size="lg" disabled={!date} onClick={() => onSave(date, { kind, receipt: kind === 'SICK' && receipt, note: note.trim() || undefined })}>記錄</Button>}>
-      <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-[15px] text-ink">哪一天
-          <TextInput type="date" min={`${period}-01`} max={`${period}-${String(last).padStart(2, '0')}`} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <ChoiceChips label="請假種類" columns={2} value={kind} onChange={setKind} options={[{ value: 'SICK', label: '病假' }, { value: 'PERSONAL', label: '事假' }]} />
-        {kind === 'SICK' && (
-          <label className="flex items-center gap-3 min-h-[44px] text-[16px] text-ink">
-            <input type="checkbox" checked={receipt} onChange={(e) => setReceipt(e.target.checked)} className="w-6 h-6" />
-            有醫院收據（算退費）
-          </label>
-        )}
-        <label className="flex flex-col gap-1 text-[15px] text-ink">備註（選填）
-          <TextInput value={note} maxLength={100} placeholder="例如：腸病毒" onChange={(e) => setNote(e.target.value)} />
-        </label>
-        <p className="text-[14px] text-ink-2">病假要連續、有收據才退費，從第幾天起退照收費方式算。事假不退費。</p>
-      </div>
+    <BottomSheet open={!!c} onClose={onClose} title={c ? `${dayLabel(c.date)}${c.holiday ? `・${c.holiday_name || '放假'}` : ''}` : ''}>
+      {c && (
+        <div className="flex flex-col gap-4">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[16px]">
+            <dt className="text-ink-2">到園・離園</dt>
+            <dd className="text-ink">{c.stays.length ? c.stays.map(stayText).join('、') : '沒有紀錄'}</dd>
+            {c.absence && (<><dt className="text-ink-2">請假</dt><dd className="text-ink">{leaveText}</dd></>)}
+            {c.arrangements.length > 0 && (<><dt className="text-ink-2">約好的</dt><dd className="text-ink">{c.arrangements.map((a) => `${KIND[a.kind]}${a.start_time ? ` ${a.start_time}` : ''}${a.end_time ? `–${a.end_time}` : ''}`).join('、')}</dd></>)}
+          </dl>
+          <div>
+            <p className="text-[15px] text-ink-2 mb-1">這天另外算的錢</p>
+            {mine.length === 0 ? <p className="text-[16px] text-ink">沒有{c.stays.length ? '（在月費裡）' : ''}</p> : (
+              <ul className="rounded-[18px] bg-paper border border-rule px-3">
+                {mine.map((l, i) => (
+                  <li key={l.key} className={cx('py-2', i > 0 && 'dash-rule bg-top')}>
+                    <div className="flex justify-between gap-3 text-[16px] text-ink"><span>{l.label}</span><span className="whitespace-nowrap">{l.amount === null ? '待設定' : money(l.amount)}</span></div>
+                    {l.detail && <p className="text-[13px] text-ink-2">{l.detail}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {caregiver && (
+            <div className="flex flex-col gap-2">
+              <p className="text-[15px] text-ink-2">{c.absence ? '改成' : '這天請假'}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([['病假・有收據', { kind: 'SICK', receipt: true }], ['病假・沒收據', { kind: 'SICK', receipt: false }], ['事假', { kind: 'PERSONAL', receipt: false }]] as Array<[string, Leave]>).map(([t, a]) => (
+                  <Button key={t} size="sm" variant={same(a) ? 'primary' : 'tonal'} disabled={busy || same(a)} aria-pressed={same(a)} onClick={() => onLeave(c.date, a)}>{t}</Button>
+                ))}
+              </div>
+              {c.absence && <Button variant="ghost" disabled={busy} onClick={() => onLeave(c.date, null)}>取消請假</Button>}
+              <p className="text-[13px] text-ink-2">有醫院收據的病假才算退費。</p>
+            </div>
+          )}
+          <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-ink underline underline-offset-2">看這天的日誌</Link>
+        </div>
+      )}
     </BottomSheet>
   );
 };

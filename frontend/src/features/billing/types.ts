@@ -35,6 +35,15 @@ export interface BillLine {
 export interface MonthBill { period: string; plan_name: string; lines: BillLine[]; subtotal: number; cash_paid_total: number; amount_due: number; missing: string[] }
 export interface Extra { key: string; label: string; amount: number | null }
 export interface Absence { date: string; kind: 'SICK' | 'PERSONAL'; receipt: boolean; note: string | null }
+export interface DayCell {
+  date: string;
+  holiday: boolean;
+  holiday_name: string | null;
+  /** Minutes from that day's midnight; past 1440 = picked up the next day. */
+  stays: Array<{ start: number; end: number }>;
+  absence: { kind: 'SICK' | 'PERSONAL'; receipt: boolean } | null;
+  arrangements: Array<{ kind: 'TEMP' | 'OVERTIME' | 'NIGHT'; start_time: string | null; end_time: string | null }>;
+}
 export interface MonthResponse {
   period: string;
   child: { id: string; name: string };
@@ -50,6 +59,7 @@ export interface MonthResponse {
   warnings: string[];
   absences: Absence[];
   holidays: string[];
+  days: DayCell[];
   bonuses: Array<{ label: string; amount: number | null }>;
   changed_since_sent: boolean;
   preview: boolean;

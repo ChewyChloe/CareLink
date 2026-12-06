@@ -20,14 +20,15 @@ export function describePlan(p: RatePlan): Array<[string, string]> {
     : `每小時 ${t.hourly}，超過 ${t.day_threshold_hours} 小時算一天 ${t.day_rate}（一天 ${t.day_hours} 小時）`;
   const meals = p.meals.mode === 'NONE' ? '不另收' : p.meals.mode === 'MONTHLY' ? `每月 ${p.meals.amount}` : `平日每天 ${p.meals.weekday}，假日每天 ${p.meals.holiday}`;
   const days = p.monthly.weekdays.map((d) => WEEKDAY_LABEL[d - 1]).join('、');
+  const daily = p.monthly.amount !== null;
   return [
-    ['日托月費', p.monthly.amount === null ? '沒有日托月費' : `每月 ${p.monthly.amount}，週${days} ${p.monthly.start} 到 ${p.monthly.end}`],
-    ['延托', `${p.monthly.end} 後接，每小時 ${p.overtime_hourly}，每 ${p.unit_minutes} 分鐘一單位，不滿一單位算一單位`],
+    ['怎麼來', daily ? `平日日托，每月 ${p.monthly.amount}，週${days} ${p.monthly.start} 到 ${p.monthly.end}` : '沒有月費，每次來才算（臨托、假日、夜托）'],
+    ...(daily ? [['延托', `${p.monthly.end} 後接，每小時 ${p.overtime_hourly}，每 ${p.unit_minutes} 分鐘一單位，不滿一單位算一單位`] as [string, string]] : []),
     ['平日臨托', temp(p.temp.weekday)],
     ['假日臨托', temp(p.temp.holiday)],
     ['夜托', `${p.night.start} 到隔天 ${p.night.end}，平日每晚 ${p.night.weekday_rate}，假日每晚 ${p.night.holiday_rate}${p.night.morning_extra_until ? `；隔天 ${p.night.end} 到 ${p.night.morning_extra_until} 按平日臨托時薪另計` : ''}`],
     ['副食費', meals],
-    ['病假退費', `有醫院收據，連續病假第 ${p.sick_leave.refund_from_day} 天起退日費的 ${Math.round(p.sick_leave.refund_ratio * 100)}%${p.sick_leave.daily_fee === null ? '（日費還沒填）' : `，日費 ${p.sick_leave.daily_fee}`}`],
+    ...(daily ? [['病假退費', `有醫院收據，連續病假第 ${p.sick_leave.refund_from_day} 天起退日費的 ${Math.round(p.sick_leave.refund_ratio * 100)}%${p.sick_leave.daily_fee === null ? '（日費還沒填）' : `，日費 ${p.sick_leave.daily_fee}`}`] as [string, string]] : []),
     ['佳節禮金', p.festival_bonuses.length ? p.festival_bonuses.map((b) => `${b.label} ${b.amount ?? '還沒填'}`).join('、') : '沒有'],
   ];
 }
@@ -122,8 +123,13 @@ export function RatePlanPage() {
           <Text label="方案名稱（家長會看到）" value={plan.name} onChange={(v) => edit((p) => { p.name = v; })} />
         </Section>
 
-        <Section title="日托月費">
-          <Toggle label="有日托月費" on={plan.monthly.amount !== null} onChange={(on) => edit((p) => { p.monthly.amount = on ? 19000 : null; })} />
+        <Section title="這個孩子怎麼來">
+          <ChoiceChips label="這個孩子怎麼來" columns={2} value={plan.monthly.amount !== null ? 'DAILY' : 'ONLY'}
+            onChange={(v) => edit((p) => { p.monthly.amount = v === 'DAILY' ? 19000 : null; })}
+            options={[{ value: 'DAILY', label: '平日日托' }, { value: 'ONLY', label: '只有臨托・假日・夜托' }]} />
+          <p className="text-[14px] text-ink-2">{plan.monthly.amount !== null
+            ? '每月收月費，固定的日子來；晚接算延托，其他時間算臨托或夜托。'
+            : '沒有月費，每次來才算：平日算平日臨托，假日算假日臨托，過夜算夜托。'}</p>
           {plan.monthly.amount !== null && (
             <>
               <Num label="每月" value={plan.monthly.amount} onChange={(v) => edit((p) => { p.monthly.amount = v ?? 0; })} unit="元" />
@@ -144,8 +150,8 @@ export function RatePlanPage() {
           )}
         </Section>
 
-        <Section title="延托與計費單位">
-          <Num label="延托每小時" value={plan.overtime_hourly} onChange={(v) => edit((p) => { p.overtime_hourly = v ?? 0; })} unit="元" />
+        <Section title={plan.monthly.amount !== null ? '延托與計費單位' : '計費單位'}>
+          {plan.monthly.amount !== null && <Num label="延托每小時" value={plan.overtime_hourly} onChange={(v) => edit((p) => { p.overtime_hourly = v ?? 0; })} unit="元" />}
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] text-ink">每幾分鐘算一單位（不滿一單位算一單位）</span>
             <ChoiceChips label="計費單位" value={String(plan.unit_minutes) as '15' | '30' | '60'} onChange={(v) => edit((p) => { p.unit_minutes = Number(v); })} options={[{ value: '15', label: '15 分鐘' }, { value: '30', label: '30 分鐘' }, { value: '60', label: '1 小時' }]} />
@@ -189,14 +195,16 @@ export function RatePlanPage() {
           )}
         </Section>
 
+        {plan.monthly.amount !== null && (
         <Section title="病假退費（要有醫院收據）">
-          <div className="grid grid-cols-3 gap-2">
-            <Num label="連續第幾天起" value={plan.sick_leave.refund_from_day} onChange={(v) => edit((p) => { p.sick_leave.refund_from_day = v ?? 1; })} unit="天" />
-            <Num label="退幾成" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
-            <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
-          </div>
-          {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出。</p>}
-        </Section>
+            <div className="grid grid-cols-3 gap-2">
+              <Num label="連續第幾天起" value={plan.sick_leave.refund_from_day} onChange={(v) => edit((p) => { p.sick_leave.refund_from_day = v ?? 1; })} unit="天" />
+              <Num label="退幾成" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
+              <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
+            </div>
+            {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出。</p>}
+          </Section>
+        )}
 
         <Section title="佳節禮金">
           {plan.festival_bonuses.map((b, i) => (

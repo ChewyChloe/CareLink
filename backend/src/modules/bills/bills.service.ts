@@ -160,7 +160,34 @@ export class BillsService {
       warnings,
       absences: absenceRows.filter((a) => a.date.toISOString().slice(0, 7) === period).map((a) => ({ date: a.date.toISOString().slice(0, 10), kind: a.kind, receipt: a.receipt, note: a.note })),
       holidays: dates.filter((d) => holidays.has(d)),
+      days: await this.dayCells(childId, dates, calendar, stays, absences),
     };
+  }
+
+  /** What the month calendar shows for each day: off or not, times at the caregiver's, leave, agreed 托育安排. */
+  private async dayCells(childId: string, dates: string[], calendar: Array<{ date: string; holiday: boolean; name: string | null }>, stays: Map<string, Array<{ start: number; end: number }>>, absences: Map<string, AbsenceRow>) {
+    const info = new Map(calendar.map((d) => [d.date, d]));
+    const agreed = await this.prisma.careArrangement.findMany({
+      where: { child_id: childId, status: 'ACCEPTED', care_date: { gte: asDate(dates[0]), lte: asDate(dates[dates.length - 1]) } },
+      select: { care_date: true, kind: true, start_time: true, end_time: true },
+    });
+    const plans = new Map<string, Array<{ kind: string; start_time: string | null; end_time: string | null }>>();
+    for (const a of agreed) {
+      const k = a.care_date.toISOString().slice(0, 10);
+      plans.set(k, [...(plans.get(k) || []), { kind: a.kind, start_time: a.start_time, end_time: a.end_time }]);
+    }
+    return dates.map((date) => {
+      const c = info.get(date);
+      const a = absences.get(date);
+      return {
+        date,
+        holiday: Boolean(c?.holiday),
+        holiday_name: c?.holiday ? c.name : null,
+        stays: stays.get(date) || [],
+        absence: a ? { kind: a.kind, receipt: a.receipt } : null,
+        arrangements: plans.get(date) || [],
+      };
+    });
   }
 
   async month(userId: string, childId: string, period: string) {
@@ -181,7 +208,7 @@ export class BillsService {
       lock_version: row?.lock_version || 0,
       plan: planRow ? { name: (planRow.plan as any).name as string, parent_checked_at: planRow.parent_checked_at } : null,
     };
-    if (!planRow) return { ...base, bill: null, warnings: [], absences: [], holidays: [], bonuses: [], changed_since_sent: false, preview: false };
+    if (!planRow) return { ...base, bill: null, warnings: [], absences: [], holidays: [], days: [], bonuses: [], changed_since_sent: false, preview: false };
 
     const plan = planRow.plan as unknown as RatePlan;
     const extras = ((row?.extras as unknown) as Extra[]) || [];
@@ -195,6 +222,7 @@ export class BillsService {
       warnings: side === 'CAREGIVER' ? live.warnings : [],
       absences: live.absences,
       holidays: live.holidays,
+      days: live.days,
       bonuses: plan.festival_bonuses,
       changed_since_sent: Boolean(sent && row?.sent_hash !== billHash(live.bill)),
       preview: side === 'PARENT' && !sent,

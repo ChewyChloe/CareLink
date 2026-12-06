@@ -10,6 +10,16 @@ const text = () => document.body.textContent || '';
 const caregiver = { id: 'c', grants: [{ childId: 'A', childAlias: '湯圓', role: 'CAREGIVER' }] };
 const mom = { id: 'm', grants: [{ childId: 'A', childAlias: '湯圓', role: 'GUARDIAN' }] };
 
+const days = Array.from({ length: 31 }, (_, i) => {
+  const date = `2026-12-${String(i + 1).padStart(2, '0')}`;
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return {
+    date, holiday: dow === 0 || dow === 6 || date === '2026-12-25', holiday_name: date === '2026-12-25' ? '行憲紀念日' : null,
+    stays: date === '2026-12-01' ? [{ start: 480, end: 1111 }] : date === '2026-12-05' ? [{ start: 540, end: 780 }] : [],
+    absence: null, arrangements: date === '2026-12-05' ? [{ kind: 'TEMP' as const, start_time: '09:00', end_time: '13:00' }] : [],
+  };
+});
+
 const month = (over: Partial<MonthResponse> = {}): MonthResponse => ({
   period: '2026-12', child: { id: 'A', name: '湯圓' }, side: 'CAREGIVER', status: 'DRAFT', sent_at: null, confirmed_at: null, paid_at: null, paid_method: null,
   lock_version: 1, plan: { name: '新寶寶', parent_checked_at: '2026-12-01T00:00:00Z' },
@@ -21,7 +31,7 @@ const month = (over: Partial<MonthResponse> = {}): MonthResponse => ({
       { key: 'OVERTIME:2026-12-01', type: 'OVERTIME', label: '延托', date: '2026-12-01', detail: '12/1 晚接 31 分', amount: 200, cash_paid: false },
     ],
   },
-  warnings: [], absences: [], holidays: [], bonuses: [{ label: '春節禮金', amount: null }], changed_since_sent: false, preview: false, ...over,
+  warnings: [], absences: [], holidays: [], days, bonuses: [{ label: '春節禮金', amount: null }], changed_since_sent: false, preview: false, ...over,
 });
 
 describe('帳單', () => {
@@ -64,17 +74,35 @@ describe('帳單', () => {
     expect(screen.queryByRole('button', { name: '送出給家長' })).toBeNull();
   });
 
-  it('records a sick day with a receipt', async () => {
+  it('shows the month as a calendar; tapping a day shows its charges and records sick leave', async () => {
     const calls = mockFetch((url) => (url.includes('/absences/') ? json({ ok: true }) : json(month())));
     renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: caregiver });
     await settleAll();
-    fireEvent.click(screen.getByRole('button', { name: '記請假' }));
-    fireEvent.change(screen.getByLabelText('哪一天'), { target: { value: '2026-12-14' } });
-    fireEvent.change(screen.getByLabelText('備註（選填）'), { target: { value: '腸病毒' } });
-    fireEvent.click(screen.getByRole('button', { name: '記錄' }));
+    expect(screen.getByRole('button', { name: /^12月25日，行憲紀念日/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^12月5日，.*有來 09:00–13:00.*臨托/ }));
+    expect(text()).toMatch(/12\/5（六）/);
+    expect(text()).toMatch(/12\/5，4 小時，每小時 200/);
+    expect(text()).toMatch(/約好的臨托 09:00–13:00/);
+    fireEvent.click(screen.getByRole('button', { name: /^12月1日，有來 08:00–18:31，延托/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^12月14日/ }));
+    expect(text()).toMatch(/沒有紀錄/);
+    fireEvent.click(screen.getByRole('button', { name: '病假・有收據' }));
     await settleAll();
     const put = calls.find((c) => c.url === '/api/children/A/absences/2026-12-14')!;
-    expect(JSON.parse(String(put.init.body))).toEqual({ kind: 'SICK', receipt: true, note: '腸病毒' });
+    expect(JSON.parse(String(put.init.body))).toEqual({ kind: 'SICK', receipt: true });
+  });
+
+  it('a day already on leave can be changed back', async () => {
+    const d = days.map((c) => (c.date === '2026-12-14' ? { ...c, absence: { kind: 'SICK' as const, receipt: false } } : c));
+    const calls = mockFetch((url) => (url.includes('/absences/') ? json({ ok: true }) : json(month({ days: d }))));
+    renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: caregiver });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: /^12月14日，病假/ }));
+    expect(text()).toMatch(/病假（沒有收據）/);
+    expect(screen.getByRole('button', { name: '病假・沒收據' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '取消請假' }));
+    await settleAll();
+    expect(calls.find((c) => c.url === '/api/children/A/absences/2026-12-14')!.init.method).toBe('DELETE');
   });
 
   it('a parent confirms what was sent, and cannot change it', async () => {
@@ -86,7 +114,10 @@ describe('帳單', () => {
     renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: mom });
     await settleAll();
     expect(screen.queryByRole('button', { name: '當天收了現金' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '記請假' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^12月5日/ }));
+    expect(text()).toMatch(/假日臨托/);
+    expect(screen.queryByRole('button', { name: '病假・有收據' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /關閉|close/i }));
     fireEvent.click(screen.getByRole('button', { name: '確認帳單' }));
     await settleAll();
     expect(text()).toMatch(/家長已確認/);
@@ -122,6 +153,23 @@ describe('收費方式', () => {
     expect(sent.template).toBe('NEW_BABY');
     expect(sent.plan.sick_leave.daily_fee).toBe(900);
     expect(sent.plan.overtime_hourly).toBe(196);
+  });
+
+  it('a child who only comes for 臨托, holidays or nights has no monthly fee', async () => {
+    const calls = mockFetch((url, init) => (init.method === 'PUT' ? json({ plan: JSON.parse(String(init.body)).plan, template: 'NEW_BABY', parent_checked_at: null, can_edit: true, can_check: false, templates })
+      : json({ plan: null, template: null, parent_checked_at: null, updated_at: null, can_edit: true, can_check: false, templates })));
+    renderPage(<RatePlanPage />, { path: '/billing/plan', user: caregiver });
+    await settleAll();
+    expect(screen.getByLabelText('延托每小時')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: '只有臨托・假日・夜托' }));
+    expect(screen.queryByLabelText('延托每小時')).toBeNull();
+    expect(screen.queryByLabelText('一天的費用')).toBeNull();
+    expect(text()).toMatch(/沒有月費，每次來才算/);
+    fireEvent.click(screen.getByRole('button', { name: '儲存收費方式' }));
+    await settleAll();
+    const sent = JSON.parse(String(calls.find((c) => c.init.method === 'PUT')!.init.body));
+    expect(sent.plan.monthly.amount).toBeNull();
+    expect(describePlan(sent.plan).map(([k]) => k)).not.toContain('延托');
   });
 
   it('a parent reads it in plain words and checks it against the paper', async () => {

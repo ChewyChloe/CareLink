@@ -86,6 +86,13 @@ describe('帳單 (live PostgreSQL)', () => {
     expect(m.warnings).toEqual(['12/3 有到園，但沒有記離園時間，這次沒算進帳單']);
     expect(m.holidays).toContain('2026-12-25');
     expect(m.absences).toHaveLength(4);
+    // the month calendar: one cell per day
+    expect(m.days).toHaveLength(31);
+    const cell = (d: string) => m.days.find((x) => x.date === d)!;
+    expect(cell('2026-12-01').stays).toEqual([{ start: 480, end: 18 * 60 + 31 }]);
+    expect(cell('2026-12-05').holiday).toBe(true);
+    expect(cell('2026-12-14').absence).toEqual({ kind: 'SICK', receipt: true });
+    expect(cell('2026-12-25')).toMatchObject({ holiday: true, stays: [] });
   });
 
   it('festival bonus and cash: a missing amount blocks sending; cash paid is not due again', async () => {
