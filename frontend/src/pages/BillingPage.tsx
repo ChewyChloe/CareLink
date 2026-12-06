@@ -210,11 +210,6 @@ export function BillingPage() {
           </Link>
         )}
 
-        <div className="border-t border-rule pt-4 flex items-center gap-4">
-          <CareIcon name="billing" size={48} />
-          <p className="text-[14px] leading-6 text-ink-2">金額照到達、離開紀錄、政府行事曆和{caregiver ? '你填的' : '保母填的'}<Link to={planLink} className="underline">收費方式</Link>計算，AI 不參與。這不是發票或收據。</p>
-        </div>
-
         <DaySheet cell={d.days.find((c) => c.date === day) || null} lines={b.lines} childId={childId} caregiver={caregiver && !d.paid_at}
           busy={busy === 'absence'} onClose={() => setDay(null)}
           onLeave={async (date, a) => {
