@@ -12,6 +12,7 @@ import { HandoffModule } from './modules/handoff/handoff.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { JobsModule } from './modules/jobs/jobs.module';
+import { ArrangementsModule } from './modules/arrangements/arrangements.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
     AiModule,
     AuditModule,
     JobsModule,
+    ArrangementsModule,
   ],
 })
 export class AppModule {}
