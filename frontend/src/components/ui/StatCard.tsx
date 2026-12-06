@@ -17,7 +17,7 @@ export const StatCard: React.FC<{ icon: CareIconName; value: React.ReactNode; un
     <CareIcon name={icon} size={50} />
     <span className="w-px self-stretch my-1.5 bg-ink/15" aria-hidden />
     <span className="min-w-0">
-      <span className="block text-[23px] leading-8 text-ink font-heavy whitespace-nowrap">{value}{unit && <span className="text-[19px]">{unit}</span>}</span>
+      <span className="block text-[23px] leading-8 text-ink font-heavy">{value}{unit && <span className="text-[19px]">{unit}</span>}</span>
       <span className="block text-[14px] leading-5 text-ink-2">{label}</span>
     </span>
   </div>

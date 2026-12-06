@@ -28,20 +28,20 @@ export const HistorySheet: React.FC<{ item: CareRecord | null; onClose: () => vo
       ) : history.error ? (
         <ErrorState message={history.error.status === 401 ? '登入已過期，請重新登入' : `修改紀錄載入失敗：${history.error.message}`} onRetry={history.reload} />
       ) : revisions.length === 0 ? (
-        <p className="py-6 text-center text-[14px] text-on-surface-variant">沒有可顯示的版本。</p>
+        <p className="py-6 text-center text-[14px] text-ink-2">沒有可顯示的版本。</p>
       ) : (
         <ol className="flex flex-col gap-2 pb-2">
           {revisions.map((rev) => {
             const a = ACTION[rev.action] || { label: rev.action, tone: 'primary' as const };
             return (
-              <li key={rev.id} className="rounded-2xl bg-surface-container-low p-3 flex flex-col gap-1">
+              <li key={rev.id} className="rounded-2xl bg-well p-3 flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[15px] text-on-surface">第 {rev.revision_no} 版</span>
+                  <span className="text-[15px] text-ink">第 {rev.revision_no} 版</span>
                   <Chip tone={a.tone}>{a.label}</Chip>
-                  <span className="ml-auto text-[13px] text-on-surface-variant tabular-nums">{displayTime(rev.occurred_at)}</span>
+                  <span className="ml-auto text-[13px] text-ink-2 tabular-nums">{displayTime(rev.occurred_at)}</span>
                 </div>
-                <p className="text-[14px] text-on-surface">{eventSummary(item.event_type, rev.payload) || meta.label}</p>
-                {rev.reason && <p className="text-[13px] text-on-surface-variant">原因：{rev.reason}</p>}
+                <p className="text-[14px] text-ink">{eventSummary(item.event_type, rev.payload) || meta.label}</p>
+                {rev.reason && <p className="text-[13px] text-ink-2">原因：{rev.reason}</p>}
                 {rev.confirmed_at && <p className="text-[12px] text-outline">確認於 {fullTime(rev.confirmed_at)}</p>}
               </li>
             );

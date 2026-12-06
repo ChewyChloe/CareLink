@@ -62,15 +62,17 @@ export function AcceptInvitePage() {
     const role = roleLabel(details.targetRole);
     if (details.status === 'ACCEPTED') {
       return (
-        <InviteResult role="status" title="已接受邀請" action={home}>
+        <InviteResult role="status" tone="done" title="已接受邀請" action={home}>
           <p>接下來請等保母核對並啟用。啟用前，你還看不到{details.childAlias}的資料。</p>
-          <p className="mt-4 text-[14px] text-ink-3">你的帳號核對碼</p>
-          <p className="border-y border-rule py-3 my-1 text-[30px] leading-10 text-ink tabular-nums">{user.id.slice(-6)}</p>
-          <p className="text-[14px] text-ink-3">保母啟用前會向你核對這組號碼。</p>
+          <div className="mt-4 flex items-center rounded-full bg-paper border border-rule overflow-hidden">
+            <span className="px-4 py-3 text-[14px] text-ink-2 bg-well-2">你的核對碼</span>
+            <span className="flex-1 text-center text-[28px] leading-10 text-ink font-heavy tabular-nums tracking-wider">{user.id.slice(-6)}</span>
+          </div>
+          <p className="mt-2 text-[14px] text-ink-2">保母啟用前會向你核對這組號碼。</p>
         </InviteResult>
       );
     }
-    if (details.status === 'ACTIVE') return <InviteResult title="邀請已啟用" action={home}>你已經看得到{details.childAlias}的日誌了。</InviteResult>;
+    if (details.status === 'ACTIVE') return <InviteResult tone="done" title="邀請已啟用" action={home}>你已經看得到{details.childAlias}的日誌了。</InviteResult>;
     if (details.status !== 'PENDING') return <InviteResult role="alert" title="這個邀請無法使用" action={home}>邀請目前的狀態無法接受。請向保母索取新的邀請連結。</InviteResult>;
     return (
       <InviteResult

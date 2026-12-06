@@ -21,7 +21,7 @@ export const EmptyState: React.FC<{ icon?: string; title: string; description?: 
   <div className={cx('flex flex-col items-center text-center px-6 py-10 gap-2', className)}>
     {icon === 'sentiment_satisfied' || icon === 'child_care' ? <CareIcon name="mascot" size={72} className="mb-1" /> : <Icon name={icon} size={30} className="text-ink-3 mb-1" />}
     <p className="text-[18px] text-ink font-medium-ink">{title}</p>
-    {description && <p className="text-[14px] text-on-surface-variant max-w-xs leading-relaxed">{description}</p>}
+    {description && <p className="text-[14px] text-ink-2 max-w-xs leading-relaxed">{description}</p>}
     {action && <div className="mt-3">{action}</div>}
   </div>
 );
@@ -30,7 +30,7 @@ export const ErrorState: React.FC<{ message: string; onRetry?: () => void; class
   <div role="alert" className={cx('flex flex-col items-center text-center px-6 py-10 gap-2', className)}>
     <Icon name="cloud_off" size={28} className="text-ink-3 mb-1" />
     <p className="text-[18px] text-ink font-medium-ink">暫時無法載入</p>
-    <p className="text-[14px] text-on-surface-variant max-w-xs leading-relaxed">{message}</p>
+    <p className="text-[14px] text-ink-2 max-w-xs leading-relaxed">{message}</p>
     {onRetry && <Button variant="tonal" icon="refresh" className="mt-3" onClick={onRetry}>重新載入</Button>}
   </div>
 );
@@ -39,7 +39,7 @@ export const InlineAlert: React.FC<{ tone?: 'info' | 'warning' | 'error' | 'succ
   const styles = {
     info: ['bg-well text-ink-2', 'info'],
     warning: ['bg-well text-ink', 'error'],
-    error: ['bg-accent-soft text-on-error-container', 'report'],
+    error: ['bg-accent-soft text-accent-ink', 'report'],
     success: ['bg-ok-soft text-ok', 'check_circle'],
   }[tone];
   return (

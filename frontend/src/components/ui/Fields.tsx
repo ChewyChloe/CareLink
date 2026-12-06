@@ -72,7 +72,7 @@ export const NumberStepper: React.FC<{ id?: string; value: string; onChange: (v:
       <button type="button" aria-label="減少" onClick={() => set((Number.isFinite(n) ? n : 0) - step)} className="w-12 h-12 rounded-full bg-well-2 text-ink hover:brightness-[0.97] flex items-center justify-center"><Icon name="remove" /></button>
       <div className="relative flex-1">
         <input id={id} inputMode={decimals ? 'decimal' : 'numeric'} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} className={cx(inputBase, 'text-center text-[20px] pr-12')} />
-        {unit && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[14px] pointer-events-none">{unit}</span>}
+        {unit && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-2 text-[14px] pointer-events-none">{unit}</span>}
       </div>
       <button type="button" aria-label="增加" onClick={() => set((Number.isFinite(n) ? n : 0) + step)} className="w-12 h-12 rounded-full bg-well-2 text-ink hover:brightness-[0.97] flex items-center justify-center"><Icon name="add" /></button>
     </div>

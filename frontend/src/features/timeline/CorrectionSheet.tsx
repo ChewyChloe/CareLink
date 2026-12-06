@@ -64,7 +64,7 @@ export const CorrectionSheet: React.FC<{ editing: Editing; onClose: () => void; 
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-[14px] text-on-surface-variant">
+        <p className="text-[14px] text-ink-2">
           原紀錄：{displayTime(item.occurred_at)} · {eventSummary(item.event_type, item.payload, item.duration_text) || meta.label}
         </p>
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
