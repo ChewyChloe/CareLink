@@ -1,0 +1,88 @@
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { LineMessagingService } from '../line/line-messaging.service';
+import { buildNoticeBubble, NOTICE_TINT, NoticeFace, noticeAltText } from '../line/flex/event-notice-flex.builder';
+import { publicAssetBase } from './daily-summary.worker';
+import { noticeTargets, pushToTargets } from '../notifications/notice-delivery';
+import { BILL_NOTICE_KIND } from '../bills/bills.service';
+
+const MAX_ATTEMPTS = 5;
+
+/**
+ * "這個月的帳單好了" to the parents when the caregiver sends a bill, and "家長確認了" back to the
+ * caregiver. Group first, like every notice. No amounts in LINE: the bill is in the app.
+ */
+@Injectable()
+export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(BillNoticeWorker.name);
+  private timer: NodeJS.Timeout | null = null;
+  private busy = false;
+
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly line?: LineMessagingService) {}
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test') return;
+    this.timer = setInterval(async () => {
+      if (this.busy) return;
+      this.busy = true;
+      try { await this.pollAndProcess(); } catch (e: any) { this.logger.error(`bill notice loop: ${e.message}`); } finally { this.busy = false; }
+    }, 5000);
+    this.timer.unref?.();
+  }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+
+  async pollAndProcess() {
+    const now = new Date();
+    const jobs = await this.prisma.job.findMany({
+      where: { kind: BILL_NOTICE_KIND, OR: [{ status: { in: ['READY', 'RETRY'] }, next_run_at: { lte: now } }, { status: 'RUNNING', lease_until: { lt: now } }] },
+      take: 10, orderBy: { created_at: 'asc' },
+    });
+    for (const j of jobs) await this.processJob(j.id).catch((e) => this.logger.error(`job ${j.id}: ${e.message}`));
+  }
+
+  async processJob(jobId: string, now = new Date()): Promise<{ status: string; reason?: string; sentTo?: string[] }> {
+    const leased = await this.prisma.job.updateMany({
+      where: { id: jobId, kind: BILL_NOTICE_KIND, OR: [{ status: { in: ['READY', 'RETRY'] } }, { status: 'RUNNING', lease_until: { lt: now } }] },
+      data: { status: 'RUNNING', attempts: { increment: 1 }, lease_until: new Date(now.getTime() + 60_000) },
+    });
+    if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
+    const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
+    const refs = (job.payload_refs || {}) as { billId?: string; event?: 'SENT' | 'CONFIRMED'; actorUserId?: string; sent?: string[] };
+    const bill = refs.billId ? await this.prisma.childBill.findUnique({ where: { id: refs.billId }, include: { child: { select: { display_alias: true } } } }) : null;
+    if (!bill || !refs.event) return this.finish(jobId, 'DEAD', 'BILL_MISSING');
+    // Sent again since, or no longer waiting: an older "please check" is not needed.
+    if (refs.event === 'SENT' && bill.status !== 'SENT') return this.finish(jobId, 'SUCCEEDED', `now ${bill.status}`);
+    if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
+
+    const child = bill.child?.display_alias || '寶寶';
+    const month = Number(bill.period.slice(5, 7));
+    const face: NoticeFace = refs.event === 'SENT'
+      ? { title: `${child} ${month} 月的帳單好了`, big: String(month), unit: '月帳單', detail: ['請打開 CareLink 核對，沒問題按「確認帳單」'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '保母送出' }
+      : { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' };
+    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const appUrl = liffId ? `https://liff.line.me/${liffId}/billing?child_id=${bill.child_id}&period=${bill.period}` : null;
+    const targets = await noticeTargets(this.prisma, bill.child_id, {
+      audience: refs.event === 'SENT' ? 'PARENTS' : 'CAREGIVERS',
+      excludeUserId: refs.actorUserId,
+      preferGroup: job.attempts < MAX_ATTEMPTS,
+      now,
+    });
+    const sent = new Set(refs.sent || []);
+    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : '打開 CareLink' });
+    const failed = await pushToTargets(this.line, targets, noticeAltText(face), flex, sent, `bill:${bill.id}:${refs.event}:${job.dedupe_key}`);
+    const status = !failed ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
+    await this.prisma.job.update({
+      where: { id: jobId },
+      data: {
+        status, lease_until: null, last_error_code: failed ? 'LINE_PUSH_FAILED' : null, payload_refs: { ...refs, sent: [...sent] },
+        ...(status === 'RETRY' ? { next_run_at: new Date(Date.now() + 2 ** job.attempts * 10_000) } : {}),
+      },
+    });
+    return { status, sentTo: [...sent] };
+  }
+
+  private async finish(jobId: string, status: 'SUCCEEDED' | 'DEAD', reason?: string) {
+    await this.prisma.job.update({ where: { id: jobId }, data: { status, lease_until: null, last_error_code: status === 'DEAD' ? reason : null } });
+    return { status, reason };
+  }
+}

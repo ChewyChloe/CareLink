@@ -77,6 +77,9 @@ model Child {
   supply_drafts         SupplyDraft[]
   care_arrangements     CareArrangement[]
   line_group            LineGroupChild?
+  rate_plan             ChildRatePlan?
+  absences              ChildAbsence[]
+  bills                 ChildBill[]
 
   @@map("children")
 }
@@ -759,4 +762,66 @@ model HolidayOverride {
 
   @@unique([caregiver_user_id, date])
   @@map("holiday_overrides")
+}
+
+/// The child's prices, windows and rules, copied from the paper contract by the caregiver.
+/// A parent taps "matches the paper"; any later change asks them again.
+model ChildRatePlan {
+  child_id          String    @id @db.Uuid
+  template          String // NEW_BABY, OLD_BABY
+  plan              Json
+  updated_by        String    @db.Uuid
+  parent_checked_by String?   @db.Uuid
+  parent_checked_at DateTime? @db.Timestamptz
+  created_at        DateTime  @default(now()) @db.Timestamptz
+  updated_at        DateTime  @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id])
+
+  @@map("child_rate_plans")
+}
+
+/// A scheduled day the child stayed home. Sick days with a hospital receipt can be refunded.
+model ChildAbsence {
+  id         String   @id @default(uuid()) @db.Uuid
+  child_id   String   @db.Uuid
+  date       DateTime @db.Date
+  kind       String // SICK, PERSONAL
+  receipt    Boolean  @default(false)
+  note       String?
+  created_by String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id])
+
+  @@unique([child_id, date])
+  @@map("child_absences")
+}
+
+/// One child's bill for one month. Worked out live from the records until the caregiver sends it;
+/// what was sent is kept as it was, and the parent confirms that.
+model ChildBill {
+  id             String    @id @default(uuid()) @db.Uuid
+  child_id       String    @db.Uuid
+  period         String // YYYY-MM
+  status         String    @default("DRAFT") // DRAFT, SENT, CONFIRMED
+  extras         Json      @default("[]")
+  cash_paid_keys String[]  @default([])
+  sent_bill      Json?
+  sent_hash      String?
+  sent_by        String?   @db.Uuid
+  sent_at        DateTime? @db.Timestamptz
+  confirmed_by   String?   @db.Uuid
+  confirmed_at   DateTime? @db.Timestamptz
+  paid_at        DateTime? @db.Timestamptz
+  paid_method    String? // CASH, TRANSFER
+  lock_version   Int       @default(1)
+  created_at     DateTime  @default(now()) @db.Timestamptz
+  updated_at     DateTime  @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id])
+
+  @@unique([child_id, period])
+  @@map("child_bills")
 }

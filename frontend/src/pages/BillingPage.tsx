@@ -1,183 +1,213 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { BottomSheet, Card, CareIcon, CareIconName, ErrorState, Icon, LoadingState, Page } from '../components/ui';
+import {
+  BottomSheet, Button, CareIcon, ChildTabs, ChoiceChips, EmptyState, ErrorState, Icon, InlineAlert, LoadingState, Page, TextInput, useToast,
+} from '../components/ui';
+import { api } from '../lib/api';
+import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
+import { Absence, BillLine, Extra, money, MonthResponse } from '../features/billing/types';
 
-interface SettlementLine {
-  id: string;
-  item_type: string;
-  item_name: string;
-  quantity: number;
-  unit: string;
-  unit_rate: number;
-  amount: number;
+const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
+const shiftMonth = (p: string, n: number) => { const [y, m] = p.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const dayLabel = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}（${WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()]}）`;
+const shortDay = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).format(new Date(iso));
+/** Charges that are often paid in cash on the day. */
+const CASHABLE = new Set(['OVERTIME', 'TEMP', 'NIGHT']);
+
+function statusPill(m: MonthResponse): { text: string; className: string } {
+  if (m.paid_at) return { text: `已收款・${m.paid_method === 'TRANSFER' ? '轉帳' : '現金'}`, className: 'bg-ok-soft text-ok' };
+  if (m.status === 'CONFIRMED') return { text: '家長已確認', className: 'bg-ok-soft text-ok' };
+  if (m.status === 'SENT') return { text: '待家長確認', className: 'bg-accent-soft text-accent' };
+  return { text: m.side === 'PARENT' ? '試算・保母還沒送出' : '還沒送出', className: 'bg-sun-mid text-ink' };
 }
 
-interface Evidence {
-  scheduled_end?: string;
-  actual_checkout?: string;
-  overtime_minutes?: number;
-  units?: number;
-  unit_rate?: number;
-  overtime_fee?: number;
-  source_type?: string;
-  date_display?: string;
-}
+const extrasOf = (b: { lines: BillLine[] }): Extra[] =>
+  b.lines.filter((l) => l.type === 'EXTRA').map((l) => ({ key: l.key.replace(/^EXTRA:/, ''), label: l.label, amount: l.amount }));
 
-interface SettlementData {
-  id: string;
-  child_name?: string;
-  period: string;
-  status: string;
-  total_amount: number;
-  base_amount: number;
-  overtime_amount: number;
-  blocking_reasons?: Array<{ code: string; reason: string }> | null;
-  lines: SettlementLine[];
-  evidence_summary: Evidence;
-}
-
-const money = (n: number) => `NT$${n.toLocaleString('en-US')}`;
-const SOURCE: Record<string, string> = { LINE_AI: 'LINE 整理後經確認', MANUAL: '手動紀錄', SYSTEM: '系統紀錄' };
-
-/** One charge: sticker | name and status | amount with a link to how it was worked out. */
-const LineCard: React.FC<{
-  icon: React.ReactNode; name: string; chip: string; amount: string; detail?: string; onDetail?: () => void;
-}> = ({ icon, name, chip, amount, detail, onDetail }) => (
-  <Card tone="raised" className="border border-rule !p-4">
-    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-      <span className="pr-3 border-r-2 border-rule">{icon}</span>
-      <div className="min-w-0">
-        <p className="text-[20px] leading-7 font-heavy text-ink">{name}</p>
-        <span className="mt-1 inline-flex h-7 items-center px-3 rounded-full bg-well-2 text-ink-2 text-[14px]">{chip}</span>
-      </div>
-      <div className="pl-3 border-l-2 border-rule text-right">
-        <p className="text-[21px] font-heavy text-ink whitespace-nowrap">{amount}</p>
-        {onDetail && (
-          <button type="button" onClick={onDetail} className="mt-1 text-[14px] text-ink-2 inline-flex items-center gap-0.5 hover:text-ink">
-            計算依據<Icon name="arrow_forward" size={16} />
-          </button>
-        )}
-      </div>
-    </div>
-    {detail && <p className="mt-2.5 text-[15px] leading-6 text-ink-2">{detail}</p>}
-  </Card>
-);
-
-const Disc: React.FC<{ icon: string; className: string }> = ({ icon, className }) => (
-  <span className={`w-12 h-12 rounded-full grid place-items-center ${className}`}><Icon name={icon} size={28} /></span>
-);
-const Sticker = (name: CareIconName) => <CareIcon name={name} size={46} />;
-
+/**
+ * 費用帳務: the month's bill worked out from 到園 / 離園 and the rate plan. The caregiver records
+ * sick days, 禮金 and cash paid on the day, then sends it; the parent confirms; the caregiver
+ * marks it paid. Both can download it as a PDF.
+ */
 export function BillingPage() {
   const { user } = useAuth();
-  const [params] = useSearchParams();
-  const period = params.get('period') || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date());
-  const childId = params.get('child_id') || params.get('childId') || user?.grants?.[0]?.childId || '';
-  // Only a developer build, asked explicitly and with no child, may show the demo bill.
-  const devDemo = Boolean(import.meta.env.DEV && params.get('demo') === 'true' && !childId);
-  const childAlias = user?.grants?.find((g) => g.childId === childId)?.childAlias;
-  const { data, error, loading, reload } = useApi<SettlementData | SettlementData[]>(
-    childId ? `/api/children/${childId}/billing/summary?period=${period}` : devDemo ? `/api/billing/demo-showcase?period=${period}` : null,
-  );
-  const [showEvidence, setShowEvidence] = useState(false);
-  const s = Array.isArray(data) ? data[0] : data;
-  const [y, m] = period.split('-').map(Number);
-  const q = childId ? `?child_id=${childId}` : '';
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const grants = (user?.grants || []).filter((g) => ['CAREGIVER', 'GUARDIAN', 'CO_PARENT'].includes(g.role));
+  const requested = params.get('child_id') || params.get('childId');
+  const grant = grants.find((g) => g.childId === requested) || grants[0];
+  const childId = grant?.childId;
+  const period = /^\d{4}-\d{2}$/.test(params.get('period') || '') ? params.get('period')! : thisMonth();
+  const m = useApi<MonthResponse>(childId ? `/api/children/${childId}/bills/${period}` : null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [sheet, setSheet] = useState<'absence' | 'extra' | 'paid' | null>(null);
 
-  let body: React.ReactNode;
-  if (!childId && !devDemo) body = <ErrorState message="無法判斷是哪個孩子，請從首頁選擇孩子。" />;
-  else if (loading) body = <LoadingState label="正在計算本月費用" />;
-  else if (error || !s) body = <ErrorState message={`無法載入費用：${error?.message || '這個月還沒有資料'}`} onRetry={reload} />;
-  else {
-    const ev = s.evidence_summary || {};
-    const blocked = s.status === 'BLOCKED' || Boolean(s.blocking_reasons?.length);
-    const reasons = s.blocking_reasons?.length ? s.blocking_reasons.map((r) => r.reason) : blocked ? ['還缺少計算需要的資料。'] : [];
-    const hasCheckout = Boolean(ev.actual_checkout && /\d/.test(ev.actual_checkout));
-    const overtimeDetail = hasCheckout && ev.scheduled_end
-      ? `${ev.scheduled_end} 開始逾時 → ${ev.actual_checkout} 接回（${ev.overtime_minutes ?? 0}分鐘／${ev.units ?? 0}單位）`
-      : '這個月還沒有逾時的接回紀錄。';
-    const others = s.lines.filter((l) => l.item_type !== 'BASE' && l.item_type !== 'OVERTIME');
+  useEffect(() => { setError(''); setSheet(null); }, [childId, period]);
+  const go = (next: Record<string, string>) => { const p = new URLSearchParams(params); Object.entries(next).forEach(([k, v]) => p.set(k, v)); setParams(p, { replace: true }); };
+  const base = `/api/children/${childId}/bills/${period}`;
 
-    body = (
+  /** Runs an action that answers with the month, and shows it. */
+  async function act(id: string, path: string, method: string, body?: unknown, done?: string) {
+    setBusy(id); setError('');
+    try { m.setData(await api<MonthResponse>(path, { method, body })); if (done) toast(done); return true; }
+    catch (e) { setError((e as Error).message); return false; }
+    finally { setBusy(null); }
+  }
+  const reloadAfter = async (p: Promise<unknown>, done: string) => {
+    setError('');
+    try { await p; m.reload(); toast(done); return true; } catch (e) { setError((e as Error).message); return false; }
+  };
+
+  const body = () => {
+    if (!childId) return <EmptyState icon="child_care" title="還沒有孩子" description="接受照護邀請後，帳單會出現在這裡。" />;
+    if (m.error && !m.data) return <ErrorState message={`無法載入帳單：${m.error.message}`} onRetry={m.reload} />;
+    if (!m.data) return <LoadingState label="正在計算這個月的費用" rows={4} />;
+    const d = m.data;
+    const caregiver = d.side === 'CAREGIVER';
+    const planLink = `/billing/plan?child_id=${childId}`;
+
+    if (!d.bill) {
+      return caregiver
+        ? <EmptyState icon="receipt_long" title="先設定收費方式" description="照紙本契約填一次月費、延托、臨托、夜托的價錢，帳單就會照到園、離園時間自動算。" action={<Link to={planLink}><Button>設定收費方式</Button></Link>} />
+        : <EmptyState icon="receipt_long" title="保母還沒設定收費方式" description="保母照紙本契約填好後，這裡就會有每個月的帳單。" />;
+    }
+    const b = d.bill;
+    const extras = extrasOf(b);
+    const pill = statusPill(d);
+    const canSend = caregiver && b.missing.length === 0 && (d.status === 'DRAFT' || d.changed_since_sent);
+    return (
       <>
-        {devDemo && <p role="status" className="text-[14px] text-accent">DEMO／合成資料</p>}
-
-        <Card tone="raised" className="border border-rule !p-5">
-          <span className={`inline-flex h-10 items-center px-4 rounded-full text-[18px] font-heavy ${blocked ? 'bg-sun-mid text-ink' : 'bg-accent-soft text-accent'}`}>
-            {blocked ? '待補資料（BLOCKED）' : '待家長核對'}
-          </span>
-          <div className="mt-4 grid grid-cols-2">
-            <div className="pr-4 border-r-2 border-rule">
-              <p className="text-[16px] text-ink-2">受託幼兒</p>
-              <p className="mt-1 text-[30px] leading-10 font-heavy text-ink break-keep">{s.child_name || childAlias || '孩子'}</p>
-            </div>
-            <div className="pl-5">
-              <p className="text-[16px] text-ink-2">應付總金額</p>
-              <p className="mt-1 text-[32px] leading-10 font-heavy text-ink whitespace-nowrap">{money(s.total_amount)}</p>
-              {blocked && <p className="text-[15px] text-ink-2">尚無法計算</p>}
-            </div>
-          </div>
-        </Card>
-
-        {blocked && (
-          <div role="alert" className="flex items-center gap-4 rounded-card bg-sun-soft px-5 py-5">
-            <Icon name="warning" size={40} className="text-ink shrink-0" />
-            <span aria-hidden className="self-stretch border-l-2 border-ink/15" />
-            <div className="min-w-0">
-              <p className="text-[20px] font-heavy text-ink">暫無法完成費用計算</p>
-              {reasons.map((r) => <p key={r} className="mt-1 text-[15px] text-ink-2">{r}</p>)}
-            </div>
-          </div>
+        {!caregiver && d.plan && !d.plan.parent_checked_at && (
+          <InlineAlert tone="info">保母填的收費方式還沒核對。<Link to={planLink} className="underline">去核對</Link></InlineAlert>
         )}
 
-        <div className="border-t border-rule pt-4 flex flex-col gap-3">
-          <h2 className="text-[24px] leading-8 font-heavy text-ink">費用項目明細</h2>
-          {s.base_amount > 0 && (
-            <LineCard icon={Sticker('calendar')} name="基本托育費" chip="常態月費" amount={money(s.base_amount)} />
+        <section className="rounded-[24px] bg-paper-raised border border-rule px-5 py-5">
+          <span className={cx('inline-flex h-9 items-center px-4 rounded-full text-[16px] font-heavy', pill.className)}>{pill.text}</span>
+          <div className="mt-4 grid grid-cols-[auto_1fr] gap-x-5">
+            <div className="pr-5 border-r-2 border-rule">
+              <p className="text-[15px] text-ink-2">受託幼兒</p>
+              <p className="mt-1 text-[26px] leading-9 font-heavy text-ink break-keep">{d.child.name}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[15px] text-ink-2">{d.preview ? '目前試算' : '本月應付'}</p>
+              <p className="mt-1 text-[30px] leading-9 font-heavy text-ink break-all">{money(b.amount_due)}</p>
+              {b.cash_paid_total > 0 && <p className="text-[14px] text-ink-2">已收現金 {money(b.cash_paid_total)}</p>}
+            </div>
+          </div>
+          <p className="mt-3 text-[14px] text-ink-2">
+            收費方式：{b.plan_name}
+            {d.sent_at && `・${shortDay(d.sent_at)} 送出`}
+            {d.confirmed_at && `・${shortDay(d.confirmed_at)} 家長確認`}
+          </p>
+        </section>
+
+        {d.preview && <InlineAlert tone="info">保母還沒送出這個月的帳單，數字可能還會變。</InlineAlert>}
+        {caregiver && d.changed_since_sent && (
+          <InlineAlert tone="warning" title="送出後有變動">紀錄或項目改過了，家長看到的還是送出時的帳單。確認沒問題後請重新送出。</InlineAlert>
+        )}
+        {b.missing.length > 0 && (
+          <InlineAlert tone="warning" title="還有金額沒填">
+            {b.missing.join('、')}。{caregiver ? <Link to={planLink} className="underline">到收費方式填</Link> : '保母填好後才會送出。'}
+          </InlineAlert>
+        )}
+        {caregiver && d.warnings.length > 0 && (
+          <InlineAlert tone="warning" title="這些沒算進帳單">
+            <ul className="list-disc pl-5">{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+            <Link to={`/timeline?child_id=${childId}`} className="underline">到日誌補記</Link>
+          </InlineAlert>
+        )}
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+
+        <section aria-labelledby="bill-lines" className="flex flex-col gap-2">
+          <h2 id="bill-lines" className="text-[22px] font-heavy text-ink">費用明細</h2>
+          {b.lines.length === 0 ? <p className="text-[15px] text-ink-2">這個月還沒有費用。</p> : (
+            <ul className="rounded-[22px] bg-paper-raised border border-rule px-4">
+              {b.lines.map((l, i) => (
+                <Line key={l.key} line={l} first={i === 0} caregiver={caregiver && !d.paid_at} busy={busy === l.key}
+                  onCash={(paid) => act(l.key, `${base}/cash`, 'PUT', { key: l.key, paid })} />
+              ))}
+              <li className="dash-rule bg-top py-3 flex items-center justify-between text-[16px] text-ink-2"><span>總計</span><span>{money(b.subtotal)}</span></li>
+              {b.cash_paid_total > 0 && <li className="py-1 flex items-center justify-between text-[16px] text-ink-2"><span>已付現金</span><span>−{money(b.cash_paid_total)}</span></li>}
+              <li className="border-t-2 border-sun mt-2 py-3 flex items-center justify-between text-[20px] font-heavy text-ink"><span>本月應付</span><span>{money(b.amount_due)}</span></li>
+            </ul>
           )}
-          <LineCard
-            icon={<Disc icon="schedule" className="bg-[#F5915A] text-ink" />}
-            name="逾時托育"
-            chip={hasCheckout ? '依接回紀錄計算' : '缺少完整依據'}
-            amount={money(s.overtime_amount)}
-            detail={overtimeDetail}
-            onDetail={() => setShowEvidence(true)}
-          />
-          {others.map((l) => (
-            <LineCard key={l.id} icon={Sticker('billing')} name={l.item_name} chip={`${l.quantity} ${l.unit}`} amount={money(l.amount)} />
-          ))}
+        </section>
+
+        {caregiver && (
+          <section aria-labelledby="bill-more" className="flex flex-col gap-2">
+            <h2 id="bill-more" className="text-[20px] font-heavy text-ink">請假與其他項目</h2>
+            <ul className="rounded-[22px] bg-paper-raised border border-rule px-4">
+              {d.absences.map((a, i) => (
+                <li key={a.date} className={cx('py-3 flex items-center gap-3', i > 0 && 'dash-rule bg-top')}>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[17px] text-ink">{dayLabel(a.date)} {a.kind === 'SICK' ? '病假' : '事假'}</span>
+                    <span className="block text-[14px] text-ink-2">{a.kind === 'SICK' ? (a.receipt ? '有醫院收據，可算退費' : '沒有收據，不算退費') : '事假不退費'}{a.note ? `・${a.note}` : ''}</span>
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => reloadAfter(api(`/api/children/${childId}/absences/${a.date}`, { method: 'DELETE' }), '已刪除')}>刪除</Button>
+                </li>
+              ))}
+              {extras.map((x, i) => (
+                <li key={x.key} className={cx('py-3 flex items-center gap-3', (i > 0 || d.absences.length > 0) && 'dash-rule bg-top')}>
+                  <span className="flex-1 text-[17px] text-ink">{x.label}　{x.amount === null ? '待設定' : money(x.amount)}</span>
+                  <Button size="sm" variant="ghost" onClick={() => act(`x-${x.key}`, `${base}/extras`, 'PUT', { extras: extras.filter((y) => y.key !== x.key) }, '已移除')}>移除</Button>
+                </li>
+              ))}
+              {d.absences.length === 0 && extras.length === 0 && <li className="py-3 text-[15px] text-ink-2">這個月沒有請假，也沒有禮金或其他項目。</li>}
+            </ul>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="tonal" onClick={() => setSheet('absence')}>記請假</Button>
+              <Button variant="tonal" onClick={() => setSheet('extra')}>加上禮金</Button>
+            </div>
+          </section>
+        )}
+
+        <div className="flex flex-col gap-2">
+          {canSend && (
+            <Button block size="lg" loading={busy === 'send'} onClick={() => act('send', `${base}/send`, 'POST', undefined, '已送出，家長會收到 LINE')}>
+              {d.status === 'DRAFT' ? '送出給家長' : '重新送出'}
+            </Button>
+          )}
+          {caregiver && d.status !== 'DRAFT' && !d.paid_at && <Button block size="lg" variant={canSend ? 'tonal' : 'primary'} onClick={() => setSheet('paid')}>記錄收款</Button>}
+          {caregiver && d.paid_at && <Button block variant="ghost" loading={busy === 'unpaid'} onClick={() => act('unpaid', `${base}/paid`, 'PUT', { method: null }, '已取消收款紀錄')}>取消收款紀錄</Button>}
+          {!caregiver && d.status === 'SENT' && (
+            <Button block size="lg" loading={busy === 'confirm'} onClick={() => act('confirm', `${base}/confirm`, 'POST', undefined, '已確認，保母會收到通知')}>確認帳單</Button>
+          )}
+          {!caregiver && d.status === 'CONFIRMED' && <InlineAlert tone="success">你已確認這個月的帳單{d.paid_at ? '，保母也記了收款' : ''}。</InlineAlert>}
+          <a href={`${base}/pdf`} target="_blank" rel="noreferrer"
+            className="h-12 rounded-full bg-well-2 text-ink text-[16px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+            <CareIcon name="download" size={28} />下載 PDF
+          </a>
         </div>
 
         <div className="border-t border-rule pt-4 flex items-center gap-4">
-          <CareIcon name="billing" size={52} />
-          <span aria-hidden className="self-stretch border-l-2 border-rule" />
-          <p className="text-[14px] leading-6 text-ink-2">費用佐證：此頁不保存確認。CareLink 費用記錄由托育事實與契約條款共同推算，保留版本紀錄，不取代正式發票或收據。</p>
+          <CareIcon name="billing" size={48} />
+          <p className="text-[14px] leading-6 text-ink-2">金額照到園、離園紀錄、政府行事曆和{caregiver ? '你填的' : '保母填的'}<Link to={planLink} className="underline">收費方式</Link>計算，AI 不參與。這不是發票或收據。</p>
         </div>
 
-        <BottomSheet open={showEvidence} onClose={() => setShowEvidence(false)} title="計算依據">
-          <dl className="rounded-card bg-well px-4 py-2 text-[16px]">
-            {([
-              ['契約托育到', ev.scheduled_end || '—'],
-              ['實際接回', hasCheckout ? ev.actual_checkout : '還沒有紀錄'],
-              ['逾時', `${ev.overtime_minutes ?? 0} 分鐘`],
-              ['計費單位', `${ev.units ?? 0} 個，每個 ${money(ev.unit_rate ?? 0)}`],
-              ['本筆金額', money(ev.overtime_fee ?? s.overtime_amount)],
-              ['紀錄來源', SOURCE[ev.source_type || ''] || '確認後的接回紀錄'],
-            ] as Array<[string, string]>).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 py-2 border-b border-rule last:border-b-0">
-                <dt className="text-ink-2">{k}</dt><dd className="text-ink font-medium-ink text-right">{v}</dd>
+        {caregiver && (
+          <>
+            <AbsenceSheet open={sheet === 'absence'} period={period} onClose={() => setSheet(null)}
+              onSave={async (date, a) => { if (await reloadAfter(api(`/api/children/${childId}/absences/${date}`, { method: 'PUT', body: a }), '已記錄請假')) setSheet(null); }} />
+            <ExtraSheet open={sheet === 'extra'} bonuses={d.bonuses} onClose={() => setSheet(null)}
+              onSave={async (x) => { if (await act('extra', `${base}/extras`, 'PUT', { extras: [...extras, x] }, `已加上${x.label}`)) setSheet(null); }} />
+            <BottomSheet open={sheet === 'paid'} onClose={() => setSheet(null)} title="記錄收款">
+              <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，怎麼收的？</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="lg" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'CASH' }, '已記錄收到現金')) setSheet(null); }}>現金</Button>
+                <Button size="lg" variant="tonal" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'TRANSFER' }, '已記錄收到轉帳')) setSheet(null); }}>轉帳</Button>
               </div>
-            ))}
-          </dl>
-          <p className="mt-3 rounded-card bg-ok-soft text-ok px-4 py-3 text-[15px]">金額由契約規則與確認後的托育紀錄計算，AI 不參與費用決定。</p>
-          {childId && <Link to={`/timeline${q}`} className="mt-3 inline-flex items-center gap-1 text-[15px] text-accent">到日誌看接回紀錄<Icon name="arrow_forward" size={16} /></Link>}
-        </BottomSheet>
+            </BottomSheet>
+          </>
+        )}
       </>
     );
-  }
+  };
 
+  const [y, mo] = period.split('-').map(Number);
   return (
     <Page
       title="費用帳務"
@@ -185,19 +215,98 @@ export function BillingPage() {
       plainBack
       center
       sticky={false}
-      actions={<Link to={`/contract${q}`} className="text-[16px] text-ink font-medium-ink inline-flex items-center gap-1 whitespace-nowrap">目前契約<Icon name="arrow_forward" size={20} /></Link>}
+      actions={childId ? <Link to={`/billing/plan?child_id=${childId}`} className="text-[16px] text-ink font-medium-ink inline-flex items-center gap-1 whitespace-nowrap">收費方式<Icon name="arrow_forward" size={20} /></Link> : undefined}
+      headerExtra={grants.length > 1 ? <ChildTabs items={grants.map((g) => ({ id: g.childId, name: g.childAlias || '寶寶' }))} value={childId} onChange={(id) => go({ child_id: id })} className="pt-3" /> : undefined}
     >
       <div className="border-t border-rule -mt-3 pt-4 flex flex-col gap-4">
-        <div className="flex items-center gap-4">
-          <CareIcon name="nav-handoff" size={64} />
+        <div className="flex items-center gap-3">
+          <CareIcon name="nav-billing" size={60} />
           <span aria-hidden className="self-stretch border-l-2 border-rule" />
-          <div>
-            <p className="text-[30px] leading-10 font-heavy text-ink">{y}年{m}月</p>
-            <p className="text-[18px] text-ink-2 font-medium-ink">本月托育費</p>
+          <div className="flex-1">
+            <p className="text-[28px] leading-10 font-heavy text-ink">{y}年{mo}月</p>
+            <p className="text-[17px] text-ink-2">本月托育費</p>
+          </div>
+          <div className="flex gap-1">
+            <button type="button" aria-label="上個月" onClick={() => go({ period: shiftMonth(period, -1) })} className="w-11 h-11 rounded-full bg-well-2 text-ink text-[22px]">‹</button>
+            <button type="button" aria-label="下個月" disabled={period >= thisMonth()} onClick={() => go({ period: shiftMonth(period, 1) })} className="w-11 h-11 rounded-full bg-well-2 text-ink text-[22px] disabled:opacity-40">›</button>
           </div>
         </div>
-        {body}
+        {body()}
       </div>
     </Page>
   );
 }
+
+const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy: boolean; onCash: (paid: boolean) => void }> = ({ line: l, first, caregiver, busy, onCash }) => (
+  <li className={cx('py-3 flex flex-col gap-1', !first && 'dash-rule bg-top')}>
+    <div className="flex items-start gap-3">
+      <span className="flex-1 min-w-0">
+        <span className="text-[18px] text-ink">{l.label}</span>
+        {l.cash_paid && <span className="ml-2 inline-flex h-6 items-center px-2.5 rounded-full bg-ok-soft text-ok text-[13px] align-middle">已付現</span>}
+      </span>
+      <span className={cx('text-[18px] whitespace-nowrap', l.amount === null ? 'text-accent' : l.cash_paid ? 'text-ink-2' : 'text-ink')}>{l.amount === null ? '待設定' : money(l.amount)}</span>
+    </div>
+    {l.detail && <p className="text-[14px] leading-5 text-ink-2">{l.detail}</p>}
+    {caregiver && CASHABLE.has(l.type) && (l.amount ?? 0) > 0 && (
+      <button type="button" disabled={busy} onClick={() => onCash(!l.cash_paid)} className="self-start text-[14px] text-ink underline underline-offset-2 disabled:opacity-50">
+        {l.cash_paid ? '改成月底一起收' : '當天收了現金'}
+      </button>
+    )}
+  </li>
+);
+
+const AbsenceSheet: React.FC<{ open: boolean; period: string; onClose: () => void; onSave: (date: string, a: Omit<Absence, 'date' | 'note'> & { note?: string }) => void }> = ({ open, period, onClose, onSave }) => {
+  const [date, setDate] = useState('');
+  const [kind, setKind] = useState<'SICK' | 'PERSONAL'>('SICK');
+  const [receipt, setReceipt] = useState(true);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (open) { setDate(''); setKind('SICK'); setReceipt(true); setNote(''); } }, [open]);
+  const [y, m] = period.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return (
+    <BottomSheet open={open} onClose={onClose} title="記請假" footer={<Button block size="lg" disabled={!date} onClick={() => onSave(date, { kind, receipt: kind === 'SICK' && receipt, note: note.trim() || undefined })}>記錄</Button>}>
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1 text-[15px] text-ink">哪一天
+          <TextInput type="date" min={`${period}-01`} max={`${period}-${String(last).padStart(2, '0')}`} value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <ChoiceChips label="請假種類" columns={2} value={kind} onChange={setKind} options={[{ value: 'SICK', label: '病假' }, { value: 'PERSONAL', label: '事假' }]} />
+        {kind === 'SICK' && (
+          <label className="flex items-center gap-3 min-h-[44px] text-[16px] text-ink">
+            <input type="checkbox" checked={receipt} onChange={(e) => setReceipt(e.target.checked)} className="w-6 h-6" />
+            有醫院收據（算退費）
+          </label>
+        )}
+        <label className="flex flex-col gap-1 text-[15px] text-ink">備註（選填）
+          <TextInput value={note} maxLength={100} placeholder="例如：腸病毒" onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <p className="text-[14px] text-ink-2">病假要連續、有收據才退費，從第幾天起退照收費方式算。事假不退費。</p>
+      </div>
+    </BottomSheet>
+  );
+};
+
+const ExtraSheet: React.FC<{ open: boolean; bonuses: Array<{ label: string; amount: number | null }>; onClose: () => void; onSave: (x: Extra) => void }> = ({ open, bonuses, onClose, onSave }) => {
+  const [label, setLabel] = useState('');
+  const [amount, setAmount] = useState('');
+  useEffect(() => { if (open) { setLabel(bonuses[0]?.label || ''); setAmount(bonuses[0]?.amount != null ? String(bonuses[0].amount) : ''); } }, [open, bonuses]);
+  return (
+    <BottomSheet open={open} onClose={onClose} title="加上禮金或其他項目"
+      footer={<Button block size="lg" disabled={!label.trim()} onClick={() => onSave({ key: `x${Date.now().toString(36)}`, label: label.trim(), amount: amount === '' ? null : Number(amount) })}>加上</Button>}>
+      <div className="flex flex-col gap-4">
+        {bonuses.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {bonuses.map((x) => (
+              <button key={x.label} type="button" onClick={() => { setLabel(x.label); setAmount(x.amount != null ? String(x.amount) : ''); }}
+                className={cx('h-11 px-4 rounded-full border-2 text-[15px]', label === x.label ? 'bg-sun-soft border-sun text-ink' : 'bg-paper-raised border-rule text-ink')}>{x.label}</button>
+            ))}
+          </div>
+        )}
+        <label className="flex flex-col gap-1 text-[15px] text-ink">名稱<TextInput value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} /></label>
+        <label className="flex flex-col gap-1 text-[15px] text-ink">金額
+          <TextInput inputMode="numeric" value={amount} placeholder="還沒決定可以先空著" onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} />
+        </label>
+        <p className="text-[14px] text-ink-2">金額空著的話帳單會寫「待設定」，填了才能送出。</p>
+      </div>
+    </BottomSheet>
+  );
+};

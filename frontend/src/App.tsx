@@ -3,6 +3,7 @@ import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { InvitationsPage } from './pages/InvitationsPage';
 import { LineGroupPage } from './pages/LineGroupPage';
 import { ArrangementsPage } from './pages/ArrangementsPage';
+import { RatePlanPage } from './pages/RatePlanPage';
 import { HolidaysPage } from './pages/HolidaysPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -59,6 +60,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/timeline" element={<TimelinePage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/billing" element={<BillingPage />} />
+          <Route path="/billing/plan" element={<RatePlanPage />} />
           <Route path="/contract" element={<ContractPage />} />
           <Route path="/contracts" element={<ContractPage />} />
           <Route path="/handoff" element={<HandoffPage />} />

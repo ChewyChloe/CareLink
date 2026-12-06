@@ -14,7 +14,7 @@ export function Navigation() {
   const { search, pathname } = useLocation();
   // 月曆 and 月報 belong to 日誌; the contract belongs to 帳單.
   const alsoActive = (to: string) =>
-    (to === '/timeline' && /^\/(calendar|reports)/.test(pathname)) || (to === '/billing' && /^\/contracts?$/.test(pathname));
+    (to === '/timeline' && /^\/(calendar|reports)/.test(pathname)) || (to === '/billing' && /^\/(contracts?|billing\/plan)$/.test(pathname));
   // Keep only the selected child and preview flags when switching sections.
   const keep = new URLSearchParams(search);
   const carry = new URLSearchParams();
