@@ -7,6 +7,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { queueEventNotices } from '../notifications/event-notice';
 
 export interface ConfirmDraftDto {
   draftId: string;
@@ -448,6 +449,9 @@ export class DraftService {
 
       return events;
     });
+
+    await queueEventNotices(this.prisma, createdEvents).catch((e) =>
+      this.logger.warn(`event notices not queued for DraftBatch ${draft.id}: ${e.message}`));
 
     this.logger.log(`Confirmed DraftBatch ${draft.id}: created ${createdEvents.length} CareEvents`);
 

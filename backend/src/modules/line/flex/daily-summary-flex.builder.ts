@@ -52,7 +52,7 @@ export function glyphKeys(value: string): string[] | null {
   }
   return keys;
 }
-function typeNumber(base: string | null, value: string, boxHeight: number, fallback: Record<string, any>) {
+export function typeNumber(base: string | null, value: string, boxHeight: number, fallback: Record<string, any>) {
   const keys = base ? glyphKeys(value) : null;
   if (!base || !keys) return text(value, fallback);
   return {

@@ -4,6 +4,7 @@ import { CreateManualEventDto } from './manual-entry.dto';
 import { validateEventPayload } from './event-payload.schemas';
 import { CareAccessBase } from './care-access.base';
 import { formatProvenanceText } from './timeline-helpers';
+import { queueEventNotices } from '../notifications/event-notice';
 
 @Injectable()
 export class ManualEventService extends CareAccessBase {
@@ -202,6 +203,10 @@ export class ManualEventService extends CareAccessBase {
 
       return { careEvent, revision };
     });
+
+    // Tell the parents about important records; the record is saved either way.
+    await queueEventNotices(this.prisma, [result.careEvent]).catch((e) =>
+      this.logger.warn(`event notice not queued for ${result.careEvent.id}: ${e.message}`));
 
     this.logger.log(
       `Manual care event created: ${result.careEvent.id} (${dto.event_type}) for child ${childId}`,
