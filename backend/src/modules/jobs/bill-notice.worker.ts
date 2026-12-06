@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -59,7 +60,7 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
     const face: NoticeFace = refs.event === 'SENT'
       ? { title: `${child} ${month} 月的帳單好了`, big: String(month), unit: '月帳單', detail: ['請打開 CareLink 核對，沒問題按「確認帳單」'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '保母送出' }
       : { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' };
-    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/billing?child_id=${bill.child_id}&period=${bill.period}` : null;
     const targets = await noticeTargets(this.prisma, bill.child_id, {
       audience: refs.event === 'SENT' ? 'PARENTS' : 'CAREGIVERS',

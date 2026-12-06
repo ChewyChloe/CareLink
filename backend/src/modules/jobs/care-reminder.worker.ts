@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -111,7 +112,7 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     if (a.status !== 'ACCEPTED') return this.finish(jobId, 'SUCCEEDED', `now ${a.status}`);
     const careDate = dateOf(a.care_date);
     const child = a.child?.display_alias || '寶寶';
-    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const liffId = liffIdFromEnv();
 
     let face: NoticeFace;
     let audience: Audience;

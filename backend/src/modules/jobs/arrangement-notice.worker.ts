@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -93,7 +94,7 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
 
     const careDate = a.care_date.toISOString().slice(0, 10);
     const kindLabel = KIND_LABEL[a.kind as keyof typeof KIND_LABEL] || '托育';
-    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/arrangements?child_id=${a.child_id}` : null;
     const summary = describeArrangement({ ...a, care_date: careDate });
     const actorRole = isAnswer ? (a.requested_role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN') : a.requested_role;

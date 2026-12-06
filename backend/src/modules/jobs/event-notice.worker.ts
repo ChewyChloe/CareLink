@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -78,7 +79,7 @@ export class EventNoticeWorker implements OnModuleInit, OnModuleDestroy {
       // The last try goes to each person, in case the group cannot be reached.
       preferGroup: job.attempts < MAX_ATTEMPTS, now,
     });
-    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const liffId = liffIdFromEnv();
     const input = {
       childAlias: event.child.display_alias || '寶寶',
       eventType: event.event_type,

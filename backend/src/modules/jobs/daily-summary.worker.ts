@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -128,7 +129,7 @@ export class DailySummaryWorker implements OnModuleInit, OnModuleDestroy {
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
     const childAlias = grant.child?.display_alias || '寶寶';
-    const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
+    const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/timeline?child_id=${refs.childId}&date=${refs.date}` : null;
     const flex = buildDailySummaryCarousel({ childAlias, digest, appUrl, assetBase: publicAssetBase() });
     const ok = await this.line.pushFlexMessage(recipient.line_sub, dailySummaryAltText(childAlias, digest), flex, jobId);

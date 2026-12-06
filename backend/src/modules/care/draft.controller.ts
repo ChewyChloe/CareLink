@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { IsArray, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   Controller,
@@ -77,7 +78,7 @@ export class DraftController {
   ) {
     const draft = await this.draftService.getDraft(id, user.id);
     const miniAppChannelId =
-      this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID') || 'dummy-channel-id';
+      liffIdFromEnv() || 'dummy-channel-id';
 
     const flexPayload = FlexMessageBuilder.buildDraftConfirmationFlex(
       {

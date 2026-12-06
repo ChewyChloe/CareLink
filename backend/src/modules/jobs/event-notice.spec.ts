@@ -56,7 +56,7 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
   const jobFor = (eventId: string) => prisma.job.findUniqueOrThrow({ where: { kind_dedupe_key: { kind: EVENT_NOTICE_KIND, dedupe_key: `notice:${eventId}` } } });
 
   beforeAll(async () => {
-    process.env.LINE_MINI_APP_CHANNEL_ID = 'mini-123';
+    process.env.VITE_LIFF_ID = 'mini-123';
     await prisma.$connect();
     caregiver = await user('care'); mom = await user('mom'); dad = await user('dad'); gone = await user('gone');
     child = await prisma.child.create({ data: { display_alias: '湯圓', created_by: caregiver.id } });

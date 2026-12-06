@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { DraftService } from '../care/draft.service';
 import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -333,7 +334,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       }
       if (this.lineMessagingService && targetLineUser && draft) {
         try {
-          const miniAppChannelId = this.configService?.get<string>('LINE_MINI_APP_CHANNEL_ID') || '';
+          const miniAppChannelId = liffIdFromEnv() || '';
           const childAlias = authorizedChildren.find((c) => c.id === targetChildId)?.displayAlias || '受托幼兒';
           const flexData: FlexDraftBatchData = {
             id: draft.id,
@@ -395,7 +396,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
 
           if (this.lineMessagingService && targetLineUser && supplyDraft) {
             try {
-              const miniAppChannelId = this.configService?.get<string>('LINE_MINI_APP_CHANNEL_ID') || '';
+              const miniAppChannelId = liffIdFromEnv() || '';
               const childAlias = authorizedChildren.find((c) => c.id === targetChildId)?.displayAlias || '受托幼兒';
               const flexBubble = FlexMessageBuilder.buildSupplyDraftConfirmationFlex({
                 draftId: supplyDraft.id,

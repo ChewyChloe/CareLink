@@ -1,8 +1,9 @@
+import { liffIdFromEnv } from '../common/liff';
 /**
  * Uploads the two CareLink rich menus to the LINE channel. Run once per channel, and again
  * whenever the menu images or tap areas change:
  *
- *   LINE_CHANNEL_ACCESS_TOKEN=… LINE_MINI_APP_CHANNEL_ID=… DATABASE_URL=… npm run richmenu:setup
+ *   LINE_CHANNEL_ACCESS_TOKEN=… VITE_LIFF_ID=… DATABASE_URL=… npm run richmenu:setup
  *
  * For each menu it creates a new rich menu, uploads backend/assets/richmenu/<role>.jpg, points
  * the alias carelink-<role> at it and deletes the menu the alias pointed at before. The parent
@@ -16,8 +17,8 @@ import { ALIAS, MenuRole, RICH_MENU_LINK_KIND, RichMenuApi, queueRichMenuLink, r
 
 async function main() {
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-  const liffId = process.env.LINE_MINI_APP_CHANNEL_ID;
-  if (!token || !liffId) throw new Error('LINE_CHANNEL_ACCESS_TOKEN and LINE_MINI_APP_CHANNEL_ID are required');
+  const liffId = liffIdFromEnv();
+  if (!token || !liffId) throw new Error('LINE_CHANNEL_ACCESS_TOKEN and VITE_LIFF_ID (or LINE_LIFF_ID) are required');
   const api = new RichMenuApi(token);
   const assets = path.resolve(__dirname, '../../assets/richmenu');
   const ids: Partial<Record<MenuRole, string>> = {};

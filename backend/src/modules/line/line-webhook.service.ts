@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { ArrangementsService } from '../arrangements/arrangements.service';
 import { Injectable, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -531,7 +532,7 @@ export class LineWebhookService {
             const confirmBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(
               '用品提醒',
               1,
-              this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID') || '',
+              liffIdFromEnv() || '',
             );
             if (confirmBubble.body?.contents?.[0]) {
               confirmBubble.body.contents[0].text = '✓ 用品提醒已建立';
@@ -598,7 +599,7 @@ export class LineWebhookService {
 
         if (this.lineMessagingService && lineUserId) {
           try {
-            const miniAppChannelId = this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID') || '';
+            const miniAppChannelId = liffIdFromEnv() || '';
             const successBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(
               '受托幼兒',
               result.eventCount || 1,
@@ -679,7 +680,7 @@ export class LineWebhookService {
             const confirmBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(
               '用品',
               1,
-              this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID') || '',
+              liffIdFromEnv() || '',
             );
             // Override the body text for supply context
             if (confirmBubble.body?.contents?.[0]) {

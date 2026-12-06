@@ -32,7 +32,7 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   const jobFor = (type: string, id: string) => prisma.job.findUnique({ where: { kind_dedupe_key: { kind: CARE_REMINDER_KIND, dedupe_key: `${type}:${id}` } } });
 
   beforeAll(async () => {
-    process.env.LINE_MINI_APP_CHANNEL_ID = 'mini-123';
+    process.env.VITE_LIFF_ID = 'mini-123';
     await prisma.$connect();
     for (const name of ['care', 'mom']) users.push((await prisma.user.create({ data: { line_provider_id: 'ci', line_sub: `U${name}${run}` } })).id);
     [caregiver, mom] = await prisma.user.findMany({ where: { id: { in: users } }, orderBy: { line_sub: 'asc' } }).then((u) => [u.find((x) => x.line_sub.startsWith('Ucare')), u.find((x) => x.line_sub.startsWith('Umom'))]);

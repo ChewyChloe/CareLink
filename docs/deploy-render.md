@@ -55,8 +55,10 @@
 | **LINE_MESSAGING_CHANNEL_ID** | Messaging API channel → **Basic settings** → Channel ID |
 | **LINE_CHANNEL_SECRET** | 同一頁的 Channel secret |
 | **LINE_CHANNEL_ACCESS_TOKEN** | Messaging API channel → **Messaging API** 分頁最下面，Channel access token（long-lived）按 Issue |
-| **LINE_MINI_APP_CHANNEL_ID** | LINE Mini App（或 LINE Login）channel → **Basic settings** → Channel ID |
-| **VITE_LIFF_ID** | 同一個 channel 的 **LIFF**（或 Web app settings）分頁，LIFF ID，長得像 `2001234567-AbCdEfGh` |
+| **LINE_MINI_APP_CHANNEL_ID** | LINE Mini App channel → **Basic settings** → Channel ID 有 Developing／Review／Published 三個：測試期間用 **Developing** |
+| **VITE_LIFF_ID** | 同一個 channel 的 LIFF ID，長得像 `2011632269-AbCdEfGh`。也要拿 **Developing** 那個，和上面的 Channel ID 同一階段 |
+
+開發版只有被加進名單的人打得開：在 Mini App channel 的 **Roles** 把要測試的保母、家長加為 **Tester**，對方在 LINE 按接受。之後正式上架，再把這兩個值換成 **Published** 那一組，按 Save, rebuild, and deploy。
 
 Endpoint URL 先隨便填，第 8 步再改成正式網址。
 
