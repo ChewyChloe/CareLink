@@ -14,7 +14,8 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
   let invitationsTable: Map<string, any>;
   let careRelationshipsTable: Map<string, any>;
 
-  const createMockPrisma = () => ({
+  const createMockPrisma = (): any => {
+    const prisma: any = {
     $transaction: jest.fn().mockImplementation(async (callback) => {
       const tx = {
         child: {
@@ -26,6 +27,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
           }),
         },
         accessGrant: {
+          findFirst: (args: any) => prisma.accessGrant.findFirst(args),
           create: jest.fn().mockImplementation(async ({ data }) => {
             const id = `grant_${Date.now()}_${Math.random()}`;
             const record = { id, ...data, revoked_at: null, created_at: new Date() };
@@ -115,7 +117,9 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
         return updated;
       }),
     },
-  });
+    };
+    return prisma;
+  };
 
   beforeEach(async () => {
     childrenTable = new Map();
@@ -139,10 +143,12 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
   });
 
   describe('1. Child Creation & Access Grant', () => {
-    it('should create child and automatically grant GUARDIAN role', async () => {
+    it('the caregiver who adds a child gets a CAREGIVER grant and a care relationship', async () => {
       const child = await childrenService.createChild('user_guardian_A', '小寶');
       expect(child.displayAlias).toBe('小寶');
-      expect(child.role).toBe('GUARDIAN');
+      expect(child.role).toBe('CAREGIVER');
+      expect(careRelationshipsTable.size).toBe(1);
+      expect(Array.from(careRelationshipsTable.values())[0].caregiver_user_id).toBe('user_guardian_A');
 
       expect(childrenTable.size).toBe(1);
       expect(accessGrantsTable.size).toBe(1);
@@ -150,6 +156,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
       expect(grant.user_id).toBe('user_guardian_A');
       expect(grant.child_id).toBe(child.id);
       expect(grant.scopes).toContain('CARE_READ');
+      expect(grant.relationship_id).toBe(Array.from(careRelationshipsTable.keys())[0]);
     });
   });
 
@@ -176,12 +183,12 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
   });
 
   describe('3. Invitation Lifecycle Flow', () => {
-    it('Guardian creates invite -> token is hashed -> raw token NOT stored in DB', async () => {
-      const childA = await childrenService.createChild('user_guardian_A', '寶寶A');
+    it('Caregiver creates invite -> token is hashed -> raw token NOT stored in DB', async () => {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
 
-      const invite = await invitationsService.createInvitation('user_guardian_A', {
+      const invite = await invitationsService.createInvitation('user_caregiver_A', {
         childId: childA.id,
-        targetRole: 'CAREGIVER',
+        targetRole: 'GUARDIAN',
       });
 
       expect(invite.token).toBeDefined();
@@ -195,71 +202,86 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
     });
 
     it('Invitee accepts invite -> status ACCEPTED, but NO child access granted yet', async () => {
-      const childA = await childrenService.createChild('user_guardian_A', '寶寶A');
-      const invite = await invitationsService.createInvitation('user_guardian_A', {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
+      const invite = await invitationsService.createInvitation('user_caregiver_A', {
         childId: childA.id,
-        targetRole: 'CAREGIVER',
+        targetRole: 'GUARDIAN',
       });
 
-      // Caregiver logs in and accepts
-      const acceptRes = await invitationsService.acceptInvitation('user_caregiver_B', invite.token);
+      // Parent logs in and accepts
+      const acceptRes = await invitationsService.acceptInvitation('user_parent_B', invite.token);
       expect(acceptRes.status).toBe('accepted');
 
       const stored = Array.from(invitationsTable.values())[0];
       expect(stored.status).toBe('ACCEPTED');
-      expect(stored.accepted_by).toBe('user_caregiver_B');
+      expect(stored.accepted_by).toBe('user_parent_B');
 
-      // CRITICAL CHECK: Caregiver STILL does NOT have access to Child A!
-      await expect(childrenService.getChildById('user_caregiver_B', childA.id)).rejects.toThrow(NotFoundException);
+      // CRITICAL CHECK: the parent STILL does NOT have access to Child A!
+      await expect(childrenService.getChildById('user_parent_B', childA.id)).rejects.toThrow(NotFoundException);
     });
 
     it('Invitee attempts to activate own invitation -> 403 Forbidden', async () => {
-      const childA = await childrenService.createChild('user_guardian_A', '寶寶A');
-      const invite = await invitationsService.createInvitation('user_guardian_A', {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
+      const invite = await invitationsService.createInvitation('user_caregiver_A', {
         childId: childA.id,
-        targetRole: 'CAREGIVER',
+        targetRole: 'GUARDIAN',
       });
 
-      await invitationsService.acceptInvitation('user_caregiver_B', invite.token);
+      await invitationsService.acceptInvitation('user_parent_B', invite.token);
 
       // Invitee B tries to call activate
       await expect(
-        invitationsService.activateInvitation('user_caregiver_B', invite.invitationId),
+        invitationsService.activateInvitation('user_parent_B', invite.invitationId),
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('Guardian activates invitation -> CareRelationship & AccessGrant created', async () => {
-      const childA = await childrenService.createChild('user_guardian_A', '寶寶A');
-      const invite = await invitationsService.createInvitation('user_guardian_A', {
+    it('Caregiver activates invitation -> parent gets a GUARDIAN grant under the existing relationship', async () => {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
+      const invite = await invitationsService.createInvitation('user_caregiver_A', {
         childId: childA.id,
-        targetRole: 'CAREGIVER',
+        targetRole: 'GUARDIAN',
       });
 
-      await invitationsService.acceptInvitation('user_caregiver_B', invite.token);
+      await invitationsService.acceptInvitation('user_parent_B', invite.token);
 
-      // Guardian A activates
-      const activateRes = await invitationsService.activateInvitation('user_guardian_A', invite.invitationId);
+      // Caregiver A checks the code and activates
+      const activateRes = await invitationsService.activateInvitation('user_caregiver_A', invite.invitationId);
       expect(activateRes.status).toBe('activated');
-      expect(activateRes.relationshipId).toBeDefined();
+      expect(activateRes.role).toBe('GUARDIAN');
+      expect(careRelationshipsTable.size).toBe(1); // no second relationship
+      expect(activateRes.relationshipId).toBe(Array.from(careRelationshipsTable.keys())[0]);
 
-      // Now Caregiver B HAS access to Child A!
-      const caregiverView = await childrenService.getChildById('user_caregiver_B', childA.id);
-      expect(caregiverView.id).toBe(childA.id);
-      expect(caregiverView.role).toBe('CAREGIVER');
+      // Now parent B HAS access to Child A!
+      const parentView = await childrenService.getChildById('user_parent_B', childA.id);
+      expect(parentView.id).toBe(childA.id);
+      expect(parentView.role).toBe('GUARDIAN');
+    });
+
+    it('Only the caregiver invites: a parent cannot create, list or activate invitations', async () => {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
+      const invite = await invitationsService.createInvitation('user_caregiver_A', { childId: childA.id });
+      await invitationsService.acceptInvitation('user_parent_B', invite.token);
+      await invitationsService.activateInvitation('user_caregiver_A', invite.invitationId);
+      await expect(invitationsService.createInvitation('user_parent_B', { childId: childA.id })).rejects.toThrow(NotFoundException);
+      await expect(invitationsService.listInvitations('user_parent_B', childA.id)).rejects.toThrow(NotFoundException);
+
+      const second = await invitationsService.createInvitation('user_caregiver_A', { childId: childA.id });
+      await invitationsService.acceptInvitation('user_parent_C', second.token);
+      await expect(invitationsService.activateInvitation('user_parent_B', second.invitationId)).rejects.toThrow(ForbiddenException);
     });
 
     it('Expired invitation cannot be accepted', async () => {
-      const childA = await childrenService.createChild('user_guardian_A', '寶寶A');
-      const invite = await invitationsService.createInvitation('user_guardian_A', {
+      const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
+      const invite = await invitationsService.createInvitation('user_caregiver_A', {
         childId: childA.id,
-        targetRole: 'CAREGIVER',
+        targetRole: 'GUARDIAN',
       });
 
       // Manually set expiration in past
       const stored = Array.from(invitationsTable.values())[0];
       stored.expires_at = new Date(Date.now() - 10000);
 
-      await expect(invitationsService.acceptInvitation('user_caregiver_B', invite.token)).rejects.toThrow(
+      await expect(invitationsService.acceptInvitation('user_parent_B', invite.token)).rejects.toThrow(
         'Invitation has expired',
       );
     });

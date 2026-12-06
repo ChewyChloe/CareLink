@@ -37,21 +37,21 @@ describe('Invitation HTTP → real auth guard → service (synthetic in-memory D
     app = module.createNestApplication(); app.setGlobalPrefix('api', HTTP_PREFIX_OPTIONS); await app.listen(0, '127.0.0.1'); base = await app.getUrl();
   });
   afterAll(async () => { await app.close(); });
-  beforeEach(() => { invitations.clear(); grants.length = 0; grants.push({ user_id: 'G', child_id: 'B', role: 'GUARDIAN' }); });
+  beforeEach(() => { invitations.clear(); grants.length = 0; grants.push({ user_id: 'G', child_id: 'B', role: 'CAREGIVER', relationship_id: 'rel-B' }); });
   const request = (path: string, actor?: string, body?: any) => fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(actor ? { Authorization: `Bearer ${actor}` } : {}), 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  async function create() { const r = await request('/api/invitations', 'G', { childId: 'B', targetRole: 'CAREGIVER' }); expect(r.status).toBe(201); return r.json(); }
-  it('requires authentication, exposes no raw token hash, accepts once, requires guardian activation and grants access', async () => {
+  async function create() { const r = await request('/api/invitations', 'G', { childId: 'B', targetRole: 'GUARDIAN' }); expect(r.status).toBe(201); return r.json(); }
+  it('requires authentication, exposes no raw token hash, accepts once, requires caregiver activation and grants the parent access', async () => {
     expect((await request('/api/invitations/invalid')).status).toBe(401);
     const invitation = await create();
     const preview = await request(`/api/invitations/${invitation.token}`, 'C'); expect(preview.status).toBe(200);
-    expect(await preview.json()).toMatchObject({ childAlias: '合成寶寶 B', targetRole: 'CAREGIVER' });
+    expect(await preview.json()).toMatchObject({ childAlias: '合成寶寶 B', targetRole: 'GUARDIAN', inviter: '照顧孩子的保母' });
     expect((await request(`/api/invitations/${invitation.token}/accept`, 'C', {})).status).toBe(200);
     expect(grants.some(g => g.user_id === 'C')).toBe(false);
     expect((await request(`/api/invitations/${invitation.token}/accept`, 'X', {})).status).toBe(400);
     expect((await request(`/api/invitations/${invitation.invitationId}/activate`, 'X', {})).status).toBe(403);
     const pending = await (await request('/api/children/B/invitations', 'G')).json(); expect(pending[0].status).toBe('ACCEPTED'); expect(pending[0].token_hash).toBeUndefined();
     expect((await request(`/api/invitations/${invitation.invitationId}/activate`, 'G', {})).status).toBe(200);
-    expect(grants.some(g => g.user_id === 'C' && g.child_id === 'B' && g.scopes.includes('CARE_READ'))).toBe(true);
+    expect(grants.some(g => g.user_id === 'C' && g.child_id === 'B' && g.role === 'GUARDIAN' && g.relationship_id === 'rel-B' && g.scopes.includes('CARE_READ'))).toBe(true);
     expect((await request(`/api/invitations/${invitation.invitationId}/activate`, 'G', {})).status).toBe(400);
   });
   it('rejects self acceptance and expired acceptance/activation', async () => {

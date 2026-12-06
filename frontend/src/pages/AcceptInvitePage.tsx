@@ -47,14 +47,14 @@ export function AcceptInvitePage() {
   const home = <Button variant="outline" block onClick={() => navigate('/children')}>回到首頁</Button>;
 
   const body = () => {
-    if (!token) return <InviteResult role="alert" tone="error" title="找不到邀請連結">連結可能不完整。請回到 LINE，重新點一次家長傳來的邀請連結。</InviteResult>;
+    if (!token) return <InviteResult role="alert" tone="error" title="找不到邀請連結">連結可能不完整。請回到 LINE，重新點一次保母傳來的邀請連結。</InviteResult>;
     if (!user) return <InviteResult title="你收到一份照護邀請" action={<Button size="lg" block onClick={login}>以 LINE 登入並查看邀請</Button>}>登入後會自動回到這份邀請。</InviteResult>;
     if (loadError) {
       const invalid = loadError.startsWith('邀請無效');
       return (
         <InviteResult role="alert" tone="error" title={invalid ? '這個邀請無法使用' : '邀請載入失敗'}
           action={invalid ? home : <Button variant="outline" block onClick={() => setNonce((n) => n + 1)}>重新載入</Button>}>
-          {invalid ? '邀請可能已被使用、已過期，或不是給這個帳號的。請向家長索取新的邀請連結。' : loadError}
+          {invalid ? '邀請可能已被使用、已過期，或不是給這個帳號的。請向保母索取新的邀請連結。' : loadError}
         </InviteResult>
       );
     }
@@ -63,15 +63,15 @@ export function AcceptInvitePage() {
     if (details.status === 'ACCEPTED') {
       return (
         <InviteResult role="status" title="已接受邀請" action={home}>
-          <p>接下來請等家長核對並啟用。啟用前，你還看不到{details.childAlias}的資料。</p>
+          <p>接下來請等保母核對並啟用。啟用前，你還看不到{details.childAlias}的資料。</p>
           <p className="mt-4 text-[14px] text-ink-3">你的帳號核對碼</p>
           <p className="border-y border-rule py-3 my-1 text-[30px] leading-10 text-ink tabular-nums">{user.id.slice(-6)}</p>
-          <p className="text-[14px] text-ink-3">家長啟用前會向你核對這組號碼。</p>
+          <p className="text-[14px] text-ink-3">保母啟用前會向你核對這組號碼。</p>
         </InviteResult>
       );
     }
-    if (details.status === 'ACTIVE') return <InviteResult title="邀請已啟用" action={home}>你已經可以照顧{details.childAlias}了。</InviteResult>;
-    if (details.status !== 'PENDING') return <InviteResult role="alert" title="這個邀請無法使用" action={home}>邀請目前的狀態無法接受。請向家長索取新的邀請連結。</InviteResult>;
+    if (details.status === 'ACTIVE') return <InviteResult title="邀請已啟用" action={home}>你已經看得到{details.childAlias}的日誌了。</InviteResult>;
+    if (details.status !== 'PENDING') return <InviteResult role="alert" title="這個邀請無法使用" action={home}>邀請目前的狀態無法接受。請向保母索取新的邀請連結。</InviteResult>;
     return (
       <InviteResult
         title={`${details.inviter}邀請你成為${details.childAlias}的${role}`}
@@ -82,7 +82,7 @@ export function AcceptInvitePage() {
           </>
         )}
       >
-        接受之後，家長會核對你的帳號再啟用。啟用後，你就能記錄和查看{details.childAlias}的日常。
+        接受之後，保母會核對你的帳號再啟用。啟用後，你就能查看{details.childAlias}的日誌，也會在 LINE 收到每日摘要。
       </InviteResult>
     );
   };

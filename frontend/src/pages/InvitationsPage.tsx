@@ -10,14 +10,15 @@ import type { Invitation } from '../features/home/invitations';
 
 interface Created { inviteUrl: string; invitationId: string; targetRole: string; expiresAt: string }
 
-const STEPS = ['建立邀請連結，用 LINE 傳給保母。', '保母打開連結，按下接受。', '你和保母確認核對碼一致後啟用，保母才看得到孩子的資料。'];
+const STEPS = ['建立邀請連結，用 LINE 傳給家長。', '家長打開連結，按下接受。', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌。'];
 
+/** The caregiver owns each child and invites the parents; only they create and activate invitations. */
 export function InvitationsPage() {
   const { user, login } = useAuth();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const guardians = user?.grants.filter((g) => g.role === 'GUARDIAN') || [];
-  const current = guardians.find((g) => g.childId === params.get('child_id')) || guardians[0];
+  const caring = user?.grants.filter((g) => g.role === 'CAREGIVER') || [];
+  const current = caring.find((g) => g.childId === params.get('child_id')) || caring[0];
   const childId = current?.childId || '';
   const childName = current?.childAlias || '孩子';
 
@@ -39,7 +40,7 @@ export function InvitationsPage() {
   async function create() {
     setBusy(true); setActionError('');
     try {
-      const data = await api<Created>('/api/invitations', { method: 'POST', body: { childId, targetRole: 'CAREGIVER' } });
+      const data = await api<Created>('/api/invitations', { method: 'POST', body: { childId, targetRole: 'GUARDIAN' } });
       setUrl(new URL(data.inviteUrl, window.location.origin).href);
       list.setData((old) => [{ id: data.invitationId, status: 'PENDING', target_role: data.targetRole, accepted_by: null, expires_at: data.expiresAt }, ...(old || [])]);
     } catch (e) {
@@ -52,7 +53,7 @@ export function InvitationsPage() {
     try {
       await api(`/api/invitations/${inv.id}/activate`, { method: 'POST', body: {} });
       setConfirming(null);
-      toast(`已啟用保母，現在可以照顧${childName}了`);
+      toast(`已啟用，家長現在看得到${childName}的日誌了`);
       list.reload();
     } catch (e) {
       setConfirming(null);
@@ -62,15 +63,15 @@ export function InvitationsPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能建立與管理照護邀請。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!childId) return <EmptyState icon="family_restroom" title="只有家長可以邀請保母" description="照護邀請由孩子的家長建立。你目前沒有任何孩子的家長權限；如果你是保母，請向家長索取邀請連結。" />;
+    if (!childId) return <EmptyState icon="family_restroom" title="由保母邀請家長" description="照護邀請由照顧孩子的保母建立。如果你是家長，請向保母索取邀請連結；如果你是保母，請先在首頁新增孩子。" />;
     const items = list.data || [];
-    // One filled button per screen: activating an accepted caregiver, or sending a fresh link, outranks creating another.
+    // One filled button per screen: activating an accepted parent, or sending a fresh link, outranks creating another.
     const quietCreate = Boolean(url) || items.some((i) => i.status === 'ACCEPTED');
     return (
       <>
         <section aria-labelledby="inv-new" className="flex flex-col gap-3">
           <div className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
-            <h2 id="inv-new" className="flex-1 text-[24px] leading-8 text-ink font-heavy">邀請保母照顧{childName}</h2>
+            <h2 id="inv-new" className="flex-1 text-[24px] leading-8 text-ink font-heavy">邀請家長查看{childName}的日誌</h2>
             <CareIcon name="message" size={84} />
           </div>
           <ol className="flex flex-col">
@@ -82,7 +83,7 @@ export function InvitationsPage() {
               </li>
             ))}
           </ol>
-          <Button size="lg" block variant={quietCreate ? 'tonal' : 'primary'} onClick={create} loading={busy && !confirming} disabled={busy || list.loading} className="rounded-[20px] min-h-[64px] text-[22px]">建立保母邀請</Button>
+          <Button size="lg" block variant={quietCreate ? 'tonal' : 'primary'} onClick={create} loading={busy && !confirming} disabled={busy || list.loading} className="rounded-[20px] min-h-[64px] text-[22px]">建立家長邀請</Button>
         </section>
 
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
@@ -106,22 +107,22 @@ export function InvitationsPage() {
   return (
     <Page
       title="照護邀請"
-      subtitle={childId && guardians.length <= 1 ? childName : undefined}
+      subtitle={childId && caring.length <= 1 ? childName : undefined}
       back="/children"
       plainBack
-      headerExtra={guardians.length > 1 ? <ChildTabs items={guardians.map((g) => ({ id: g.childId, name: g.childAlias || '孩子' }))} value={childId} onChange={selectChild} /> : undefined}
+      headerExtra={caring.length > 1 ? <ChildTabs items={caring.map((g) => ({ id: g.childId, name: g.childAlias || '孩子' }))} value={childId} onChange={selectChild} /> : undefined}
     >
       {body()}
       <BottomSheet
         open={Boolean(confirming)}
         onClose={closeConfirm}
-        title="啟用這位保母？"
+        title="啟用這位家長？"
         footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setConfirming(null)} disabled={busy}>再確認一下</Button><Button onClick={() => confirming && activate(confirming)} loading={busy}>確定啟用</Button></div>}
       >
         <div className="flex flex-col gap-3 text-[15px] leading-6 text-ink">
-          <p>請先和保母核對接受的帳號。接受這份邀請的帳號核對碼是</p>
+          <p>請先和家長核對接受的帳號。接受這份邀請的帳號核對碼是</p>
           <p className="rounded-2xl bg-well py-3 text-center text-[32px] leading-10 text-ink font-heavy tabular-nums tracking-widest">{confirming?.accepted_by?.slice(-6) || '未知'}</p>
-          <p className="text-[14px] text-ink-2">保母接受後，她的畫面上也會顯示一組核對碼。兩邊一樣才啟用，不一樣請不要啟用。啟用後，保母就能查看並記錄{childName}的資料。</p>
+          <p className="text-[14px] text-ink-2">家長接受後，畫面上也會顯示一組核對碼。兩邊一樣才啟用，不一樣請不要啟用。啟用後，家長就能查看{childName}的日誌，也會在 LINE 收到每日摘要。</p>
         </div>
       </BottomSheet>
     </Page>

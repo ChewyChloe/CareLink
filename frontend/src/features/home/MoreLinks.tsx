@@ -2,15 +2,16 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CareIcon, CareIconName } from '../../components/ui';
 
-interface Item { to: string; label: string; hint: string; icon: CareIconName }
+interface Item { to: string; label: string; hint: string; icon: CareIconName; onClick?: () => void }
 
 /** Destinations that are not in the bottom navigation, as one raised list. */
-export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string }> = ({ showInvitations, childQuery = '' }) => {
+export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string; onAddChild?: () => void }> = ({ showInvitations, childQuery = '', onAddChild }) => {
   const navigate = useNavigate();
   const items: Item[] = [
     { to: `/calendar${childQuery}`, label: '月曆與月報', hint: '每天記了什麼、這個月的成長', icon: 'calendar' },
-    ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給保母，核對後啟用', icon: 'profile' as CareIconName }] : []),
+    ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給家長，核對後啟用', icon: 'profile' as CareIconName }] : []),
     { to: '/contract', label: '托育契約', hint: '紙本契約的照片與收費項目', icon: 'download' },
+    ...(onAddChild ? [{ to: '#add-child', label: '新增孩子', hint: '開始照顧新的孩子', icon: 'add' as CareIconName, onClick: onAddChild }] : []),
   ];
   return (
     <nav aria-label="其他功能" className="rounded-card bg-paper-raised border border-rule px-4">
@@ -18,7 +19,7 @@ export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string
         <button
           key={it.to}
           type="button"
-          onClick={() => navigate(it.to)}
+          onClick={() => (it.onClick ? it.onClick() : navigate(it.to))}
           className={'w-full min-h-[64px] flex items-center gap-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ' + (i ? 'dash-rule bg-top' : '')}
         >
           <CareIcon name={it.icon} size={36} />

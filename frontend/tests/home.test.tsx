@@ -23,40 +23,51 @@ describe('home', () => {
     expect(text()).toMatch(/2次/);
     expect(text()).toMatch(/沒有待辦/);
     expect(text()).not.toMatch(/來接/);
-    expect(text()).not.toMatch(/照護邀請/); // guardian-only entry
+    expect(text()).toMatch(/照護邀請/); // the caregiver invites the parents
+    expect(text()).toMatch(/新增孩子/);
   });
 
-  it('guardians see supply reminders and invitations', async () => {
+  it('parents see supply reminders, but neither invitations nor adding a child', async () => {
     mockFetch(() => json({ children: [{ ...child, role: 'GUARDIAN', scopes: ['CARE_READ'] }], reminders: { supplyTasks: [{ id: 't', childId: 'B', childName: '合成 B', itemName: '尿布', status: 'PENDING' }], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'GUARDIAN' }] } });
     await settleAll();
     expect(text()).toMatch(/請準備尿布/);
-    expect(text()).toMatch(/照護邀請/);
+    expect(text()).not.toMatch(/照護邀請/);
+    expect(text()).not.toMatch(/新增孩子/);
+  });
+
+  it('someone with no child yet can add one as a caregiver', async () => {
+    mockFetch(() => json({ children: [], reminders: { supplyTasks: [], plannedPickups: [] } }));
+    renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [] } });
+    await settleAll();
+    expect(text()).toMatch(/保母新增孩子後，會傳邀請連結給你/);
+    expect(screen.getByRole('button', { name: '我是保母，新增孩子' })).toBeInTheDocument();
   });
 });
 
 describe('invitations', () => {
-  it('caregivers cannot create invitations', async () => {
+  it('parents cannot create invitations', async () => {
     const calls = mockFetch(() => json([]));
-    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER' }] } });
+    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', role: 'GUARDIAN' }] } });
     await settleAll();
-    expect(text()).toMatch(/只有家長可以邀請保母/);
-    expect(screen.queryByRole('button', { name: /建立保母邀請/ })).toBeNull();
+    expect(text()).toMatch(/由保母邀請家長/);
+    expect(screen.queryByRole('button', { name: /建立家長邀請/ })).toBeNull();
     expect(calls).toHaveLength(0);
   });
 
   it('a failed list load is shown as a failure', async () => {
     mockFetch(() => json({}, 500));
-    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', childAlias: '合成 B', role: 'GUARDIAN' }] } });
+    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', childAlias: '合成 B', role: 'CAREGIVER' }] } });
     await settleAll();
     expect(text()).toMatch(/邀請載入失敗/);
     expect(text()).not.toMatch(/還沒有建立過邀請/);
   });
 
-  it('guardian sees accepted invitation with activation action', async () => {
-    mockFetch(() => json([{ id: 'i1', status: 'ACCEPTED', target_role: 'CAREGIVER', accepted_by: 'user-abc123', expires_at: '2999-01-01T00:00:00Z' }]));
-    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', childAlias: '合成 B', role: 'GUARDIAN' }] } });
+  it('the caregiver sees an accepted parent invitation with the activation action', async () => {
+    mockFetch(() => json([{ id: 'i1', status: 'ACCEPTED', target_role: 'GUARDIAN', accepted_by: 'user-abc123', expires_at: '2999-01-01T00:00:00Z' }]));
+    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', childAlias: '合成 B', role: 'CAREGIVER' }] } });
     await settleAll();
+    expect(text()).toMatch(/家長邀請/);
     expect(text()).toMatch(/待你啟用/);
     expect(text()).toMatch(/abc123/);
     expect(screen.getByRole('button', { name: /核對後啟用/ })).toBeInTheDocument();

@@ -12,10 +12,10 @@ export const ProfileButton: React.FC = () => {
   const { user } = useAuth();
   const childId = new URLSearchParams(search).get('child_id');
   const q = childId ? `?child_id=${encodeURIComponent(childId)}` : '';
-  const isGuardian = Boolean(user?.grants?.some((g) => g.role === 'GUARDIAN'));
+  const isCaregiver = Boolean(user?.grants?.some((g) => g.role === 'CAREGIVER'));
   const items: Array<{ to: string; label: string; icon: CareIconName }> = [
     { to: `/calendar${q}`, label: '月曆與月報', icon: 'calendar' },
-    ...(isGuardian ? [{ to: '/invitations', label: '照護邀請', icon: 'message' as CareIconName }] : []),
+    ...(isCaregiver ? [{ to: '/invitations', label: '照護邀請', icon: 'message' as CareIconName }] : []),
     { to: `/contract${q}`, label: '托育服務契約', icon: 'billing' },
     { to: `/billing${q}`, label: '費用帳務', icon: 'nav-billing' },
   ];

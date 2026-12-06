@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { queueRichMenuLink } from '../line/rich-menu';
+
+export const CAREGIVER_SCOPES = ['CARE_READ', 'CARE_WRITE', 'HANDOFF_WRITE', 'CONTRACT_READ', 'BILLING_READ'];
+export const GUARDIAN_SCOPES = ['CARE_READ', 'CARE_WRITE', 'HANDOFF_WRITE', 'CONTRACT_READ', 'BILLING_READ'];
 
 export interface ChildOverviewDto {
   id: string;
@@ -74,14 +78,14 @@ export class ChildrenService {
   }
 
   /**
-   * Creates a Child record and grants the creator full GUARDIAN access rights.
+   * Caregiver adds a child: the child, their care relationship and their CAREGIVER grant.
    */
   async createChild(userId: string, displayAlias: string, birthDate?: string) {
     if (!displayAlias || displayAlias.trim().length === 0) {
       throw new BadRequestException('displayAlias is required');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const parsedBirthDate = birthDate ? new Date(`${birthDate}T00:00:00+08:00`) : undefined;
 
       const child = await tx.child.create({
@@ -92,12 +96,17 @@ export class ChildrenService {
         },
       });
 
+      // The caregiver is the owner: they add the child, look after it, and invite the parents later.
+      const relationship = await tx.careRelationship.create({
+        data: { child_id: child.id, caregiver_user_id: userId, starts_at: new Date(), status: 'ACTIVE' },
+      });
       const grant = await tx.accessGrant.create({
         data: {
           user_id: userId,
           child_id: child.id,
-          role: 'GUARDIAN',
-          scopes: ['CARE_READ', 'CARE_WRITE', 'HANDOFF_WRITE', 'CONTRACT_READ', 'BILLING_READ'],
+          relationship_id: relationship.id,
+          role: 'CAREGIVER',
+          scopes: CAREGIVER_SCOPES,
           starts_at: new Date(),
         },
       });
@@ -110,6 +119,9 @@ export class ChildrenService {
         role: grant.role,
       };
     });
+    // They see the caregiver menu in LINE. Best effort: the next login queues it again.
+    try { await queueRichMenuLink(this.prisma, userId, 'caregiver'); } catch { /* retried at next login */ }
+    return created;
   }
 
   /**

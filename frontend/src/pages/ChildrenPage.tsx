@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { ChildTabs, EmptyState, ErrorState, LoadingState } from '../components/ui';
+import { Button, ChildTabs, EmptyState, ErrorState, LoadingState } from '../components/ui';
 import { getTodayKey } from '../lib/calendar-utils';
 import { useApi } from '../lib/useApi';
 import { ChildToday } from '../features/home/ChildToday';
 import { MoreLinks } from '../features/home/MoreLinks';
+import { AddChildSheet } from '../features/home/AddChildSheet';
 import { DEMO_OVERVIEW, OverviewResponse } from '../features/home/types';
 
 const EMPTY_REMINDERS = { supplyTasks: [], plannedPickups: [] };
@@ -13,7 +14,8 @@ const EMPTY_REMINDERS = { supplyTasks: [], plannedPickups: [] };
 /** Home: one child's today. Several children switch with pills. */
 export const ChildrenPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
+  const [adding, setAdding] = useState(false);
   const isPreview = !user && (params.get('preview') === 'true' || params.get('demo') === 'true');
   const overview = useApi<OverviewResponse>(isPreview ? null : '/api/children/overview');
 
@@ -21,7 +23,10 @@ export const ChildrenPage: React.FC = () => {
   const children = data?.children || [];
   const reminders = data?.reminders || EMPTY_REMINDERS;
   const child = children.find((c) => c.id === params.get('child_id')) || children[0];
-  const isGuardian = isPreview || Boolean(user?.grants?.some((g) => g.role === 'GUARDIAN')) || children.some((c) => c.role === 'GUARDIAN');
+  // The caregiver owns the children: they add them and invite the parents.
+  const isCaregiver = Boolean(user?.grants?.some((g) => g.role === 'CAREGIVER')) || children.some((c) => c.role === 'CAREGIVER');
+  const startAdding = isPreview ? undefined : () => setAdding(true);
+  const added = async (id: string) => { setAdding(false); await refreshMe(); overview.reload(); pick(id); };
   const pick = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
 
   const body = () => {
@@ -33,9 +38,12 @@ export const ChildrenPage: React.FC = () => {
           <EmptyState
             icon="child_care"
             title="還沒有連結的寶寶"
-            description={isGuardian ? '到「照護邀請」建立連結，邀請保母一起照顧。' : '請家長傳送照護邀請連結給你，接受並由家長啟用後，寶寶就會出現在這裡。'}
+            description={isCaregiver
+              ? '新增你照顧的孩子，再到「照護邀請」傳連結給家長。'
+              : '保母新增孩子後，會傳邀請連結給你。接受並由保母核對啟用後，寶寶就會出現在這裡。如果你是保母，請先新增孩子。'}
+            action={startAdding && <Button onClick={startAdding}>我是保母，新增孩子</Button>}
           />
-          <MoreLinks showInvitations={isGuardian} />
+          <MoreLinks showInvitations={isCaregiver} />
         </>
       );
     }
@@ -49,7 +57,7 @@ export const ChildrenPage: React.FC = () => {
           isPreview={isPreview}
           tabs={children.length > 1 ? <ChildTabs items={children.map((c) => ({ id: c.id, name: c.nickname }))} value={child.id} onChange={pick} /> : undefined}
         />
-        <MoreLinks showInvitations={isGuardian} childQuery={`?child_id=${encodeURIComponent(child.id)}`} />
+        <MoreLinks showInvitations={isCaregiver} childQuery={`?child_id=${encodeURIComponent(child.id)}`} onAddChild={isCaregiver ? startAdding : undefined} />
       </>
     );
   };
@@ -57,6 +65,7 @@ export const ChildrenPage: React.FC = () => {
   return (
     <div className="min-h-screen pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+28px)] md:pb-12">
       <main className="max-w-2xl mx-auto px-4 pt-[calc(env(safe-area-inset-top)+20px)] flex flex-col gap-6">{body()}</main>
+      <AddChildSheet open={adding} onClose={() => setAdding(false)} onAdded={added} />
     </div>
   );
 };

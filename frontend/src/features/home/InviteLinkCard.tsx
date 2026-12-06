@@ -34,7 +34,7 @@ export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ u
     <Card as="section" tone="ok" aria-label="新的邀請連結" className="flex flex-col gap-3">
       <div>
         <h2 className="text-[20px] text-ink font-heavy">邀請連結已建立</h2>
-        <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的保母。</p>
+        <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的家長。</p>
       </div>
       <a href={url} className="block rounded-2xl bg-paper-raised px-3 py-2.5 text-[14px] text-ink-2 break-all select-all">{url}</a>
       <div className="flex flex-wrap gap-2">
