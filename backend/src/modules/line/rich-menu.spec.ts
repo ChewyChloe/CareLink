@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { MENU_TILES, RICH_MENU_LINK_KIND, RICH_MENU_SIZE, menuRoleFor, queueRichMenuLink, richMenuBody } from './rich-menu';
+import { MENU_TILES, RICH_MENU_LINK_KIND, RICH_MENU_SIZE, menuRoleFor, menuVersion, queueRichMenuLink, richMenuBody } from './rich-menu';
 import { RichMenuLinkWorker } from '../jobs/rich-menu-link.worker';
 
 describe('richMenuBody', () => {
@@ -19,9 +19,22 @@ describe('richMenuBody', () => {
       expect(body.areas.map((a) => a.action.uri)).toEqual(MENU_TILES[role].map((t) => `https://liff.line.me/LIFF123${t.path}`));
     });
   }
-  it('the caregiver menu starts with 記錄; the parent menu with 首頁', () => {
-    expect(richMenuBody('caregiver', 'x').areas[0].action).toMatchObject({ label: '記錄', uri: 'https://liff.line.me/x/entry' });
-    expect(richMenuBody('guardian', 'x').areas[0].action).toMatchObject({ label: '首頁', uri: 'https://liff.line.me/x/children' });
+  it('both menus open 快速記錄, 寶寶時間軸, 用品交班, 本月托育費, 契約管理, 個人設定 in that order', () => {
+    for (const role of ['guardian', 'caregiver'] as const) {
+      expect(richMenuBody(role, 'x').areas.map((a) => [a.action.label, a.action.uri.replace('https://liff.line.me/x', '')])).toEqual([
+        ['快速記錄', '/entry'], ['寶寶時間軸', '/timeline'], ['用品交班', '/handoff'],
+        ['本月托育費', '/billing'], ['契約管理', '/billing/plan'], ['個人設定', '/children'],
+      ]);
+    }
+  });
+  it('the menu name carries a fingerprint that changes with the picture or the LIFF ID', () => {
+    const a = menuVersion('guardian', 'x', Buffer.from('one'));
+    expect(a).toMatch(/^[0-9a-f]{12}$/);
+    expect(menuVersion('guardian', 'x', Buffer.from('one'))).toBe(a);
+    expect(menuVersion('guardian', 'x', Buffer.from('two'))).not.toBe(a);
+    expect(menuVersion('guardian', 'y', Buffer.from('one'))).not.toBe(a);
+    expect(richMenuBody('guardian', 'x', a).name).toBe(`carelink-guardian-${a}`);
+    expect(richMenuBody('guardian', 'x').name).toBe('carelink-guardian');
   });
 });
 

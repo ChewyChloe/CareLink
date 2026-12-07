@@ -119,6 +119,15 @@ Render 免費方案 15 分鐘沒人用就會睡著，睡著時每日摘要和提
 
 有問題先看 Render 的 **Logs**；紀錄裡不會出現訊息內容或金鑰。
 
+### 圖文選單（聊天室下方的六格按鈕）
+
+每次部署啟動時，主機會自動把 `backend/assets/richmenu/` 裡的選單圖和按鈕連結上傳到 LINE；LINE 上已經是同一版就跳過。Logs 會出現 `rich menu`、`rich menus are up to date` 或 `parent menu is now the default`。
+
+- 需要 `LINE_CHANNEL_ACCESS_TOKEN` 和 `VITE_LIFF_ID` 都已設定。
+- 用程式設定的選單會蓋過 LINE 官方帳號管理後台裡設定的選單；後台那份可以留著，也可以刪掉。
+- 想改圖：換 `backend/assets/richmenu/icons/` 的圖或改 `scripts/render-rich-menu.mjs`，執行 `node scripts/render-rich-menu.mjs` 重畫，推上去就會更新。
+- 不想自動上傳：環境變數加 `RICH_MENU_SETUP=false`。
+
 ---
 
 ## 費用

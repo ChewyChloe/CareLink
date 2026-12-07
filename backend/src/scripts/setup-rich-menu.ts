@@ -9,11 +9,14 @@ import { liffIdFromEnv } from '../common/liff';
  * the alias carelink-<role> at it and deletes the menu the alias pointed at before. The parent
  * menu becomes everyone's default. Everyone who looks after a child is queued to get the
  * caregiver menu again, since links to the old menus go with them.
+ *
+ * With --if-changed (what the container runs on every start) it first asks LINE whether both
+ * aliases already point at menus with this picture and these tap areas, and stops if so.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaClient } from '@prisma/client';
-import { ALIAS, MenuRole, RICH_MENU_LINK_KIND, RichMenuApi, queueRichMenuLink, richMenuBody } from '../modules/line/rich-menu';
+import { ALIAS, MenuRole, RICH_MENU_LINK_KIND, RichMenuApi, menuVersion, queueRichMenuLink, richMenuBody } from '../modules/line/rich-menu';
 
 async function main() {
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
@@ -22,12 +25,28 @@ async function main() {
   const api = new RichMenuApi(token);
   const assets = path.resolve(__dirname, '../../assets/richmenu');
   const ids: Partial<Record<MenuRole, string>> = {};
+  const roles: MenuRole[] = ['guardian', 'caregiver'];
+  const images = Object.fromEntries(roles.map((r) => [r, fs.readFileSync(path.join(assets, `${r}.jpg`))])) as Record<MenuRole, Buffer>;
+  const versions = Object.fromEntries(roles.map((r) => [r, menuVersion(r, liffId, images[r])])) as Record<MenuRole, string>;
 
-  for (const role of ['guardian', 'caregiver'] as MenuRole[]) {
-    const created = await api.create(richMenuBody(role, liffId));
+  if (process.argv.includes('--if-changed')) {
+    let current = true;
+    for (const role of roles) {
+      const alias = await api.getAlias(ALIAS[role]);
+      const menu = alias.ok && alias.json?.richMenuId ? await api.get(alias.json.richMenuId) : null;
+      if (menu?.json?.name !== `${ALIAS[role]}-${versions[role]}`) current = false;
+    }
+    if (current) {
+      console.log('rich menus are up to date');
+      return;
+    }
+  }
+
+  for (const role of roles) {
+    const created = await api.create(richMenuBody(role, liffId, versions[role]));
     if (!created.ok) throw new Error(`create ${role} menu failed (${created.status}): ${created.text}`);
     const id = created.json.richMenuId as string;
-    const up = await api.uploadImage(id, fs.readFileSync(path.join(assets, `${role}.jpg`)), 'image/jpeg');
+    const up = await api.uploadImage(id, images[role], 'image/jpeg');
     if (!up.ok) {
       await api.delete(id);
       throw new Error(`upload ${role} image failed (${up.status}): ${up.text}`);
