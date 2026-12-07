@@ -61,7 +61,9 @@ export const ChildrenPage: React.FC = () => {
           reminders={reminders}
           todayKey={getTodayKey()}
           isPreview={isPreview}
-          tabs={children.length > 1 ? <ChildTabs items={children.map((c) => ({ id: c.id, name: c.nickname }))} value={child.id} onChange={pick} /> : undefined}
+          tabs={children.length > 1 || (isCaregiver && startAdding)
+            ? <ChildTabs items={children.map((c) => ({ id: c.id, name: c.nickname }))} value={child.id} onChange={pick} onAdd={isCaregiver ? startAdding : undefined} />
+            : undefined}
         />
         <MoreLinks showInvitations={isCaregiver} childQuery={`?child_id=${encodeURIComponent(child.id)}`} onAddChild={isCaregiver ? startAdding : undefined} />
       </>
