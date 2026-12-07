@@ -161,6 +161,24 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(replies).toEqual([NO_CHILDREN_TEXT]);
   });
 
+  it('in a private chat, one message about two babies becomes a card for each baby', async () => {
+    pushes.length = 0;
+    const private_ = (text: string) => webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+    const [r] = await private_('湯圓 11:40喝奶150ml，湯包 12:10喝奶120ml');
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('SUCCEEDED');
+    const first = await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } });
+    const drafts = await prisma.draftBatch.findMany({ where: { source_message_id: first.source_message_id } });
+    expect(drafts.map((d) => d.child_id).sort()).toEqual([big.id, small.id].sort());
+    for (const d of drafts) {
+      expect(d.status).toBe('PENDING_CONFIRMATION');
+      expect((d.items as any[]).map((i) => i.event_type)).toEqual(['FEED']);
+    }
+    const amounts = Object.fromEntries(drafts.map((d) => [d.child_id, (d.items as any[])[0].payload.amount_ml]));
+    expect(amounts).toEqual({ [big.id]: 150, [small.id]: 120 });
+    expect(pushes).toEqual([caregiver.line_sub, caregiver.line_sub]);
+  });
+
   it('answers a 托育安排 from the 可以 / 這次沒辦法 buttons, in the group or in private', async () => {
     const tap = (from: any, data: string, source: 'group' | 'user' = 'group') => answering.handleWebhook({ destination: channel, events: [{
       ...event('postback', from, { postback: { data } }),

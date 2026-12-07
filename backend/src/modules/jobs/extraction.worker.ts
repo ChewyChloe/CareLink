@@ -274,101 +274,122 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         }
       }
 
-      const childIds = new Set(extraction.output.events.map(e => e.child_ref ? extraction.tokenToChildIdMap[e.child_ref] : null).filter(Boolean));
-      if (childIds.size > 1) {
-        targetChildId = null;
-        extraction.output.events = [];
-        extraction.output.unsupported = [{ reason: 'requires_manual_entry', event_type: 'MULTI_CHILD' }];
-        extraction.output.requires_user_input = true;
+      // A caregiver often writes about several babies in one message ("大寶 11:40 喝奶，小寶 12:00 睡了"):
+      // each baby gets their own draft and card. Events that name no baby go with the only baby
+      // named (or the only baby there is); otherwise they wait for the caregiver to pick one.
+      const childOf = (ev: any): string | null => (ev.child_ref ? extraction.tokenToChildIdMap[ev.child_ref] || null : null);
+      const named = [...new Set(extraction.output.events.map(childOf).filter(Boolean))] as string[];
+      const fallbackChildId = authorizedChildren.length === 1 ? authorizedChildren[0].id : named.length === 1 ? named[0] : null;
+      targetChildId = named.length <= 1 ? fallbackChildId : null;
+      const groups = new Map<string | null, any[]>();
+      for (const ev of extraction.output.events) {
+        const key = childOf(ev) || fallbackChildId;
+        if (!key && !ev.missing_fields.includes('child')) ev.missing_fields.push('child');
+        groups.set(key, [...(groups.get(key) || []), ev]);
       }
-      // Resolve the relationship for the selected child, not the first grant.
-      relationshipId = null;
-      if (targetChildId) {
-        const grant = await this.prisma.accessGrant.findFirst({ where: { child_id: targetChildId, user_id: sourceMessage.author_user_id!, revoked_at: null, starts_at: { lte: new Date() }, OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }] } });
-        relationshipId = grant?.relationship_id || null;
-      }
-      // 9. Determine DraftBatch Status
-      const hasUnresolvedItems =
-        extraction.output.requires_user_input ||
-        extraction.output.events.some((e) => e.missing_fields.length > 0 || e.temporal_status === 'UNCERTAIN');
+      if (!groups.size) groups.set(fallbackChildId, []);
 
-      const draftStatus = hasUnresolvedItems ? 'NEEDS_INPUT' : 'PENDING_CONFIRMATION';
-
-      // 10. Normalize candidate items to standard ISO 8601 UTC timestamps & consistent amount payloads
-      const normalizedItems = extraction.output.events.map((ev, index) => {
-        const itemOccurredAt = this.resolveOccurredAtToIso(ev.occurred_at, sourceMessage.received_at) || ev.occurred_at;
-        const payload = { ...(ev.payload || {}) };
-        const amountVal = payload.amount !== undefined ? payload.amount : payload.amount_ml;
-        if (ev.event_type === 'FEED' && amountVal !== undefined && ['ml', 'cc'].includes(String(payload.amount_unit).toLowerCase())) {
-          payload.amount = amountVal;
-          payload.amount_ml = amountVal;
-
+      const drafts: any[] = [];
+      let unsupportedPlaced = false;
+      for (const [groupChildId, groupEvents] of groups) {
+        // Resolve the relationship for this child, not the first grant.
+        relationshipId = null;
+        if (groupChildId) {
+          const grant = await this.prisma.accessGrant.findFirst({ where: { child_id: groupChildId, user_id: sourceMessage.author_user_id!, revoked_at: null, starts_at: { lte: new Date() }, OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }] } });
+          relationshipId = grant?.relationship_id || null;
         }
-        return {
-          ...ev,
-          item_index: index,
-          occurred_at: itemOccurredAt,
-          payload,
-        };
-      });
+        // 9. Determine DraftBatch Status
+        const unsupportedHere = unsupportedPlaced ? [] : extraction.output.unsupported || [];
+        unsupportedPlaced = true;
+        const hasUnresolvedItems =
+          !groupChildId ||
+          (extraction.output.requires_user_input && (groups.size === 1 || groupEvents.some((e) => e.missing_fields.length > 0))) ||
+          unsupportedHere.length > 0 ||
+          groupEvents.some((e) => e.missing_fields.length > 0 || e.temporal_status === 'UNCERTAIN');
 
-      for (const unsupported of extraction.output.unsupported || []) normalizedItems.push({
-        item_index: normalizedItems.length, event_type: unsupported.event_type as any, temporal_status: 'UNCERTAIN', occurred_at: null,
-        payload: {}, child_ref: null, confidence: 0, missing_fields: ['requires_manual_entry'],
-      } as any);
-      // 10. Persist DraftBatch (NEVER CONFIRMED in Stage 4)
-      const draft = await this.prisma.draftBatch.create({
-        data: {
-          source_message_id: sourceMessage.id,
-          child_id: targetChildId,
-          relationship_id: relationshipId,
-          created_by: sourceMessage.author_user_id,
-          items: normalizedItems as any,
-          status: draftStatus,
-          lock_version: 1,
-          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-          prompt_version: extraction.promptVersion,
-          schema_version: extraction.schemaVersion,
-          model_id: extraction.modelId,
-        },
-      });
+        const draftStatus = hasUnresolvedItems ? 'NEEDS_INPUT' : 'PENDING_CONFIRMATION';
 
-      // 10.5 Deliver Flex Confirmation Card to LINE user
+        // 10. Normalize candidate items to standard ISO 8601 UTC timestamps & consistent amount payloads
+        const normalizedItems = groupEvents.map((ev, index) => {
+          const itemOccurredAt = this.resolveOccurredAtToIso(ev.occurred_at, sourceMessage.received_at) || ev.occurred_at;
+          const payload = { ...(ev.payload || {}) };
+          const amountVal = payload.amount !== undefined ? payload.amount : payload.amount_ml;
+          if (ev.event_type === 'FEED' && amountVal !== undefined && ['ml', 'cc'].includes(String(payload.amount_unit).toLowerCase())) {
+            payload.amount = amountVal;
+            payload.amount_ml = amountVal;
+          }
+          return {
+            ...ev,
+            item_index: index,
+            occurred_at: itemOccurredAt,
+            payload,
+          };
+        });
+
+        for (const unsupported of unsupportedHere) normalizedItems.push({
+          item_index: normalizedItems.length, event_type: unsupported.event_type as any, temporal_status: 'UNCERTAIN', occurred_at: null,
+          payload: {}, child_ref: null, confidence: 0, missing_fields: ['requires_manual_entry'],
+        } as any);
+        // 10. Persist DraftBatch (NEVER CONFIRMED in Stage 4)
+        const draft = await this.prisma.draftBatch.create({
+          data: {
+            source_message_id: sourceMessage.id,
+            child_id: groupChildId,
+            relationship_id: relationshipId,
+            created_by: sourceMessage.author_user_id,
+            items: normalizedItems as any,
+            status: draftStatus,
+            lock_version: 1,
+            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+            prompt_version: extraction.promptVersion,
+            schema_version: extraction.schemaVersion,
+            model_id: extraction.modelId,
+          },
+        });
+        drafts.push(draft);
+      }
+      // The relationship for supply needs below: only when the message is about one baby.
+      relationshipId = drafts.find((d) => d.child_id === targetChildId)?.relationship_id ?? null;
+
+      // 10.5 Deliver Flex Confirmation Card to LINE user, one per baby
       // In a group nothing is posted back ("不用再發一次"): a complete record is saved as it is,
       // anything unclear waits in the app. One-to-one chats get the usual confirmation card.
       const inGroup = Boolean((payloadRefs as any)?.groupId);
       const targetLineUser = inGroup ? undefined : (payloadRefs as any)?.lineUserId;
-      if (inGroup && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
-        try {
-          await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
-        } catch (confirmErr: any) {
-          this.logger.warn(`Group message draft ${draft.id} left for the app: ${confirmErr.message}`);
+      for (const draft of drafts) {
+        if (inGroup && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
+          try {
+            await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
+          } catch (confirmErr: any) {
+            this.logger.warn(`Group message draft ${draft.id} left for the app: ${confirmErr.message}`);
+          }
+        }
+        if (this.lineMessagingService && targetLineUser) {
+          try {
+            const miniAppChannelId = liffIdFromEnv() || '';
+            const childAlias = authorizedChildren.find((c) => c.id === draft.child_id)?.displayAlias || '受托幼兒';
+            const flexData: FlexDraftBatchData = {
+              id: draft.id,
+              child_id: draft.child_id,
+              child_alias: childAlias,
+              status: draft.status,
+              lock_version: draft.lock_version,
+              items: draft.items as any,
+              created_at: draft.created_at,
+              expires_at: draft.expires_at,
+            };
+            const flexBubble = FlexMessageBuilder.buildDraftConfirmationFlex(flexData, miniAppChannelId);
+            await this.lineMessagingService.pushFlexMessage(
+              targetLineUser,
+              `CareLink 照護紀錄確認卡 (${childAlias})`,
+              flexBubble,
+            );
+          } catch (flexErr: any) {
+            this.logger.warn(`Failed to deliver Flex confirmation to LINE: ${flexErr.message}`);
+          }
         }
       }
-      if (this.lineMessagingService && targetLineUser && draft) {
-        try {
-          const miniAppChannelId = liffIdFromEnv() || '';
-          const childAlias = authorizedChildren.find((c) => c.id === targetChildId)?.displayAlias || '受托幼兒';
-          const flexData: FlexDraftBatchData = {
-            id: draft.id,
-            child_id: draft.child_id,
-            child_alias: childAlias,
-            status: draft.status,
-            lock_version: draft.lock_version,
-            items: draft.items as any,
-            created_at: draft.created_at,
-            expires_at: draft.expires_at,
-          };
-          const flexBubble = FlexMessageBuilder.buildDraftConfirmationFlex(flexData, miniAppChannelId);
-          await this.lineMessagingService.pushFlexMessage(
-            targetLineUser,
-            `CareLink 照護紀錄確認卡 (${childAlias})`,
-            flexBubble,
-          );
-        } catch (flexErr: any) {
-          this.logger.warn(`Failed to deliver Flex confirmation to LINE: ${flexErr.message}`);
-        }
-      }
+      const draft = drafts[0];
 
       // 10.6 Handle Extracted Supply Needs (AI candidate -> SupplyDraft -> User confirmation -> SupplyTask)
       if (extraction.output.supply_needs && extraction.output.supply_needs.length > 0) {
