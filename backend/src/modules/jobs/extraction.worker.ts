@@ -17,6 +17,9 @@ export interface JobProcessingResult {
   reason?: string;
 }
 
+
+/** The answer to a message from someone with no child in CareLink yet. */
+export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄。';
 @Injectable()
 export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExtractionWorker.name);
@@ -224,7 +227,17 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (!authorizedChildren.length) { await this.markJobDead(job.id, 'NO_AUTHORIZED_CHILDREN'); return { jobId, status: 'DEAD', errorCode: 'NO_AUTHORIZED_CHILDREN' }; }
+    if (!authorizedChildren.length) {
+      await this.markJobDead(job.id, 'NO_AUTHORIZED_CHILDREN');
+      // Say why nothing happened, rather than leaving the message read and unanswered. Not in groups.
+      const refs = payloadRefs as any;
+      this.logger.warn(`message from a LINE user with no children in CareLink (signed in: ${Boolean(sourceMessage.author_user_id)})`);
+      if (this.lineMessagingService && !refs?.groupId) {
+        const sent = refs?.replyToken ? await this.lineMessagingService.replyTextMessage(refs.replyToken, NO_CHILDREN_TEXT).catch(() => false) : false;
+        if (!sent && refs?.lineUserId) await this.lineMessagingService.pushTextMessage(refs.lineUserId, NO_CHILDREN_TEXT, job.id).catch(() => false);
+      }
+      return { jobId, status: 'DEAD', errorCode: 'NO_AUTHORIZED_CHILDREN' };
+    }
     // 7. Execute AI Extraction with Sanitization
     try {
       const referenceDate = sourceMessage.received_at.toISOString().split('T')[0];

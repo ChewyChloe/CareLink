@@ -7,6 +7,7 @@ import { DraftService } from '../care/draft.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
 import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
+import { NO_CHILDREN_TEXT } from '../jobs/extraction.worker';
 
 describe('parseLinkText', () => {
   it('reads the code in the forms people type', () => {
@@ -149,6 +150,15 @@ describe('LINE groups (live PostgreSQL)', () => {
   it('when the account leaves the group, notices go back to private messages', async () => {
     await webhook.handleWebhook({ destination: channel, events: [event('leave', null)] } as any, channel);
     expect((await groups.status(caregiver.id, big.id)).linked).toBe(false);
+  });
+
+  it('in a private chat, tells someone with no child yet why nothing was recorded', async () => {
+    const stranger = await user('stranger');
+    replies.length = 0;
+    const [r] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', stranger, { message: { id: `m${run}-${++n}`, type: 'text', text: '11:40 喝奶 150' } }), source: { type: 'user', userId: stranger.line_sub } }] } as any, channel);
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('DEAD');
+    expect(replies).toEqual([NO_CHILDREN_TEXT]);
   });
 
   it('answers a 托育安排 from the 可以 / 這次沒辦法 buttons, in the group or in private', async () => {
