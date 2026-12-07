@@ -23,6 +23,8 @@ async function main() {
   const liffId = liffIdFromEnv();
   if (!token || !liffId) throw new Error('LINE_CHANNEL_ACCESS_TOKEN and VITE_LIFF_ID (or LINE_LIFF_ID) are required');
   const api = new RichMenuApi(token);
+  // The LIFF ID is public (it is in every link), so it is safe to log; it helps when a tap fails.
+  console.log(`rich menu buttons open https://liff.line.me/${liffId}/…`);
   const assets = path.resolve(__dirname, '../../assets/richmenu');
   const ids: Partial<Record<MenuRole, string>> = {};
   const roles: MenuRole[] = ['guardian', 'caregiver'];
