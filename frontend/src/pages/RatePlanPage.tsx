@@ -168,13 +168,15 @@ export function RatePlanPage() {
         {(['weekday', 'holiday'] as const).map((k) => (
           <Section key={k} title={k === 'weekday' ? '平日臨托' : '假日臨托'}>
             <Num label="每小時" value={t[k].hourly} onChange={(v) => edit((p) => { p.temp[k].hourly = v ?? 0; })} unit="元" />
-            <Toggle label="待比較久算一天" on={t[k].day_rate !== null} onChange={(on) => edit((p) => { p.temp[k].day_rate = on ? (k === 'weekday' ? 1300 : 2000) : null; })} />
+            <Toggle label="待得久，改收一天的價錢" on={t[k].day_rate !== null} onChange={(on) => edit((p) => { p.temp[k].day_rate = on ? (k === 'weekday' ? 1300 : 2000) : null; })} />
             {t[k].day_rate !== null && (
-              <div className="grid grid-cols-3 gap-2">
-                <Num label="一天" value={t[k].day_rate} onChange={(v) => edit((p) => { p.temp[k].day_rate = v ?? 0; })} unit="元" />
-                <Num label="超過幾小時算一天" value={t[k].day_threshold_hours} onChange={(v) => edit((p) => { p.temp[k].day_threshold_hours = v ?? 0; })} unit="時" />
-                <Num label="一天包幾小時" value={t[k].day_hours} onChange={(v) => edit((p) => { p.temp[k].day_hours = v ?? 0; })} unit="時" />
-              </div>
+              <>
+                <Num label="一天的價錢" value={t[k].day_rate} onChange={(v) => edit((p) => { p.temp[k].day_rate = v ?? 0; })} unit="元" />
+                <div className="grid grid-cols-2 gap-3">
+                  <Num label="滿幾小時算一天" value={t[k].day_threshold_hours} onChange={(v) => edit((p) => { p.temp[k].day_threshold_hours = v ?? 0; })} unit="小時" />
+                  <Num label="一天包幾小時" value={t[k].day_hours} onChange={(v) => edit((p) => { p.temp[k].day_hours = v ?? 0; })} unit="小時" />
+                </div>
+              </>
             )}
           </Section>
         ))}
@@ -204,11 +206,11 @@ export function RatePlanPage() {
 
         {plan.monthly.amount !== null && (
         <Section title="病假退費（要有醫院收據）">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <Num label="連續第幾天起" value={plan.sick_leave.refund_from_day} onChange={(v) => edit((p) => { p.sick_leave.refund_from_day = v ?? 1; })} unit="天" />
               <Num label="退幾成" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
-              <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
             </div>
+            <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
             {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出。</p>}
           </Section>
         )}
@@ -226,7 +228,7 @@ export function RatePlanPage() {
         </Section>
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
-        <div className="sticky bottom-24 z-10">
+        <div className="sticky bottom-24 z-10 -mx-4 px-4 pt-3 pb-1 bg-gradient-to-t from-paper via-paper to-transparent">
           <Button block size="lg" loading={busy} onClick={save}>儲存收費方式</Button>
         </div>
       </>
@@ -260,12 +262,12 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 const Num: React.FC<{ label: string; value: number | null; onChange: (v: number | null) => void; unit?: string; nullable?: boolean }> = ({ label, value, onChange, unit, nullable }) => (
-  <label className="flex flex-col gap-1 text-[14px] text-ink-2 min-w-0">
+  <label className="flex flex-col justify-between gap-1 text-[14px] text-ink-2 min-w-0">
     {label}
     <span className="relative">
       <TextInput aria-label={label} inputMode="numeric" value={value === null ? '' : String(value)} placeholder={nullable ? '還沒填' : '0'}
         onChange={(e) => { const raw = e.target.value.replace(/[^\d]/g, ''); onChange(raw === '' ? (nullable ? null : 0) : Number(raw)); }}
-        className={cx('text-[18px]', unit && 'pr-9')} />
+        className={cx('text-[18px]', unit && (unit.length > 1 ? 'pr-14' : 'pr-9'))} />
       {unit && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-2 pointer-events-none">{unit}</span>}
     </span>
   </label>
