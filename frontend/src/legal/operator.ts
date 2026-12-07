@@ -1,10 +1,11 @@
 /**
  * Who runs CareLink and how to reach them, shown in the privacy notice and the terms.
- * Fill these in before parents start using the app.
+ * Set at build time (VITE_OPERATOR_NAME, VITE_OPERATOR_EMAIL on Render, or frontend/.env.local),
+ * so they are not kept in this public repository.
  */
 export const OPERATOR = {
-  name: '（經營者名稱待補）',
-  email: '（聯絡信箱待補）',
+  name: (import.meta.env.VITE_OPERATOR_NAME || '').trim() || '（經營者名稱未設定）',
+  email: (import.meta.env.VITE_OPERATOR_EMAIL || '').trim() || '（聯絡信箱未設定）',
 };
 
 /** The date of the notice in force. Must match NOTICE_VERSION in the backend's privacy.constants.ts. */

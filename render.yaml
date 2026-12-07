@@ -22,6 +22,11 @@ services:
       # Written into the frontend when the image is built: changing it needs a new deploy.
       - key: VITE_LIFF_ID
         sync: false
+      # Shown in the privacy notice and terms; kept here, not in the public repository.
+      - key: VITE_OPERATOR_NAME
+        sync: false
+      - key: VITE_OPERATOR_EMAIL
+        sync: false
       - key: LINE_CHANNEL_SECRET
         sync: false
       - key: LINE_CHANNEL_ACCESS_TOKEN

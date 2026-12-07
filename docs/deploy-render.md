@@ -11,9 +11,9 @@
 | 語音轉文字 | Groq（Whisper） | 有免費額度 |
 | 讓免費主機不睡著 | cron-job.org | 免費 |
 
-## 0. 家長開始用之前
+## 0. 政策與條款
 
-`frontend/src/legal/operator.ts` 的經營者名稱與聯絡信箱還是「待補」，會出現在隱私權政策、服務條款和「隱私與資料」頁。填好後重新部署。政策或條款內容改了，要把 `operator.ts` 的 `NOTICE_VERSION` 和 `backend/src/modules/privacy/privacy.constants.ts` 的 `NOTICE_VERSION` 一起改成新日期，所有人下次打開時會再同意一次。
+經營者名稱與聯絡信箱填在 Render 的 `VITE_OPERATOR_NAME`、`VITE_OPERATOR_EMAIL`（第 6 步），會出現在隱私權政策、服務條款和「隱私與資料」頁。不寫進程式碼，因為這個 repo 是公開的。政策或條款內容改了，要把 `operator.ts` 的 `NOTICE_VERSION` 和 `backend/src/modules/privacy/privacy.constants.ts` 的 `NOTICE_VERSION` 一起改成新日期，所有人下次打開時會再同意一次。
 
 ---
 
@@ -79,6 +79,7 @@ Endpoint URL 先隨便填，第 8 步再改成正式網址。
 | DATABASE_URL_UNPOOLED | 第 1 步第 5 點 |
 | FRONTEND_ORIGIN | `https://carelink.onrender.com`（名稱被用走時，Render 會加尾碼；建好後到服務頁左上角看實際網址，不同就回來改） |
 | VITE_LIFF_ID、LINE_… 五個 | 第 5 步 |
+| VITE_OPERATOR_NAME、VITE_OPERATOR_EMAIL | 經營者名稱、聯絡信箱（改了要重新建置） |
 | ANTHROPIC_API_KEY | 第 3 步 |
 | GROQ_API_KEY | 第 4 步 |
 | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY | 第 2 步 |
