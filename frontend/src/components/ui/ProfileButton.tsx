@@ -20,6 +20,7 @@ export const ProfileButton: React.FC = () => {
     { to: `/billing/plan${q}`, label: '收費方式與契約', icon: 'billing' },
     { to: `/billing${q}`, label: '費用帳務', icon: 'nav-billing' },
     ...(isCaregiver ? [{ to: '/children?add=1', label: '新增寶寶', icon: 'add' as CareIconName }] : []),
+    { to: '/my-data', label: '隱私與資料', icon: 'profile' },
   ];
   return (
     <>

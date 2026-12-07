@@ -14,3 +14,4 @@ export * from './StatTile';
 export * from './StatCard';
 export * from './ProfileButton';
 export * from './ChildTabs';
+export * from './Checkbox';

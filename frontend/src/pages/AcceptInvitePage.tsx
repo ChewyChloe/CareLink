@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { Button, InlineAlert, LoadingState, Page } from '../components/ui';
+import { Link } from 'react-router-dom';
+import { Button, Checkbox, InlineAlert, LoadingState, Page } from '../components/ui';
 import { INVITATION_TOKEN_KEY, rememberInvitationToken } from '../lib/invitation-token';
 import { roleLabel } from '../features/home/invitations';
 import { InviteResult } from '../features/home/InviteResult';
@@ -22,6 +23,7 @@ export function AcceptInvitePage() {
   const [acceptError, setAcceptError] = useState('');
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     if (!user || !token) return;
@@ -36,7 +38,7 @@ export function AcceptInvitePage() {
   async function accept() {
     setBusy(true); setAcceptError('');
     try {
-      const r = await fetch(`/api/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', credentials: 'include' });
+      const r = await fetch(`/api/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true }) });
       if (!r.ok) throw new Error(r.status === 401 ? '登入已過期，請重新登入後再接受' : '接受失敗；請重新載入確認邀請狀態');
       setDetails((d) => (d ? { ...d, status: 'ACCEPTED' } : d));
       sessionStorage.removeItem(key);
@@ -79,8 +81,10 @@ export function AcceptInvitePage() {
         title={`${details.inviter}邀請你成為${details.childAlias}的${role}`}
         action={(
           <>
+            <p className="text-[15px]">接受前請先閱讀<Link to="/privacy" className="text-accent font-heavy">隱私權政策</Link>。</p>
+            <Checkbox checked={consent} onChange={setConsent}>我是{details.childAlias}的家長，同意 CareLink 依隱私權政策保存與處理{details.childAlias}的照護紀錄</Checkbox>
             {acceptError && <InlineAlert tone="error">{acceptError}</InlineAlert>}
-            <Button size="lg" block loading={busy} onClick={accept}>{busy ? '接受中…' : '確認接受'}</Button>
+            <Button size="lg" block disabled={!consent} loading={busy} onClick={accept}>{busy ? '接受中…' : '確認接受'}</Button>
           </>
         )}
       >

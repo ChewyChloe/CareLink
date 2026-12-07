@@ -8,6 +8,6 @@ import { PhotosService } from './photos.service';
   imports: [AuthModule],
   controllers: [PhotosController],
   providers: [PhotosService, { provide: PHOTO_STORAGE, useFactory: () => photoStorageFromEnv() }],
-  exports: [PhotosService],
+  exports: [PhotosService, PHOTO_STORAGE],
 })
 export class PhotosModule {}

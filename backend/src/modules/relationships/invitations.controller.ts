@@ -1,3 +1,4 @@
+import { IsBoolean, IsOptional } from 'class-validator';
 import {
   Controller,
   Get,
@@ -12,6 +13,11 @@ import { InvitationsService, CreateInvitationDto } from './invitations.service';
 import { AuthGuard, AuthenticatedUser } from '../auth/guards/auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CsrfOriginGuard } from '../../common/guards/csrf-origin.guard';
+
+export class AcceptInvitationDto {
+  @IsOptional() @IsBoolean()
+  consent?: boolean;
+}
 
 @Controller()
 @UseGuards(AuthGuard, CsrfOriginGuard)
@@ -36,8 +42,9 @@ export class InvitationsController {
   async acceptInvitation(
     @CurrentUser() user: AuthenticatedUser,
     @Param('token') token: string,
+    @Body() body: AcceptInvitationDto,
   ) {
-    return this.invitationsService.acceptInvitation(user.id, token);
+    return this.invitationsService.acceptInvitation(user.id, token, body?.consent === true);
   }
 
   @Post(['invitations/:id/activate', 'api/invitations/:id/activate'])

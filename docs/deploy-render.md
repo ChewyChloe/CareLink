@@ -11,6 +11,10 @@
 | 語音轉文字 | Groq（Whisper） | 有免費額度 |
 | 讓免費主機不睡著 | cron-job.org | 免費 |
 
+## 0. 家長開始用之前
+
+`frontend/src/legal/operator.ts` 的經營者名稱與聯絡信箱還是「待補」，會出現在隱私權政策、服務條款和「隱私與資料」頁。填好後重新部署。政策或條款內容改了，要把 `operator.ts` 的 `NOTICE_VERSION` 和 `backend/src/modules/privacy/privacy.constants.ts` 的 `NOTICE_VERSION` 一起改成新日期，所有人下次打開時會再同意一次。
+
 ---
 
 ## 1. Supabase：資料庫

@@ -17,9 +17,19 @@ import { TimelinePage } from './pages/TimelinePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { BillingPage } from './pages/BillingPage';
 import { HandoffPage } from './pages/HandoffPage';
+import { LegalPage } from './pages/LegalPage';
+import { MyDataPage } from './pages/MyDataPage';
+import { AgreementScreen } from './features/privacy/AgreementScreen';
+
+const LEGAL_PATHS = ['/privacy', '/terms'];
 
 export const AppRoutes: React.FC = () => {
   const { loading, liffStatus, user, login, error } = useAuth();
+
+  // The privacy notice and terms can be read by anyone, signed in or not.
+  if (!user && LEGAL_PATHS.includes(window.location.pathname)) {
+    return <BrowserRouter><LegalPage kind={window.location.pathname === '/terms' ? 'terms' : 'privacy'} /></BrowserRouter>;
+  }
 
   // BrowserRouter itself and Navigate must not alter the LIFF callback URL.
   if (!liffStatus) {
@@ -38,7 +48,19 @@ export const AppRoutes: React.FC = () => {
       <Splash>
         <p role="alert">{error || '請以 LINE 帳號登入，查看寶寶今天的紀錄'}</p>
         <Button size="lg" block onClick={login} className="mt-3">以 LINE 登入</Button>
+        <p className="mt-2 text-[14px] flex gap-4"><a href="/privacy" className="text-accent font-heavy">隱私權政策</a><a href="/terms" className="text-accent font-heavy">服務條款</a></p>
       </Splash>
+    );
+  }
+  if (user?.needsAgreement) {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
+          <Route path="*" element={<AgreementScreen />} />
+        </Routes>
+      </BrowserRouter>
     );
   }
   return (
@@ -63,6 +85,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/contract" element={<Navigate to="/billing/plan" replace />} />
           <Route path="/contracts" element={<Navigate to="/billing/plan" replace />} />
           <Route path="/handoff" element={<HandoffPage />} />
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
+          <Route path="/my-data" element={<MyDataPage />} />
           <Route path="/settings" element={<ChildrenPage />} />
           <Route path="*" element={<Navigate to="/children" replace />} />
         </Routes>

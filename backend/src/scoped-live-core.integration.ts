@@ -41,7 +41,7 @@ live('Scoped live PostgreSQL invitation lifecycle (not LINE device E2E)', () => 
     const invitation = await create();
     const stored = await observer.invitation.findUniqueOrThrow({ where: { id: invitation.invitationId } });
     expect(stored.token_hash).toBe(service.hashToken(invitation.token)); expect(Object.values(stored)).not.toContain(invitation.token);
-    const attempts = await Promise.allSettled([service.acceptInvitation(guardian, invitation.token), service.acceptInvitation(guardian, invitation.token)]);
+    const attempts = await Promise.allSettled([service.acceptInvitation(guardian, invitation.token, true), service.acceptInvitation(guardian, invitation.token, true)]);
     expect(attempts.filter(r => r.status === 'fulfilled')).toHaveLength(1);
     const accepted = await observer.invitation.findUniqueOrThrow({ where: { id: invitation.invitationId } }); expect(accepted.status).toBe('ACCEPTED'); expect(accepted.accepted_by).toBe(guardian);
     expect(await observer.accessGrant.count({ where: { child_id: childId, user_id: guardian } })).toBe(0);
@@ -55,12 +55,12 @@ live('Scoped live PostgreSQL invitation lifecycle (not LINE device E2E)', () => 
     expect((await observer.invitation.findUniqueOrThrow({ where: { id: invitation.invitationId } })).status).toBe('ACTIVE');
   });
   it('rejects self acceptance and expired acceptance', async () => {
-    const invitation = await create(); await expect(service.acceptInvitation(caregiver, invitation.token)).rejects.toThrow(BadRequestException);
+    const invitation = await create(); await expect(service.acceptInvitation(caregiver, invitation.token, true)).rejects.toThrow(BadRequestException);
     await database.invitation.update({ where: { id: invitation.invitationId }, data: { expires_at: new Date(0) } });
-    await expect(service.acceptInvitation(guardian, invitation.token)).rejects.toThrow('expired');
+    await expect(service.acceptInvitation(guardian, invitation.token, true)).rejects.toThrow('expired');
   });
   it('respects expiration between acceptance and activation', async () => {
-    const invitation = await create(); await service.acceptInvitation(guardian, invitation.token);
+    const invitation = await create(); await service.acceptInvitation(guardian, invitation.token, true);
     await database.invitation.update({ where: { id: invitation.invitationId }, data: { expires_at: new Date(0) } });
     await expect(service.activateInvitation(caregiver, invitation.invitationId)).rejects.toThrow('expired');
   });

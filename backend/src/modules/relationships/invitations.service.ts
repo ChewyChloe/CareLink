@@ -1,3 +1,4 @@
+import { CONSENT_PURPOSE_CHILD_RECORDS, NOTICE_VERSION } from '../privacy/privacy.constants';
 import {
   Injectable,
   NotFoundException,
@@ -77,9 +78,13 @@ export class InvitationsService {
    * Authenticated invitee accepts the invitation via token.
    * NOTE: Acceptance does NOT grant child data access.
    */
-  async acceptInvitation(inviteeUserId: string, rawToken: string) {
+  async acceptInvitation(inviteeUserId: string, rawToken: string, consent: boolean) {
     if (!rawToken) {
       throw new BadRequestException('Invitation token is required');
+    }
+    // A parent shares their child's records only with their own yes, on the current notice.
+    if (consent !== true) {
+      throw new BadRequestException('Consent to the privacy notice is required');
     }
 
     const tokenHash = this.hashToken(rawToken);
@@ -118,6 +123,9 @@ export class InvitationsService {
     });
 
     if (claim.count !== 1) throw new BadRequestException('Invitation already used or expired');
+    await this.prisma.consent.create({
+      data: { user_id: inviteeUserId, child_id: invitation.child_id, purpose: CONSENT_PURPOSE_CHILD_RECORDS, notice_version: NOTICE_VERSION },
+    });
     return {
       status: 'accepted',
       invitationId: invitation.id,

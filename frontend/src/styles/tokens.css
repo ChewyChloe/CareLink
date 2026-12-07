@@ -17,7 +17,7 @@
   --rule: 232 213 190;         /* #E8D5BE dividers, dashed lines */
   --ink: 99 58 40;             /* #633A28 cocoa text, 9:1 */
   --ink-2: 128 94 76;          /* #805E4C secondary, 5.5:1 */
-  --ink-3: 138 106 88;         /* #8A6A58 meta, 4.6:1 */
+  --ink-3: 124 94 77;          /* #7C5E4D meta: 5.6:1 on paper, 4.6:1 on well-2 */
   --accent: 168 74 36;         /* #A84A24 links and alerts as text, 5.4:1 */
   --accent-ink: 99 58 40;      /* text on the sun button */
   --accent-soft: 254 228 205;  /* #FEE4CD peach tint */

@@ -1,3 +1,4 @@
+import { PrivacyModule } from './modules/privacy/privacy.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
@@ -37,6 +38,7 @@ import { BillsModule } from './modules/bills/bills.module';
     CalendarModule,
     BillsModule,
     PhotosModule,
+    PrivacyModule,
   ],
 })
 export class AppModule {}

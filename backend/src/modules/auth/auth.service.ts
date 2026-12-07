@@ -1,3 +1,4 @@
+import { CONSENT_PURPOSE_TERMS, NOTICE_VERSION } from '../privacy/privacy.constants';
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -210,9 +211,16 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
+    // Asked once per notice version: until then the app shows the terms and privacy notice first.
+    const agreed = await this.prisma.consent.findFirst({
+      where: { user_id: userId, purpose: CONSENT_PURPOSE_TERMS, notice_version: NOTICE_VERSION, withdrawn_at: null },
+      select: { id: true },
+    });
+
     return {
       id: user.id,
       status: user.status,
+      needsAgreement: !agreed,
       oaFriendshipStatus: user.oa_friendship_status,
       createdAt: user.created_at,
       grants: user.access_grants.map((g) => ({

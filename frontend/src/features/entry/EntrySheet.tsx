@@ -115,7 +115,7 @@ const PickPhotos: React.FC<{ files: File[]; onChange: (f: File[]) => void }> = (
     <ul className="flex flex-wrap gap-2" aria-label="要附上的照片">
       {files.map((_, i) => (
         <li key={i} className="relative w-[72px] h-[72px] rounded-[14px] overflow-hidden bg-well border border-rule">
-          {urls[i] && <img src={urls[i]} alt="" className="w-full h-full object-cover" />}
+          {urls[i] && <img src={urls[i]} alt={`要附上的第 ${i + 1} 張照片`} className="w-full h-full object-cover" />}
           <button type="button" aria-label={`拿掉第 ${i + 1} 張`} onClick={() => onChange(files.filter((_, j) => j !== i))}
             className="absolute top-1 right-1 w-7 h-7 rounded-full bg-ink/70 text-paper inline-flex items-center justify-center"><Icon name="close" size={18} /></button>
         </li>

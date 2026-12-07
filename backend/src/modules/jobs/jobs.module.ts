@@ -5,6 +5,7 @@ import { ArrangementNoticeWorker } from './arrangement-notice.worker';
 import { BillNoticeWorker } from './bill-notice.worker';
 import { DailySummaryWorker } from './daily-summary.worker';
 import { RichMenuLinkWorker } from './rich-menu-link.worker';
+import { MessagePurgeWorker } from './message-purge.worker';
 import { TranscriptionWorker } from './transcription.worker';
 import { EventNoticeWorker } from './event-notice.worker';
 import { CareReminderWorker } from './care-reminder.worker';
@@ -16,7 +17,7 @@ import { CalendarModule } from '../calendar/calendar.module';
 
 @Module({
   imports: [AiModule, CareModule, CalendarModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
-  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker],
-  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker],
+  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
+  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
 })
 export class JobsModule {}

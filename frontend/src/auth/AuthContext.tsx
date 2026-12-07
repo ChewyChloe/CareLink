@@ -14,6 +14,8 @@ export interface UserGrant {
 export interface UserProfile {
   id: string;
   status: string;
+  /** True until this person has agreed to the terms and privacy notice now in force. */
+  needsAgreement?: boolean;
   oaFriendshipStatus?: string | null;
   createdAt: string;
   grants: UserGrant[];

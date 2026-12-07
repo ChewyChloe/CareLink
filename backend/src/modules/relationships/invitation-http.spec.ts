@@ -9,7 +9,7 @@ import { HTTP_PREFIX_OPTIONS } from '../../http-prefix';
 
 describe('Invitation HTTP → real auth guard → service (synthetic in-memory DB boundary)', () => {
   let app: INestApplication; let base: string;
-  const invitations = new Map<string, any>(); const grants: any[] = [];
+  const invitations = new Map<string, any>(); const grants: any[] = []; const consents: any[] = [];
   let serial = 0;
   const conditional = async ({ where, data }: any) => { const row = invitations.get(where.id); if (!row || row.status !== where.status || row.expires_at <= where.expires_at.gt) return { count: 0 }; Object.assign(row, data); return { count: 1 }; };
   const prisma: any = {
@@ -25,6 +25,7 @@ describe('Invitation HTTP → real auth guard → service (synthetic in-memory D
       update: async ({ where, data }: any) => Object.assign(invitations.get(where.id), data),
       findMany: async () => [...invitations.values()].map(({ token_hash, child, ...rest }) => rest),
     },
+    consent: { create: async ({ data }: any) => { consents.push(data); return data; } },
     careRelationship: { create: async ({ data }: any) => ({ id: `rel-${++serial}`, ...data }) },
   };
   prisma.$transaction = async (callback: any) => callback(prisma);
@@ -45,7 +46,9 @@ describe('Invitation HTTP → real auth guard → service (synthetic in-memory D
     const invitation = await create();
     const preview = await request(`/api/invitations/${invitation.token}`, 'C'); expect(preview.status).toBe(200);
     expect(await preview.json()).toMatchObject({ childAlias: '合成寶寶 B', targetRole: 'GUARDIAN', inviter: '照顧孩子的保母' });
-    expect((await request(`/api/invitations/${invitation.token}/accept`, 'C', {})).status).toBe(200);
+    expect((await request(`/api/invitations/${invitation.token}/accept`, 'C', {})).status).toBe(400); // no yes to the privacy notice
+    expect((await request(`/api/invitations/${invitation.token}/accept`, 'C', { consent: true })).status).toBe(200);
+    expect(consents.at(-1)).toMatchObject({ user_id: 'C', purpose: 'CHILD_CARE_RECORDS' });
     expect(grants.some(g => g.user_id === 'C')).toBe(false);
     expect((await request(`/api/invitations/${invitation.token}/accept`, 'X', {})).status).toBe(400);
     expect((await request(`/api/invitations/${invitation.invitationId}/activate`, 'X', {})).status).toBe(403);
@@ -58,7 +61,7 @@ describe('Invitation HTTP → real auth guard → service (synthetic in-memory D
     const i = await create(); expect((await request(`/api/invitations/${i.token}/accept`, 'G', {})).status).toBe(400);
     invitations.get(i.invitationId).expires_at = new Date(0);
     expect((await request(`/api/invitations/${i.token}/accept`, 'C', {})).status).toBe(400);
-    const next = await create(); await request(`/api/invitations/${next.token}/accept`, 'C', {});
+    const next = await create(); await request(`/api/invitations/${next.token}/accept`, 'C', { consent: true });
     invitations.get(next.invitationId).expires_at = new Date(0);
     expect((await request(`/api/invitations/${next.invitationId}/activate`, 'G', {})).status).toBe(400);
   });

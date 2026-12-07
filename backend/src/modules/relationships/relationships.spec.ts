@@ -35,7 +35,8 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
             return record;
           }),
         },
-        invitation: {
+        consent: { create: jest.fn().mockImplementation(async ({ data }) => ({ id: 'consent_1', ...data })) },
+    invitation: {
           updateMany: jest.fn().mockImplementation(async ({ where, data }) => {
             const inv = invitationsTable.get(where.id);
             if (!inv || inv.status !== where.status || inv.expires_at <= where.expires_at.gt) return { count: 0 };
@@ -60,6 +61,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
       };
       return await callback(tx);
     }),
+    consent: { create: jest.fn().mockImplementation(async ({ data }) => ({ id: 'consent_1', ...data })) },
     child: {
       findUnique: jest.fn().mockImplementation(async ({ where }) => childrenTable.get(where.id) || null),
     },
@@ -209,7 +211,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
       });
 
       // Parent logs in and accepts
-      const acceptRes = await invitationsService.acceptInvitation('user_parent_B', invite.token);
+      const acceptRes = await invitationsService.acceptInvitation('user_parent_B', invite.token, true);
       expect(acceptRes.status).toBe('accepted');
 
       const stored = Array.from(invitationsTable.values())[0];
@@ -227,7 +229,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
         targetRole: 'GUARDIAN',
       });
 
-      await invitationsService.acceptInvitation('user_parent_B', invite.token);
+      await invitationsService.acceptInvitation('user_parent_B', invite.token, true);
 
       // Invitee B tries to call activate
       await expect(
@@ -242,7 +244,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
         targetRole: 'GUARDIAN',
       });
 
-      await invitationsService.acceptInvitation('user_parent_B', invite.token);
+      await invitationsService.acceptInvitation('user_parent_B', invite.token, true);
 
       // Caregiver A checks the code and activates
       const activateRes = await invitationsService.activateInvitation('user_caregiver_A', invite.invitationId);
@@ -260,13 +262,13 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
     it('Only the caregiver invites: a parent cannot create, list or activate invitations', async () => {
       const childA = await childrenService.createChild('user_caregiver_A', '寶寶A');
       const invite = await invitationsService.createInvitation('user_caregiver_A', { childId: childA.id });
-      await invitationsService.acceptInvitation('user_parent_B', invite.token);
+      await invitationsService.acceptInvitation('user_parent_B', invite.token, true);
       await invitationsService.activateInvitation('user_caregiver_A', invite.invitationId);
       await expect(invitationsService.createInvitation('user_parent_B', { childId: childA.id })).rejects.toThrow(NotFoundException);
       await expect(invitationsService.listInvitations('user_parent_B', childA.id)).rejects.toThrow(NotFoundException);
 
       const second = await invitationsService.createInvitation('user_caregiver_A', { childId: childA.id });
-      await invitationsService.acceptInvitation('user_parent_C', second.token);
+      await invitationsService.acceptInvitation('user_parent_C', second.token, true);
       await expect(invitationsService.activateInvitation('user_parent_B', second.invitationId)).rejects.toThrow(ForbiddenException);
     });
 
@@ -281,7 +283,7 @@ describe('Stage 3: Relationships, Child Authorization & Invitation Tests', () =>
       const stored = Array.from(invitationsTable.values())[0];
       stored.expires_at = new Date(Date.now() - 10000);
 
-      await expect(invitationsService.acceptInvitation('user_parent_B', invite.token)).rejects.toThrow(
+      await expect(invitationsService.acceptInvitation('user_parent_B', invite.token, true)).rejects.toThrow(
         'Invitation has expired',
       );
     });
