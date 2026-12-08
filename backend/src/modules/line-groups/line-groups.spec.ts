@@ -84,7 +84,7 @@ describe('LINE groups (live PostgreSQL)', () => {
     const tasks = await prisma.supplyTask.findMany({ where: { relationship: { child_id: { in: children } } }, select: { id: true } });
     await prisma.job.deleteMany({ where: { dedupe_key: { in: tasks.map((t) => `supply:${t.id}`) } } });
     await prisma.supplyTask.deleteMany({ where: { id: { in: tasks.map((t) => t.id) } } });
-    await prisma.supplyDraft.deleteMany({ where: { child_id: { in: children } } });
+    await prisma.supplyDraft.deleteMany({ where: { OR: [{ child_id: { in: children } }, { created_by: { in: users } }] } });
     await prisma.supplyStock.deleteMany({ where: { child_id: { in: children } } });
     await prisma.job.deleteMany({ where: { dedupe_key: { contains: channel } } });
     await prisma.sourceMessage.deleteMany({ where: { channel_id: channel } });
