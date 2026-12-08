@@ -54,7 +54,7 @@ describe('manual record sent twice', () => {
   it('the same record entered again, by anyone, is refused as already recorded', async () => {
     const { client_ref, ...plain } = body('', '13:00');
     await service.createManualEvent(child.id, caregiver.id, plain);
-    await expect(service.createManualEvent(child.id, mom.id, plain)).rejects.toThrow('紀錄過了：13:00 喝奶，不會再存一次');
+    await expect(service.createManualEvent(child.id, mom.id, plain)).rejects.toThrow('此紀錄已存在～13:00 喝奶');
     const later = await service.createManualEvent(child.id, caregiver.id, { ...plain, occurred_at: '2026-12-05T13:05:00+08:00' });
     expect(later.event_id).toBeTruthy();
   });

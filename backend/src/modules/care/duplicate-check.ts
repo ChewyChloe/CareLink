@@ -46,4 +46,4 @@ export async function findRecorded(db: any, childId: string, items: Candidate[])
 export const describeRecorded = (items: Array<{ event_type: string; at: Date }>) =>
   items.map((i) => (TIMELESS.has(i.event_type) ? recordLabel(i.event_type) : `${hm(i.at)} ${recordLabel(i.event_type)}`)).join('、');
 
-export const alreadyRecordedText = (items: Array<{ event_type: string; at: Date }>) => `紀錄過了：${describeRecorded(items)}，不會再存一次`;
+export const alreadyRecordedText = (items: Array<{ event_type: string; at: Date }>) => `此紀錄已存在～${describeRecorded(items)}`;

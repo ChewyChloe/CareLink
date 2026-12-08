@@ -113,8 +113,8 @@ export const AiFillSheet: React.FC<{
           await onSave(toSubmission(r));
         } catch (e) {
           // Saved before (the same words said twice): leave it out and say so, keep going.
-          if (!(e as Error).message?.startsWith('紀錄過了')) throw e;
-          skipped.push((e as Error).message.replace(/^紀錄過了：|，不會再存一次$/g, ''));
+          if (!(e as Error).message?.startsWith('此紀錄已存在')) throw e;
+          skipped.push((e as Error).message.replace(/^此紀錄已存在～/, ''));
           setRows((old) => old.filter((x) => x !== r));
           continue;
         }
@@ -123,7 +123,7 @@ export const AiFillSheet: React.FC<{
         setRows((old) => old.filter((x) => x !== r));
       }
       if (skipped.length) {
-        setError(`紀錄過了，沒有再存：${skipped.join('、')}`);
+        setError(`此紀錄已存在～${skipped.join('、')}`);
         if (saved) onDone(-saved);
         return;
       }
