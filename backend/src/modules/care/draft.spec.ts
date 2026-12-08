@@ -104,6 +104,7 @@ describe('Stage 5: Flex Confirmation & Draft Lifecycle Tests', () => {
       }),
     },
     careEventRevision: {
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockImplementation(async ({ data }) => {
         const id = `rev_${Date.now()}_${Math.random()}`;
         const record = { id, ...data, confirmed_at: new Date() };

@@ -1,3 +1,4 @@
+import { alreadyRecordedText } from '../care/duplicate-check';
 import { liffIdFromEnv } from '../../common/liff';
 import { ArrangementsService } from '../arrangements/arrangements.service';
 import { PickupService } from '../pickup/pickup.service';
@@ -640,7 +641,10 @@ export class LineWebhookService {
           expectedVersion,
         });
 
-        if (this.lineMessagingService && lineUserId) {
+        if (result.alreadyRecorded?.length && this.lineMessagingService && lineUserId) {
+          await this.lineMessagingService.pushTextMessage(lineUserId, alreadyRecordedText(result.alreadyRecorded)).catch(() => false);
+        }
+        if (this.lineMessagingService && lineUserId && result.eventCount > 0) {
           try {
             const miniAppChannelId = liffIdFromEnv() || '';
             const successBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(

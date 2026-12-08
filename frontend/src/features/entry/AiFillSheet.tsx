@@ -107,11 +107,25 @@ export const AiFillSheet: React.FC<{
     setBusy(true); setError('');
     let saved = 0;
     try {
+      const skipped: string[] = [];
       for (const r of kept) {
-        await onSave(toSubmission(r));
+        try {
+          await onSave(toSubmission(r));
+        } catch (e) {
+          // Saved before (the same words said twice): leave it out and say so, keep going.
+          if (!(e as Error).message?.startsWith('紀錄過了')) throw e;
+          skipped.push((e as Error).message.replace(/^紀錄過了：|，不會再存一次$/g, ''));
+          setRows((old) => old.filter((x) => x !== r));
+          continue;
+        }
         saved++;
         // A saved record leaves the list, so trying again never saves it twice.
         setRows((old) => old.filter((x) => x !== r));
+      }
+      if (skipped.length) {
+        setError(`紀錄過了，沒有再存：${skipped.join('、')}`);
+        if (saved) onDone(-saved);
+        return;
       }
       onDone(saved);
     } catch (e) {

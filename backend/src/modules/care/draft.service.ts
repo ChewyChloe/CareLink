@@ -1,3 +1,4 @@
+import { findRecorded } from './duplicate-check';
 import {
   Injectable,
   Logger,
@@ -25,10 +26,12 @@ export interface ConfirmDraftDto {
 }
 
 export interface ConfirmDraftResult {
-  status: 'CONFIRMED' | 'ALREADY_CONFIRMED';
+  status: 'CONFIRMED' | 'ALREADY_CONFIRMED' | 'ALREADY_RECORDED';
   draftBatchId: string;
   eventCount: number;
   careEvents: any[];
+  /** Records left out because the same one was already saved. */
+  alreadyRecorded?: Array<{ event_type: string; at: Date }>;
 }
 
 @Injectable()
@@ -290,6 +293,16 @@ export class DraftService {
       }
     }
 
+    // 6.5 Already saved (the same message sent twice, or a card confirmed twice): leave those out.
+    const recordedAt = draft.child_id
+      ? await findRecorded(this.prisma, draft.child_id, candidateItems.map((it) => ({ event_type: it.event_type, occurred_at: this.resolveOccurredAt(it.occurred_at, draft.created_at), payload: it.payload })))
+      : candidateItems.map(() => null);
+    const alreadyRecorded = candidateItems.flatMap((it, i) => (recordedAt[i] ? [{ event_type: it.event_type as string, at: recordedAt[i] as Date }] : []));
+    if (alreadyRecorded.length === candidateItems.length) {
+      await this.prisma.draftBatch.update({ where: { id: draft.id }, data: { status: 'CANCELLED', lock_version: { increment: 1 } } });
+      return { status: 'ALREADY_RECORDED', draftBatchId: draft.id, eventCount: 0, careEvents: [], alreadyRecorded };
+    }
+
     // 7. Atomic Transaction: Draft -> CONFIRMED, insert CareEvents + Revisions + AttendanceSession + AuditLog
     const createdEvents = await this.prisma.$transaction(async (tx) => {
       // Step A: Update DraftBatch status
@@ -335,6 +348,7 @@ export class DraftService {
 
       // Step B: Insert CareEvent and CareEventRevision for each item
       for (let i = 0; i < candidateItems.length; i++) {
+        if (recordedAt[i]) continue;
         const item = candidateItems[i];
         const itemIndex = item.item_index !== undefined ? item.item_index : i;
         const occurredAt = this.resolveOccurredAt(item.occurred_at, draft.created_at);
@@ -469,6 +483,7 @@ export class DraftService {
       draftBatchId: draft.id,
       eventCount: createdEvents.length,
       careEvents: createdEvents,
+      ...(alreadyRecorded.length ? { alreadyRecorded } : {}),
     };
   }
 

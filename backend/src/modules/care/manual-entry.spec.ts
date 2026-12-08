@@ -144,6 +144,7 @@ describe('Manual Entry & Deterministic Care Events (Phases 1–25)', () => {
         }),
       },
       careEventRevision: {
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockImplementation(({ data }) => {
           const rev = { id: `rev-${Date.now()}-${Math.random()}`, ...data };
           inMemoryRevisions.push(rev);

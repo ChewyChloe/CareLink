@@ -5,6 +5,7 @@ import { validateEventPayload } from './event-payload.schemas';
 import { CareAccessBase } from './care-access.base';
 import { formatProvenanceText } from './timeline-helpers';
 import { queueEventNotices } from '../notifications/event-notice';
+import { alreadyRecordedText, findRecorded } from './duplicate-check';
 
 @Injectable()
 export class ManualEventService extends CareAccessBase {
@@ -103,6 +104,15 @@ export class ManualEventService extends CareAccessBase {
       }
       if (dto.event_type === 'MEDICATION' && attachedInstruction.instruction_type !== 'MEDICATION') throw new BadRequestException('A comment or pickup note is not medication authorization');
     }
+
+    // The same record saved before (sent twice, or entered by both sides): say so, save nothing.
+    const [recordedAt] = await findRecorded(this.prisma, childId, [{ event_type: dto.event_type, occurred_at: occurredAt, payload: validatedPayload }]);
+    if (recordedAt && dto.client_ref) {
+      // Two sends of one record racing each other: the other one has just saved it.
+      const again = await this.replay(childId, userId, dto.client_ref);
+      if (again) return again;
+    }
+    if (recordedAt) throw new BadRequestException(alreadyRecordedText([{ event_type: dto.event_type, at: recordedAt }]));
 
     const now = new Date();
     const temporalStatus =

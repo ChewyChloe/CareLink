@@ -333,6 +333,7 @@ describe('Stage 4: AI Care Event Extraction Specification', () => {
 
     it('DraftBatch initial status is NEVER CONFIRMED in Stage 4', async () => {
       const mockPrisma: any = {
+        careEventRevision: { findMany: jest.fn().mockResolvedValue([]) },
         job: {
           findUnique: jest.fn().mockResolvedValue({
             id: 'job_3',

@@ -1,3 +1,4 @@
+import { alreadyRecordedText, findRecorded } from '../care/duplicate-check';
 import { activityTypeOf } from '../ai/care-phrases';
 import { liffIdFromEnv } from '../../common/liff';
 import { DraftService } from '../care/draft.service';
@@ -329,6 +330,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       if (!groups.size) groups.set(fallbackChildId, []);
 
       const drafts: any[] = [];
+      const alreadyRecorded: Array<{ event_type: string; at: Date }> = [];
       let unsupportedPlaced = false;
       for (const [groupChildId, groupEvents] of groups) {
         // Resolve the relationship for this child, not the first grant.
@@ -377,6 +379,13 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           };
         });
 
+        // Already saved (the same message sent again): no card for those, just say so below.
+        if (groupChildId && normalizedItems.length) {
+          const recorded = await findRecorded(this.prisma, groupChildId, normalizedItems.map((it: any) => ({ event_type: it.event_type, occurred_at: it.occurred_at ? new Date(it.occurred_at) : new Date(NaN), payload: it.payload })));
+          recorded.forEach((at, i) => { if (at) alreadyRecorded.push({ event_type: normalizedItems[i].event_type, at }); });
+          for (let i = normalizedItems.length - 1; i >= 0; i--) if (recorded[i]) normalizedItems.splice(i, 1);
+          normalizedItems.forEach((it: any, i: number) => { it.item_index = i; });
+        }
         for (const unsupported of unsupportedHere) normalizedItems.push({
           item_index: normalizedItems.length, event_type: unsupported.event_type as any, temporal_status: 'UNCERTAIN', occurred_at: null,
           payload: {}, child_ref: null, confidence: 0, missing_fields: ['requires_manual_entry'],
@@ -451,7 +460,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         }
       }
       const draft = drafts[0];
-      if (nothingToRecord && !(extraction.output.supply_needs || []).some((sn) => sn.temporal_status !== 'NEGATED') && this.lineMessagingService && targetLineUser) {
+      if (alreadyRecorded.length && this.lineMessagingService) {
+        const to = targetLineUser || (payloadRefs as any)?.groupId;
+        if (to) await this.lineMessagingService.pushTextMessage(to, alreadyRecordedText(alreadyRecorded), job.id).catch(() => false);
+      }
+      if (nothingToRecord && !alreadyRecorded.length && !(extraction.output.supply_needs || []).some((sn) => sn.temporal_status !== 'NEGATED') && this.lineMessagingService && targetLineUser) {
         await this.lineMessagingService.pushTextMessage(targetLineUser, NOTHING_FOUND_TEXT, job.id).catch(() => false);
       }
 

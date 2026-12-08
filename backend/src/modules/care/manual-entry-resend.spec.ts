@@ -9,7 +9,7 @@ describe('manual record sent twice', () => {
   const service = new ManualEventService(prisma);
   const run = crypto.randomUUID().slice(0, 8);
   let caregiver: any, mom: any, child: any;
-  const body = (ref: string) => ({ event_type: 'FEED', occurred_at: '2026-12-05T10:30:00+08:00', payload: { amount: 150, unit: 'ml', milk_type: 'FORMULA' }, client_ref: ref });
+  const body = (ref: string, at = '10:30') => ({ event_type: 'FEED', occurred_at: `2026-12-05T${at}:00+08:00`, payload: { amount: 150, unit: 'ml', milk_type: 'FORMULA' }, client_ref: ref });
 
   beforeAll(async () => {
     await prisma.$connect();
@@ -40,21 +40,22 @@ describe('manual record sent twice', () => {
     expect(again.event_id).toBe(first.event_id);
     expect(again.payload.amount).toBe(150);
     const ref2 = crypto.randomUUID();
-    const both = await Promise.all([service.createManualEvent(child.id, caregiver.id, body(ref2)), service.createManualEvent(child.id, caregiver.id, body(ref2))]);
+    const both = await Promise.all([service.createManualEvent(child.id, caregiver.id, body(ref2, '11:00')), service.createManualEvent(child.id, caregiver.id, body(ref2, '11:00'))]);
     expect(both[0].event_id).toBe(both[1].event_id);
     expect(await prisma.careEvent.count({ where: { child_id: child.id } })).toBe(2);
   });
 
   it("someone else's record number is refused, not returned", async () => {
     const ref = crypto.randomUUID();
-    await service.createManualEvent(child.id, caregiver.id, body(ref));
-    await expect(service.createManualEvent(child.id, mom.id, body(ref))).rejects.toThrow('編號重複');
+    await service.createManualEvent(child.id, caregiver.id, body(ref, '12:00'));
+    await expect(service.createManualEvent(child.id, mom.id, body(ref, '12:00'))).rejects.toThrow('編號重複');
   });
 
-  it('records without a number are saved as before', async () => {
-    const { client_ref, ...plain } = body('');
-    const a = await service.createManualEvent(child.id, caregiver.id, plain);
-    const b = await service.createManualEvent(child.id, caregiver.id, plain);
-    expect(a.event_id).not.toBe(b.event_id);
+  it('the same record entered again, by anyone, is refused as already recorded', async () => {
+    const { client_ref, ...plain } = body('', '13:00');
+    await service.createManualEvent(child.id, caregiver.id, plain);
+    await expect(service.createManualEvent(child.id, mom.id, plain)).rejects.toThrow('紀錄過了：13:00 喝奶，不會再存一次');
+    const later = await service.createManualEvent(child.id, caregiver.id, { ...plain, occurred_at: '2026-12-05T13:05:00+08:00' });
+    expect(later.event_id).toBeTruthy();
   });
 });
