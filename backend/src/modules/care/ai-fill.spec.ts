@@ -70,8 +70,8 @@ describe('AiFillService', () => {
   });
 
   it('lists kinds that must be entered by hand', async () => {
-    const res = await service.fill('child-1', 'nanny', { text: '10點換尿布，耳溫37.2' }, NOW);
-    expect(res.manual).toEqual(expect.arrayContaining(['DIAPER', 'TEMPERATURE']));
+    const res = await service.fill('child-1', 'nanny', { text: '10點洗澡' }, NOW);
+    expect(res.manual).toEqual(['HYGIENE']);
   });
 
   it('listens to a voice note first', async () => {

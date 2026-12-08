@@ -224,6 +224,13 @@ export class DraftService {
       'NIGHT_STAY',
       'PLANNED_PICKUP',
       'BOWEL_MOVEMENT',
+      'DIAPER',
+      'ACTIVITY',
+      'NOTE',
+      'TEMPERATURE',
+      'MEDICATION',
+      'GROWTH_MEASUREMENT',
+      'HEALTH',
     ];
 
     for (let i = 0; i < candidateItems.length; i++) {

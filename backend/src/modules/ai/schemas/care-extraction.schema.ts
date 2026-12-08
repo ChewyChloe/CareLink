@@ -14,6 +14,13 @@ export const AllowedEventTypes = [
   'MEAL',
   'NIGHT_STAY',
   'BOWEL_MOVEMENT',
+  'DIAPER',
+  'ACTIVITY',
+  'NOTE',
+  'TEMPERATURE',
+  'MEDICATION',
+  'GROWTH_MEASUREMENT',
+  'HEALTH',
 ] as const;
 
 export type AllowedEventType = (typeof AllowedEventTypes)[number];

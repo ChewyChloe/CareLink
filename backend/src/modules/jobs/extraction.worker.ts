@@ -1,3 +1,4 @@
+import { activityTypeOf } from '../ai/care-phrases';
 import { liffIdFromEnv } from '../../common/liff';
 import { DraftService } from '../care/draft.service';
 import { SupplyReminderService } from '../handoff/supply-reminder.service';
@@ -332,9 +333,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       for (const [groupChildId, groupEvents] of groups) {
         // Resolve the relationship for this child, not the first grant.
         relationshipId = null;
+        let authorRole: string | null = null;
         if (groupChildId) {
           const grant = await this.prisma.accessGrant.findFirst({ where: { child_id: groupChildId, user_id: sourceMessage.author_user_id!, revoked_at: null, starts_at: { lte: new Date() }, OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }] } });
           relationshipId = grant?.relationship_id || null;
+          authorRole = grant?.role || null;
         }
         // 9. Determine DraftBatch Status
         const unsupportedHere = unsupportedPlaced ? [] : extraction.output.unsupported || [];
@@ -357,6 +360,15 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
             payload.amount = amountVal;
             payload.amount_ml = amountVal;
           }
+          // A note is the caregiver's 叮嚀 or the parent's 留言, by who wrote it.
+          if (ev.event_type === 'NOTE') {
+            payload.note_type = authorRole === 'CAREGIVER' ? 'TEACHER_REMARK' : 'PARENT_COMMENT';
+          }
+          // A note, a health report or a measurement is about the message itself: when it was sent.
+          if (!itemOccurredAt && ['NOTE', 'HEALTH', 'GROWTH_MEASUREMENT'].includes(ev.event_type)) itemOccurredAt = sourceMessage.received_at.toISOString();
+          // The medicine was given at the time of the record.
+          if (ev.event_type === 'MEDICATION' && itemOccurredAt && !payload.administered_at) payload.administered_at = itemOccurredAt;
+          if (ev.event_type === 'ACTIVITY' && payload.title && !payload.activity_type) payload.activity_type = activityTypeOf(String(payload.title));
           return {
             ...ev,
             item_index: index,

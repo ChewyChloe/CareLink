@@ -42,6 +42,20 @@ export class FlexFormat {
         return { label: '用餐', icon: '🥣', color: '#466B53' };
       case 'NIGHT_STAY':
         return { label: '過夜住宿', icon: '🌙', color: '#466B53' };
+      case 'TEMPERATURE':
+        return { label: '體溫', icon: '🌡️', color: '#466B53' };
+      case 'MEDICATION':
+        return { label: '用藥', icon: '💊', color: '#466B53' };
+      case 'GROWTH_MEASUREMENT':
+        return { label: '身高體重', icon: '📏', color: '#466B53' };
+      case 'HEALTH':
+        return { label: '身體狀況', icon: '🩹', color: '#466B53' };
+      case 'DIAPER':
+        return { label: '換尿布', icon: '🧷', color: '#466B53' };
+      case 'ACTIVITY':
+        return { label: '活動', icon: '🧸', color: '#466B53' };
+      case 'NOTE':
+        return { label: '叮嚀', icon: '💬', color: '#466B53' };
       case 'BOWEL_MOVEMENT':
         return { label: '排便', icon: '🧷', color: '#466B53' };
       case 'PLANNED_PICKUP':
@@ -213,6 +227,28 @@ export class FlexFormat {
       if (p.notes) parts.push(p.notes);
     } else if (item.event_type === 'SLEEP_END') {
       if (p.notes) parts.push(p.notes);
+    } else if (item.event_type === 'TEMPERATURE') {
+      if (p.value_celsius !== undefined) parts.push(`${p.value_celsius}°C`);
+      if (p.measurement_site) parts.push(p.measurement_site);
+    } else if (item.event_type === 'MEDICATION') {
+      for (const v of [p.medication_name, p.dosage_text]) if (v) parts.push(String(v));
+    } else if (item.event_type === 'GROWTH_MEASUREMENT') {
+      if (p.height_cm) parts.push(`身高 ${p.height_cm} cm`);
+      if (p.weight_kg) parts.push(`體重 ${p.weight_kg} kg`);
+      if (p.head_circumference_cm) parts.push(`頭圍 ${p.head_circumference_cm} cm`);
+    } else if (item.event_type === 'HEALTH') {
+      const cond: Record<string, string> = { COLD: '感冒', FEVER: '發燒', SICK: '生病', INJURY: '受傷', OTHER: '其他' };
+      if (p.condition) tag = cond[p.condition] || p.condition;
+      if (p.description) parts.push(p.description);
+    } else if (item.event_type === 'DIAPER') {
+      const cond: Record<string, string> = { WET: '尿濕', SOILED: '便便', MIXED: '尿＋便', DRY: '乾爽' };
+      if (p.condition) parts.push(cond[p.condition] || p.condition);
+      if (p.note) parts.push(p.note);
+    } else if (item.event_type === 'ACTIVITY') {
+      if (p.title) parts.push(p.title);
+      if (p.duration_minutes) parts.push(`${p.duration_minutes} 分鐘`);
+    } else if (item.event_type === 'NOTE') {
+      if (p.content) parts.push(p.content);
     } else if (item.event_type === 'BOWEL_MOVEMENT') {
       for (const v of [p.consistency, p.color, p.note]) if (v) parts.push(String(v));
     } else if (item.event_type === 'MEAL') {

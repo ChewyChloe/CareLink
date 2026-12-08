@@ -1,4 +1,4 @@
-import { phraseRegex } from '../care-phrases';
+import { activityTypeOf, phraseRegex } from '../care-phrases';
 import { Injectable } from '@nestjs/common';
 import {
   CareExtractionProvider,
@@ -149,6 +149,72 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       // Strip time representation from text so "11:40" is not parsed as amount=11
       const textWithoutTime = segTrim.replace(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二兩三四五六七八九十]+點半?)/g, '');
 
+      const push = (event_type: any, payload: Record<string, any>, needsTime = true, extra: string[] = []) => {
+        const missing: string[] = [...extra];
+        if (needsTime && !occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
+        if (!childForSeg && input.availableChildrenTokens.length > 1) {
+          missing.push('child');
+          requiresUserInput = true;
+        }
+        events.push({ event_type, occurred_at: occurredAt, payload, missing_fields: missing, source_span: segTrim, temporal_status: temporal, child_ref: childForSeg });
+      };
+
+      // Note: the writer asked for it to be passed on, in their words.
+      if (phraseRegex('NOTE').test(segTrim)) {
+        const content = segTrim.replace(/^.*?(備註|叮嚀|留言)\s*[:：]?\s*/, '').trim() || segTrim;
+        push('NOTE', { content }, false);
+        continue;
+      }
+
+      // Medicine: name and dose exactly as said, the rest asked for
+      if (phraseRegex('MEDICATION').test(segTrim)) {
+        const rawName = textWithoutTime.match(/[\u4e00-\u9fff]{0,4}(藥水|藥膏|糖漿|塞劑|藥)/)?.[0]?.replace(/^(吃|餵|用|給|塗|擦|有)+/, '').replace(/^了/, '');
+        const name = rawName && rawName !== '藥' ? rawName : undefined; // 「餵藥」 names no medicine
+        const dose = segTrim.match(/(\d+(?:\.\d+)?)\s*(ml|cc|毫升|包|顆|錠|滴|格|匙)/i)?.[0];
+        const missing = [...(name ? [] : ['medication_name']), ...(dose ? [] : ['dosage_text'])];
+        push('MEDICATION', { ...(name ? { medication_name: name } : {}), ...(dose ? { dosage_text: dose.replace(/\s+/g, '') } : {}) }, true, missing);
+        continue;
+      }
+
+      // Temperature: the reading as said; a fever in the same words is also a health record
+      if (phraseRegex('TEMPERATURE').test(segTrim) || /\d{2}(\.\d)?\s*度/.test(segTrim)) {
+        const reading = segTrim.match(/(3\d|4[0-2])(?:\.(\d))?\s*(?:度|°C|℃)?/);
+        const site = segTrim.match(/耳溫|額溫|腋溫|肛溫/)?.[0];
+        const value = reading ? Number(`${reading[1]}.${reading[2] || 0}`) : undefined;
+        push('TEMPERATURE', { ...(value !== undefined ? { value_celsius: value } : {}), ...(site ? { measurement_site: site } : {}) }, true, value !== undefined ? [] : ['value_celsius']);
+        if (!/發燒/.test(segTrim)) continue;
+      }
+
+      // Height, weight, head: only the numbers said
+      if (phraseRegex('GROWTH_MEASUREMENT').test(segTrim)) {
+        const n = (re: RegExp) => { const m = segTrim.match(re); return m ? Number(m[1]) : undefined; };
+        const height_cm = n(/身高\s*(\d+(?:\.\d+)?)/);
+        const weight_kg = n(/體重\s*(\d+(?:\.\d+)?)/);
+        const head_circumference_cm = n(/頭圍\s*(\d+(?:\.\d+)?)/);
+        const payload = Object.fromEntries(Object.entries({ height_cm, weight_kg, head_circumference_cm }).filter(([, v]) => v !== undefined));
+        push('GROWTH_MEASUREMENT', payload, false, Object.keys(payload).length ? [] : ['measurement']);
+        continue;
+      }
+
+      // Unwell or hurt: what happened, in the writer's words
+      if (phraseRegex('HEALTH').test(segTrim)) {
+        const condition = /發燒/.test(segTrim) ? 'FEVER'
+          : /受傷|跌倒|摔倒|撞到|擦傷|流血/.test(segTrim) ? 'INJURY'
+          : /感冒|咳嗽|流鼻水|鼻塞/.test(segTrim) ? 'COLD'
+          : /生病|不舒服|嘔吐|吐了/.test(segTrim) ? 'SICK' : 'OTHER';
+        push('HEALTH', { condition, description: segTrim }, false);
+        continue;
+      }
+
+      // Diaper change: condition only when said ("尿布有便便" is one diaper change, not also a bowel movement)
+      if (phraseRegex('DIAPER').test(segTrim)) {
+        const poo = /便|大便|臭臭/.test(segTrim);
+        const pee = /尿尿|尿濕|濕/.test(segTrim);
+        const condition = poo && pee ? 'MIXED' : poo ? 'SOILED' : pee ? 'WET' : /乾/.test(segTrim) ? 'DRY' : undefined;
+        push('DIAPER', condition ? { condition } : {}, true, condition ? [] : ['condition']);
+        continue;
+      }
+
       // 0. Bowel movement: only what was said, never a guessed shape or colour
       if (phraseRegex('BOWEL_MOVEMENT').test(segTrim)) {
         const missing: string[] = [];
@@ -179,7 +245,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // A. Feeding (milk, formula, water, medicine)
-      if (phraseRegex('FEED').test(segTrim) || /藥水/.test(segTrim)) {
+      if (phraseRegex('FEED').test(segTrim)) {
         const amountMatch = textWithoutTime.match(/(\d+)\s*(ml|cc|oz|瓶)?/i);
         const amount = amountMatch ? parseInt(amountMatch[1], 10) : undefined;
         // A bare number is ml: that is how caregivers in Taiwan measure milk.
@@ -319,6 +385,14 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
           temporal_status: temporal,
           child_ref: childForSeg,
         });
+        continue;
+      }
+
+      // G. Activity: what they did, in the caregiver's words
+      if (phraseRegex('ACTIVITY').test(segTrim)) {
+        const title = textWithoutTime.replace(/^[，,\s]*(今天|剛剛|剛才|上午|下午|早上)?/, '').trim() || segTrim;
+        const minutes = segTrim.match(/(\d+)\s*分鐘/)?.[1];
+        push('ACTIVITY', { activity_type: activityTypeOf(title), title, ...(minutes ? { duration_minutes: Number(minutes) } : {}) });
         continue;
       }
     }

@@ -12,13 +12,13 @@ const LOOK: Record<string, { sticker: string; tint: string }> = {
   NIGHT_STAY: { sticker: 'sleep', tint: '#ECE4F6' }, MEAL: { sticker: 'baby-food', tint: C.peach }, DIAPER: { sticker: 'diaper', tint: C.sky }, BOWEL_MOVEMENT: { sticker: 'diaper', tint: C.sky },
   CHECK_IN: { sticker: 'pickup', tint: C.okSoft }, CHECK_OUT: { sticker: 'pickup', tint: C.okSoft }, PLANNED_PICKUP: { sticker: 'pickup', tint: C.okSoft },
   TEMPERATURE: { sticker: 'temperature', tint: C.peach }, MEDICATION: { sticker: 'medicine', tint: C.peach },
-  ACTIVITY: { sticker: 'activity', tint: C.okSoft }, NOTE: { sticker: 'message', tint: C.sunSoft },
+  ACTIVITY: { sticker: 'activity', tint: C.okSoft }, GROWTH_MEASUREMENT: { sticker: 'journal', tint: C.okSoft }, HEALTH: { sticker: 'medicine', tint: C.peach }, NOTE: { sticker: 'message', tint: C.sunSoft },
 };
 const look = (type: string) => LOOK[type] || { sticker: 'journal', tint: C.well };
 
 /** What a missing field means, in words a caregiver uses. */
 const MISSING: Record<string, string> = {
-  amount_ml: '喝了多少', amount: '喝了多少', occurred_at: '幾點', child: '是哪個寶寶',
+  amount_ml: '喝了多少', amount: '喝了多少', condition: '尿濕還是便便', value_celsius: '幾度', medication_name: '什麼藥', dosage_text: '用了多少', measurement: '量到多少', title: '做了什麼', content: '要留什麼話', occurred_at: '幾點', child: '是哪個寶寶',
 };
 
 export class DraftFlexBuilder extends FlexFormat {

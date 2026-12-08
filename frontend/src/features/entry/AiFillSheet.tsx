@@ -21,6 +21,24 @@ export const MANUAL_CATEGORY: Record<string, string> = {
   ACTIVITY: 'ACTIVITY', HYGIENE: 'HYGIENE', GROWTH: 'GROWTH_MEASUREMENT', GROWTH_MEASUREMENT: 'GROWTH_MEASUREMENT', NOTE: 'NOTE', HEALTH: 'HEALTH',
 };
 
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'choice'; required?: boolean; unit?: string; options?: Array<{ value: string; label: string }> };
+
+/** The fields a caregiver can check or fix in the sheet, per record kind (milk and meals have their own). */
+export const EDIT_FIELDS: Record<string, Field[]> = {
+  DIAPER: [{ key: 'condition', label: '尿布狀況', kind: 'choice', required: true, options: [{ value: 'WET', label: '尿濕' }, { value: 'SOILED', label: '便便' }, { value: 'MIXED', label: '尿＋便' }, { value: 'DRY', label: '乾爽' }] }],
+  BOWEL_MOVEMENT: [{ key: 'consistency', label: '形狀', kind: 'text' }, { key: 'color', label: '顏色', kind: 'text' }],
+  ACTIVITY: [{ key: 'title', label: '做了什麼', kind: 'text', required: true }],
+  NOTE: [{ key: 'content', label: '內容', kind: 'text', required: true }],
+  TEMPERATURE: [{ key: 'value_celsius', label: '溫度', kind: 'number', unit: '°C', required: true }],
+  MEDICATION: [{ key: 'medication_name', label: '藥品名稱', kind: 'text', required: true }, { key: 'dosage_text', label: '劑量', kind: 'text', required: true }],
+  GROWTH_MEASUREMENT: [{ key: 'height_cm', label: '身高', kind: 'number', unit: 'cm' }, { key: 'weight_kg', label: '體重', kind: 'number', unit: 'kg' }, { key: 'head_circumference_cm', label: '頭圍', kind: 'number', unit: 'cm' }],
+  HEALTH: [
+    { key: 'condition', label: '狀況', kind: 'choice', required: true, options: [{ value: 'COLD', label: '感冒' }, { value: 'FEVER', label: '發燒' }, { value: 'SICK', label: '生病' }, { value: 'INJURY', label: '受傷' }] },
+    { key: 'description', label: '說明', kind: 'text', required: true },
+  ],
+};
+const blank = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
+
 interface Row extends FilledEntry { keep: boolean; time: string; amount: string; description: string }
 
 const hm = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '');
@@ -31,6 +49,11 @@ function missing(r: Row): string | null {
   if (!r.time) return '請填時間';
   if (r.event_type === 'FEED' && !(Number(r.amount) > 0)) return '請填奶量';
   if (r.event_type === 'MEAL' && !r.description.trim()) return '請填吃了什麼';
+  const fields = EDIT_FIELDS[r.event_type] || [];
+  const empty = fields.find((f) => f.required && blank(r.payload[f.key]));
+  if (empty) return `請填${empty.label}`;
+  if (r.event_type === 'GROWTH_MEASUREMENT' && fields.every((f) => blank(r.payload[f.key]))) return '請至少填一項';
+  if (fields.some((f) => f.kind === 'number' && !blank(r.payload[f.key]) && !(Number(r.payload[f.key]) > 0))) return '請填正確的數字';
   return null;
 }
 
@@ -40,6 +63,11 @@ export function toSubmission(r: Row) {
   if (r.event_type === 'FEED') payload.amount = Number(r.amount);
   if (r.event_type === 'MEAL') payload.description = r.description.trim();
   if (r.event_type === 'PLANNED_PICKUP') payload.pickup_time = r.time;
+  if (r.event_type === 'MEDICATION') payload.administered_at = r.time;
+  for (const f of EDIT_FIELDS[r.event_type] || []) {
+    if (blank(payload[f.key])) delete payload[f.key];
+    else payload[f.key] = f.kind === 'number' ? Number(payload[f.key]) : typeof payload[f.key] === 'string' ? payload[f.key].trim() : payload[f.key];
+  }
   return {
     event_type: r.event_type,
     occurred_at: `${day(r.occurred_at)}T${r.time}:00+08:00`,
@@ -109,7 +137,7 @@ export const AiFillSheet: React.FC<{
             <span className="block text-[13px] text-ink-2">{result.fromVoice ? '聽到的內容' : '你寫的內容'}</span>「{result.transcript}」
           </p>
         )}
-        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的喝奶、睡覺、吃飯或接送。可以再說一次，或用上面的按鈕記錄</p>}
+        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的事。可以再說一次，或用上面的按鈕記錄</p>}
         <ul className="flex flex-col gap-3" aria-label={`${childName}的紀錄草稿`}>
           {rows.map((r, i) => {
             const need = r.keep ? missing(r) : null;
@@ -142,6 +170,24 @@ export const AiFillSheet: React.FC<{
                         <TextInput value={r.description} maxLength={60} onChange={(e) => set(i, { description: e.target.value })} aria-label="吃了什麼" />
                       </label>
                     )}
+                    {(EDIT_FIELDS[r.event_type] || []).map((f) => (
+                      f.kind === 'choice' ? (
+                        <div key={f.key} role="group" aria-label={f.label} className="col-span-2 flex flex-col gap-1 text-[13px] text-ink-2">{f.label}
+                          <div className="flex flex-wrap gap-2">
+                            {f.options!.map((o) => (
+                              <button key={o.value} type="button" aria-pressed={r.payload[f.key] === o.value}
+                                onClick={() => set(i, { payload: { ...r.payload, [f.key]: o.value } })}
+                                className={cx('h-11 px-4 rounded-full text-[16px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink', r.payload[f.key] === o.value ? 'bg-sun text-ink font-heavy' : 'bg-well text-ink')}>{o.label}</button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <label key={f.key} className={cx('flex flex-col gap-1 text-[13px] text-ink-2', f.kind === 'text' && 'col-span-2')}>{f.label}{f.unit ? `（${f.unit}）` : ''}
+                          <TextInput type={f.kind === 'number' ? 'number' : 'text'} inputMode={f.kind === 'number' ? 'decimal' : undefined} maxLength={f.kind === 'text' ? 120 : undefined}
+                            value={r.payload[f.key] ?? ''} onChange={(e) => set(i, { payload: { ...r.payload, [f.key]: e.target.value } })} aria-label={f.label} />
+                        </label>
+                      )
+                    ))}
                     {need && <p role="alert" className="col-span-2 text-[14px] text-error">{need}</p>}
                   </div>
                 )}

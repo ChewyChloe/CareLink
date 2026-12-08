@@ -1,3 +1,4 @@
+import { activityTypeOf } from '../ai/care-phrases';
 import { ExtractedCareEvent } from '../ai/schemas/care-extraction.schema';
 
 /** One record the AI filled in from what was said or typed, in the shape the manual entry form saves. */
@@ -43,6 +44,9 @@ function completionFrom(amount: unknown): 'FULL' | 'PARTIAL' | 'REFUSED' | 'UNKN
  * Turns the extraction's candidates into form-ready records. Things said not to have happened
  * are dropped; anything unclear is kept with what still needs filling in, never guessed.
  */
+/** Records that are about the moment they are written down, so no clock time is asked for. */
+const TIMELESS = new Set(['NOTE', 'HEALTH', 'GROWTH_MEASUREMENT']);
+
 export function toFilledEntries(events: ExtractedCareEvent[], now: Date): FilledEntry[] {
   const out: FilledEntry[] = [];
   for (const ev of events) {
@@ -51,7 +55,7 @@ export function toFilledEntries(events: ExtractedCareEvent[], now: Date): Filled
     if (planned && ev.event_type !== 'PLANNED_PICKUP') continue;
     const at = resolveTime(ev.occurred_at, now);
     const p = (ev.payload || {}) as Record<string, any>;
-    const needs: string[] = at ? [] : ['time'];
+    const needs: string[] = at || TIMELESS.has(ev.event_type) ? [] : ['time'];
     let payload: Record<string, any> = {};
     switch (ev.event_type) {
       case 'FEED': {
@@ -75,6 +79,48 @@ export function toFilledEntries(events: ExtractedCareEvent[], now: Date): Filled
       case 'PLANNED_PICKUP':
         payload = { ...(p.pickup_person ? { person: String(p.pickup_person) } : {}), ...(at ? { pickup_time: taipeiHm(at) } : {}) };
         break;
+      case 'DIAPER':
+        if (!['WET', 'SOILED', 'MIXED', 'DRY'].includes(p.condition)) needs.push('condition');
+        payload = ['WET', 'SOILED', 'MIXED', 'DRY'].includes(p.condition) ? { condition: p.condition } : {};
+        break;
+      case 'ACTIVITY': {
+        const title = typeof p.title === 'string' ? p.title.trim().slice(0, 100) : '';
+        if (!title) needs.push('description');
+        payload = { activity_type: p.activity_type ? String(p.activity_type) : activityTypeOf(title), title, ...(Number.isInteger(p.duration_minutes) && p.duration_minutes > 0 ? { duration_minutes: p.duration_minutes } : {}) };
+        break;
+      }
+      case 'NOTE': {
+        const content = typeof p.content === 'string' ? p.content.trim().slice(0, 500) : '';
+        if (!content) needs.push('description');
+        payload = { note_type: 'TEACHER_REMARK', content };
+        break;
+      }
+      case 'TEMPERATURE': {
+        const v = Number(p.value_celsius);
+        if (!(v >= 30 && v <= 45)) needs.push('value_celsius');
+        payload = { ...(v >= 30 && v <= 45 ? { value_celsius: v } : {}), ...(p.measurement_site ? { measurement_site: String(p.measurement_site) } : {}) };
+        break;
+      }
+      case 'MEDICATION': {
+        const name = typeof p.medication_name === 'string' ? p.medication_name.trim().slice(0, 60) : '';
+        const dose = typeof p.dosage_text === 'string' ? p.dosage_text.trim().slice(0, 40) : '';
+        if (!name) needs.push('medication_name');
+        if (!dose) needs.push('dosage_text');
+        payload = { medication_name: name, dosage_text: dose };
+        break;
+      }
+      case 'GROWTH_MEASUREMENT': {
+        const pick = (v: any, max: number) => (typeof v === 'number' && v > 0 && v <= max ? v : undefined);
+        payload = Object.fromEntries(Object.entries({ height_cm: pick(p.height_cm, 200), weight_kg: pick(p.weight_kg, 100), head_circumference_cm: pick(p.head_circumference_cm, 80) }).filter(([, v]) => v !== undefined));
+        if (!Object.keys(payload).length) needs.push('measurement');
+        break;
+      }
+      case 'HEALTH': {
+        const description = typeof p.description === 'string' ? p.description.trim().slice(0, 300) : '';
+        if (!description) needs.push('description');
+        payload = { condition: ['COLD', 'FEVER', 'SICK', 'INJURY', 'OTHER'].includes(p.condition) ? p.condition : 'OTHER', description };
+        break;
+      }
       case 'BOWEL_MOVEMENT':
         payload = { ...(p.consistency ? { consistency: String(p.consistency) } : {}), ...(p.color ? { color: String(p.color) } : {}), ...(p.note ? { note: String(p.note).slice(0, 200) } : {}) };
         break;
@@ -84,7 +130,7 @@ export function toFilledEntries(events: ExtractedCareEvent[], now: Date): Filled
     if (typeof p.notes === 'string' && p.notes.trim()) payload.note = p.notes.trim().slice(0, 200);
     out.push({
       event_type: ev.event_type,
-      occurred_at: at ? at.toISOString() : null,
+      occurred_at: at ? at.toISOString() : TIMELESS.has(ev.event_type) ? now.toISOString() : null,
       temporal_status: planned ? 'PLANNED' : 'ACTUAL',
       payload,
       needs: ev.temporal_status === 'UNCERTAIN' && !needs.includes('time') ? [...needs, 'confirm'] : needs,
