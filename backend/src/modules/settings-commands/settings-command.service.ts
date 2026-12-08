@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ChildrenService } from '../relationships/children.service';
 import { InvitationsService } from '../relationships/invitations.service';
@@ -7,10 +7,10 @@ import { BillsService } from '../bills/bills.service';
 import { RATE_PLAN_TEMPLATES, RatePlan } from '../billing/rate-plan';
 import { appOrigin, liffIdFromEnv } from '../../common/liff';
 import { parseArrangementAsk } from '../arrangements/arrangement-ask';
-import { noticeTypesOf } from '../notifications/event-notice';
+import { FEVER_FROM, noticeTypesOf } from '../notifications/event-notice';
 import { C, assetBase, bubble, cardHeader, factRow, softButton, sunButton, text } from '../line/flex/card-style';
 import {
-  RATE_FIELDS, RateChanges, applyNoticeChange, applyRateChanges, currentRateValue, decodeRateChanges, encodeRateChanges,
+  NOTICE_KINDS, RATE_FIELDS, RateChanges, applyNoticeChange, applyRateChanges, currentRateValue, decodeRateChanges, encodeRateChanges,
   noticeLabels, parseAddChild, parseDaysOff, parseInviteParents, parseNoticeSettings, parseRatePlanChange, rateValueText,
 } from './settings-command';
 
@@ -172,6 +172,38 @@ export class SettingsCommandService {
       ],
     );
     return { flex: { alt: `${child.displayAlias}的收費方式要這樣改嗎？`, contents } };
+  }
+
+  /** The child's notice settings for the app: every kind, and whether it is sent at once. */
+  async noticeSettings(userId: string, childId: string) {
+    await this.assertCanSee(userId, childId);
+    const row = await this.prisma.child.findUnique({ where: { id: childId }, select: { notice_types: true } });
+    const types = noticeTypesOf(row);
+    return {
+      kinds: NOTICE_KINDS.map((k) => ({
+        key: k.types[0], label: k.label, on: k.types.some((t) => types.includes(t)),
+        ...(k.types.includes('TEMPERATURE') ? { hint: `${FEVER_FROM} 度以上才通知` } : {}),
+      })),
+    };
+  }
+
+  /** Turns one kind on or off, by its key (the first type of the kind). Either side may change it. */
+  async setNoticeKind(userId: string, childId: string, key: string, on: boolean) {
+    await this.assertCanSee(userId, childId);
+    const kind = NOTICE_KINDS.find((k) => k.types[0] === key);
+    if (!kind) throw new BadRequestException('沒有這個通知項目');
+    const row = await this.prisma.child.findUnique({ where: { id: childId }, select: { notice_types: true } });
+    const types = applyNoticeChange(noticeTypesOf(row), on ? { on: kind.types, off: [] } : { on: [], off: kind.types });
+    await this.prisma.child.update({ where: { id: childId }, data: { notice_types: types } });
+    return this.noticeSettings(userId, childId);
+  }
+
+  private async assertCanSee(userId: string, childId: string) {
+    const now = new Date();
+    const n = await this.prisma.accessGrant.count({
+      where: { user_id: userId, child_id: childId, revoked_at: null, starts_at: { lte: now }, OR: [{ ends_at: null }, { ends_at: { gt: now } }] },
+    });
+    if (!n) throw new ForbiddenException('沒有這個孩子的照護權限');
   }
 
   /** 確認修改 tapped: the changes on the card are saved, from the plan as it is now. */

@@ -13,6 +13,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ArrangementsModule } from './modules/arrangements/arrangements.module';
 import { LineGroupsModule } from './modules/line-groups/line-groups.module';
+import { SettingsCommandsModule } from './modules/settings-commands/settings-commands.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { PhotosModule } from './modules/photos/photos.module';
 import { BillsModule } from './modules/bills/bills.module';
@@ -35,6 +36,7 @@ import { BillsModule } from './modules/bills/bills.module';
     JobsModule,
     ArrangementsModule,
     LineGroupsModule,
+    SettingsCommandsModule,
     CalendarModule,
     BillsModule,
     PhotosModule,

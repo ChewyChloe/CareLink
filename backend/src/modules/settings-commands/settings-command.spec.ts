@@ -175,3 +175,32 @@ describe('instant notices follow the child list', () => {
     expect(face.sticker).toBe('milk');
   });
 });
+
+describe('notice settings in the app', () => {
+  const rows: Record<string, any> = { c1: { notice_types: null } };
+  const prisma: any = {
+    accessGrant: { count: jest.fn(async ({ where }: any) => (where.user_id === 'u1' ? 1 : 0)) },
+    child: {
+      findUnique: jest.fn(async ({ where }: any) => rows[where.id]),
+      update: jest.fn(async ({ where, data }: any) => { rows[where.id] = { ...rows[where.id], ...data }; }),
+    },
+  };
+  const svc = new SettingsCommandService(prisma);
+
+  it('lists every kind with the default on, and turns milk on and temperature off', async () => {
+    const first = await svc.noticeSettings('u1', 'c1');
+    expect(first.kinds.filter((k) => k.on).map((k) => k.key)).toEqual(['TEMPERATURE', 'HEALTH']);
+    expect(first.kinds.find((k) => k.key === 'TEMPERATURE')!.hint).toBe('37.5 度以上才通知');
+    await svc.setNoticeKind('u1', 'c1', 'FEED', true);
+    const after = await svc.setNoticeKind('u1', 'c1', 'TEMPERATURE', false);
+    expect(after.kinds.filter((k) => k.on).map((k) => k.key)).toEqual(['FEED', 'HEALTH']);
+    expect(rows.c1.notice_types).toEqual(['FEED', 'HEALTH']);
+  });
+
+  it('turns both sleep records on together, and refuses someone without the child', async () => {
+    await svc.setNoticeKind('u1', 'c1', 'SLEEP_START', true);
+    expect(rows.c1.notice_types).toEqual(['FEED', 'SLEEP_START', 'SLEEP_END', 'HEALTH']);
+    await expect(svc.noticeSettings('u2', 'c1')).rejects.toThrow('沒有這個孩子的照護權限');
+    await expect(svc.setNoticeKind('u1', 'c1', 'NOPE', true)).rejects.toThrow('沒有這個通知項目');
+  });
+});
