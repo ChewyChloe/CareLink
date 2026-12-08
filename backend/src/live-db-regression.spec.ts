@@ -33,6 +33,8 @@ describe('Live PostgreSQL Integration & Regression Suite (Neon carelink-dev)', (
   const testUserId = crypto.randomUUID();
   const testChildId = crypto.randomUUID();
   const testChildBId = crypto.randomUUID();
+  // The atomicity probe has a child and relationship of its own, so it never depends on rows other tests made.
+  const testProbeChildId = crypto.randomUUID();
   const testUserBId = crypto.randomUUID();
   let providerId = 'live_test_provider';
   const testUserSub = `sub_live_${Date.now()}_A`;
@@ -118,7 +120,7 @@ describe('Live PostgreSQL Integration & Regression Suite (Neon carelink-dev)', (
       await prisma.authSession.deleteMany({ where: { user_id: { in: [testUserId, testUserBId] } } });
       await prisma.job.deleteMany({ where: { dedupe_key: { contains: 'live_test' } } });
       await prisma.sourceMessage.deleteMany({ where: { author_user_id: { in: [testUserId, testUserBId] } } });
-      await prisma.child.deleteMany({ where: { id: { in: [testChildId, testChildBId] } } });
+      await prisma.child.deleteMany({ where: { id: { in: [testChildId, testChildBId, testProbeChildId] } } });
       await prisma.user.deleteMany({ where: { id: { in: [testUserId, testUserBId] } } });
     } catch (cleanupErr) {
       console.warn('Cleanup warning:', cleanupErr);
@@ -822,18 +824,29 @@ describe('Live PostgreSQL Integration & Regression Suite (Neon carelink-dev)', (
     });
 
     it('proves PostgreSQL transaction atomicity on Neon: aborted transaction leaves zero CareEvent / Revision / Audit residue', async () => {
-      const probeChildId = testChildId;
+      const probeChildId = testProbeChildId;
       const probeUserId = testUserId;
       const probeEventId = crypto.randomUUID();
 
-      const activeRel = await prisma.careRelationship.findFirst({
-        where: { child_id: probeChildId },
+      // Its own child and relationship: other test files run in parallel against the same database,
+      // so the probe must not rely on rows made by earlier tests or count rows other files write.
+      await prisma.child.create({
+        data: { id: probeChildId, display_alias: '原子', created_by: probeUserId },
       });
-      expect(activeRel).toBeDefined();
+      const activeRel = await prisma.careRelationship.create({
+        data: {
+          child_id: probeChildId,
+          caregiver_user_id: probeUserId,
+          starts_at: new Date(),
+          status: 'ACTIVE',
+        },
+      });
+      expect(activeRel).not.toBeNull();
 
-      // Query baseline counts on live Neon
+      // Query baseline counts on live Neon, scoped to the probe child
+      const probeRevisionsWhere = { care_event: { child_id: probeChildId } };
       const eventsCountBefore = await prisma.careEvent.count({ where: { child_id: probeChildId } });
-      const revisionsCountBefore = await prisma.careEventRevision.count();
+      const revisionsCountBefore = await prisma.careEventRevision.count({ where: probeRevisionsWhere });
       const auditCountBefore = await prisma.auditLog.count({ where: { actor_user_id: probeUserId } });
 
       // Run an atomic transaction that inserts into care_events and care_event_revisions, but throws before commit
@@ -843,7 +856,7 @@ describe('Live PostgreSQL Integration & Regression Suite (Neon carelink-dev)', (
             data: {
               id: probeEventId,
               child_id: probeChildId,
-              relationship_id: activeRel!.id,
+              relationship_id: activeRel.id,
               created_by: probeUserId,
               event_type: 'FEED',
               source_type: 'MANUAL',
@@ -876,7 +889,7 @@ describe('Live PostgreSQL Integration & Regression Suite (Neon carelink-dev)', (
       const eventsCountAfter = await prisma.careEvent.count({ where: { child_id: probeChildId } });
       expect(eventsCountAfter).toBe(eventsCountBefore);
 
-      const revisionsCountAfter = await prisma.careEventRevision.count();
+      const revisionsCountAfter = await prisma.careEventRevision.count({ where: probeRevisionsWhere });
       expect(revisionsCountAfter).toBe(revisionsCountBefore);
 
       const auditCountAfter = await prisma.auditLog.count({ where: { actor_user_id: probeUserId } });
