@@ -1,4 +1,4 @@
-import { activityTypeOf, phraseRegex } from '../care-phrases';
+import { activityTypeOf, hygieneTypeOf, phraseRegex } from '../care-phrases';
 import { Injectable } from '@nestjs/common';
 import {
   CareExtractionProvider,
@@ -203,6 +203,12 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
           : /感冒|咳嗽|流鼻水|鼻塞/.test(segTrim) ? 'COLD'
           : /生病|不舒服|嘔吐|吐了/.test(segTrim) ? 'SICK' : 'OTHER';
         push('HEALTH', { condition, description: segTrim }, false);
+        continue;
+      }
+
+      // Bath, clothes, hands, teeth
+      if (phraseRegex('HYGIENE').test(segTrim)) {
+        push('HYGIENE', { hygiene_type: hygieneTypeOf(segTrim) });
         continue;
       }
 

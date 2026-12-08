@@ -69,9 +69,10 @@ describe('AiFillService', () => {
     expect(res.entries[0].payload.amount).toBe(150);
   });
 
-  it('lists kinds that must be entered by hand', async () => {
+  it('a bath is a record too, nothing left to enter by hand', async () => {
     const res = await service.fill('child-1', 'nanny', { text: '10點洗澡' }, NOW);
-    expect(res.manual).toEqual(['HYGIENE']);
+    expect(res.entries.map((e) => [e.event_type, e.payload])).toEqual([['HYGIENE', { hygiene_type: 'BATH' }]]);
+    expect(res.manual).toEqual([]);
   });
 
   it('listens to a voice note first', async () => {

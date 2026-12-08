@@ -21,6 +21,7 @@ export const AllowedEventTypes = [
   'MEDICATION',
   'GROWTH_MEASUREMENT',
   'HEALTH',
+  'HYGIENE',
 ] as const;
 
 export type AllowedEventType = (typeof AllowedEventTypes)[number];

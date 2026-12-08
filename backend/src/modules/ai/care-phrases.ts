@@ -7,6 +7,7 @@ export const CARE_PHRASES = {
   MEDICATION: ['吃藥', '餵藥', '用藥', '給藥', '藥水', '退燒藥', '感冒藥', '塗藥', '擦藥', '糖漿', '塞劑'],
   TEMPERATURE: ['體溫', '耳溫', '額溫', '腋溫', '肛溫', '量溫度', '度C', '°C'],
   GROWTH_MEASUREMENT: ['身高', '體重', '頭圍'],
+  HYGIENE: ['洗澡', '泡澡', '擦澡', '洗頭', '清潔', '換衣服', '換衣', '換褲子', '洗手', '刷牙', '擦牙', '口腔清潔'],
   DIAPER: ['換尿布', '換了尿布', '換過尿布', '換布布', '尿布濕', '尿布有', '尿濕', '尿尿'],
   BOWEL_MOVEMENT: ['大便', '排便', '便便', '臭臭', '拉肚子', '拉屎', '拉便便', '軟便', '水便'],
   FEED: ['喝奶', '喝ㄋㄟ', 'ㄋㄟㄋㄟ', '吃奶', '餵奶', '親餵', '瓶餵', '配方奶', '母乳', '奶粉', '喝水', '喝東西', '喝了', '喝', '奶'],
@@ -45,4 +46,13 @@ export function activityTypeOf(title: string): string {
   if (/爬|走路|跑|跳|球|溜滑梯|翻身/.test(title)) return '大肌肉';
   if (/沙|水|黏土|積木|畫|唱歌|音樂/.test(title)) return '感官探索';
   return '其他';
+}
+
+/** The app's hygiene kinds, read from the words; OTHER when none fits. */
+export function hygieneTypeOf(text: string): 'BATH' | 'CLOTHING_CHANGE' | 'HAND_WASH' | 'ORAL_CARE' | 'OTHER' {
+  if (/洗澡|泡澡|擦澡|洗頭/.test(text)) return 'BATH';
+  if (/換衣|換褲/.test(text)) return 'CLOTHING_CHANGE';
+  if (/洗手/.test(text)) return 'HAND_WASH';
+  if (/刷牙|擦牙|口腔/.test(text)) return 'ORAL_CARE';
+  return 'OTHER';
 }

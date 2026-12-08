@@ -50,6 +50,8 @@ export class FlexFormat {
         return { label: '身高體重', icon: '📏', color: '#466B53' };
       case 'HEALTH':
         return { label: '身體狀況', icon: '🩹', color: '#466B53' };
+      case 'HYGIENE':
+        return { label: '清潔', icon: '🛁', color: '#466B53' };
       case 'DIAPER':
         return { label: '換尿布', icon: '🧷', color: '#466B53' };
       case 'ACTIVITY':
@@ -240,6 +242,10 @@ export class FlexFormat {
       const cond: Record<string, string> = { COLD: '感冒', FEVER: '發燒', SICK: '生病', INJURY: '受傷', OTHER: '其他' };
       if (p.condition) tag = cond[p.condition] || p.condition;
       if (p.description) parts.push(p.description);
+    } else if (item.event_type === 'HYGIENE') {
+      const kind: Record<string, string> = { BATH: '洗澡', CLOTHING_CHANGE: '換衣服', HAND_WASH: '洗手', ORAL_CARE: '口腔清潔', OTHER: '清潔' };
+      if (p.hygiene_type) parts.push(kind[p.hygiene_type] || p.hygiene_type);
+      if (p.note) parts.push(p.note);
     } else if (item.event_type === 'DIAPER') {
       const cond: Record<string, string> = { WET: '尿濕', SOILED: '便便', MIXED: '尿＋便', DRY: '乾爽' };
       if (p.condition) parts.push(cond[p.condition] || p.condition);

@@ -1,4 +1,4 @@
-import { activityTypeOf } from '../ai/care-phrases';
+import { activityTypeOf, hygieneTypeOf } from '../ai/care-phrases';
 import { ExtractedCareEvent } from '../ai/schemas/care-extraction.schema';
 
 /** One record the AI filled in from what was said or typed, in the shape the manual entry form saves. */
@@ -78,6 +78,9 @@ export function toFilledEntries(events: ExtractedCareEvent[], now: Date): Filled
         break;
       case 'PLANNED_PICKUP':
         payload = { ...(p.pickup_person ? { person: String(p.pickup_person) } : {}), ...(at ? { pickup_time: taipeiHm(at) } : {}) };
+        break;
+      case 'HYGIENE':
+        payload = { hygiene_type: ['BATH', 'CLOTHING_CHANGE', 'HAND_WASH', 'ORAL_CARE', 'OTHER'].includes(p.hygiene_type) ? p.hygiene_type : hygieneTypeOf(ev.source_span || '') };
         break;
       case 'DIAPER':
         if (!['WET', 'SOILED', 'MIXED', 'DRY'].includes(p.condition)) needs.push('condition');

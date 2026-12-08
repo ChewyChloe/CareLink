@@ -26,6 +26,7 @@ type Field = { key: string; label: string; kind: 'text' | 'number' | 'choice'; r
 /** The fields a caregiver can check or fix in the sheet, per record kind (milk and meals have their own). */
 export const EDIT_FIELDS: Record<string, Field[]> = {
   DIAPER: [{ key: 'condition', label: '尿布狀況', kind: 'choice', required: true, options: [{ value: 'WET', label: '尿濕' }, { value: 'SOILED', label: '便便' }, { value: 'MIXED', label: '尿＋便' }, { value: 'DRY', label: '乾爽' }] }],
+  HYGIENE: [{ key: 'hygiene_type', label: '項目', kind: 'choice', required: true, options: [{ value: 'BATH', label: '洗澡' }, { value: 'CLOTHING_CHANGE', label: '換衣服' }, { value: 'HAND_WASH', label: '洗手' }, { value: 'ORAL_CARE', label: '口腔清潔' }, { value: 'OTHER', label: '其他' }] }],
   BOWEL_MOVEMENT: [{ key: 'consistency', label: '形狀', kind: 'text' }, { key: 'color', label: '顏色', kind: 'text' }],
   ACTIVITY: [{ key: 'title', label: '做了什麼', kind: 'text', required: true }],
   NOTE: [{ key: 'content', label: '內容', kind: 'text', required: true }],

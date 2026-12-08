@@ -99,7 +99,7 @@ export class AiService {
     const unsupported = extractionResult.output.unsupported || [];
     for (const [pattern, type] of [
       [phraseRegex('DIAPER'), 'DIAPER'], [phraseRegex('TEMPERATURE'), 'TEMPERATURE'], [phraseRegex('MEDICATION'), 'MEDICATION'],
-      [/洗澡|清潔|換衣/, 'HYGIENE'], [phraseRegex('GROWTH_MEASUREMENT'), 'GROWTH_MEASUREMENT'], [phraseRegex('BOWEL_MOVEMENT'), 'BOWEL_MOVEMENT'],
+      [phraseRegex('HYGIENE'), 'HYGIENE'], [phraseRegex('GROWTH_MEASUREMENT'), 'GROWTH_MEASUREMENT'], [phraseRegex('BOWEL_MOVEMENT'), 'BOWEL_MOVEMENT'],
       [phraseRegex('HEALTH'), 'HEALTH'],
     ] as Array<[RegExp, string]>) {
       // A type the AI already turned into a record card is not also asked for by hand.

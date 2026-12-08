@@ -231,6 +231,7 @@ export class DraftService {
       'MEDICATION',
       'GROWTH_MEASUREMENT',
       'HEALTH',
+      'HYGIENE',
     ];
 
     for (let i = 0; i < candidateItems.length; i++) {

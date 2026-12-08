@@ -12,7 +12,7 @@ const LOOK: Record<string, { sticker: string; tint: string }> = {
   NIGHT_STAY: { sticker: 'sleep', tint: '#ECE4F6' }, MEAL: { sticker: 'baby-food', tint: C.peach }, DIAPER: { sticker: 'diaper', tint: C.sky }, BOWEL_MOVEMENT: { sticker: 'diaper', tint: C.sky },
   CHECK_IN: { sticker: 'pickup', tint: C.okSoft }, CHECK_OUT: { sticker: 'pickup', tint: C.okSoft }, PLANNED_PICKUP: { sticker: 'pickup', tint: C.okSoft },
   TEMPERATURE: { sticker: 'temperature', tint: C.peach }, MEDICATION: { sticker: 'medicine', tint: C.peach },
-  ACTIVITY: { sticker: 'activity', tint: C.okSoft }, GROWTH_MEASUREMENT: { sticker: 'journal', tint: C.okSoft }, HEALTH: { sticker: 'medicine', tint: C.peach }, NOTE: { sticker: 'message', tint: C.sunSoft },
+  ACTIVITY: { sticker: 'activity', tint: C.okSoft }, GROWTH_MEASUREMENT: { sticker: 'journal', tint: C.okSoft }, HYGIENE: { sticker: 'diaper', tint: C.sky }, HEALTH: { sticker: 'medicine', tint: C.peach }, NOTE: { sticker: 'message', tint: C.sunSoft },
 };
 const look = (type: string) => LOOK[type] || { sticker: 'journal', tint: C.well };
 
