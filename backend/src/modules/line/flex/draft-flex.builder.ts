@@ -1,5 +1,5 @@
 import { FlexDraftBatchData, FlexDraftItem, FlexFormat } from './flex-format';
-import { C, assetBase, linkButton, pill, stickerTile, sunButton, text } from './card-style';
+import { C, assetBase, cardHeader, linkButton, pill, stickerTile, sunButton, text } from './card-style';
 
 /**
  * Flex cards for AI care-event drafts: the confirmation card and the confirmed receipt.
@@ -30,20 +30,12 @@ export class DraftFlexBuilder extends FlexFormat {
     const childQuery = draft.child_id ? `?child_id=${encodeURIComponent(draft.child_id)}` : '';
     const liffUrl = `https://liff.line.me/${miniAppChannelId}/${needsInput ? 'entry' : 'timeline'}${childQuery}`;
 
-    const header = {
-      type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center',
-      contents: [
-        stickerTile(base, 'mascot', C.sunSoft, 52),
-        {
-          type: 'box', layout: 'vertical', flex: 1,
-          contents: [
-            text(`${this.formatFriendlyDate(draft.created_at)} · ${draft.items.length} 筆待確認`, { size: 'xs', color: C.ink2 }),
-            text(`${childName}的今日照護`, { size: 'lg', weight: 'bold', margin: 'xs' }),
-          ],
-        },
-        needsInput ? pill('需補填', C.peach, C.alert) : pill('待確認', C.sunSoft),
-      ],
-    };
+    const header = cardHeader(base, {
+      sticker: 'mascot', tint: C.sunSoft,
+      kicker: `${this.formatFriendlyDate(draft.created_at)} · ${draft.items.length} 筆待確認`,
+      title: `${childName}的今日照護`,
+      tag: needsInput ? { text: '需補填', bg: C.peach, color: C.alert } : { text: '待確認', bg: C.sunSoft },
+    });
 
     const rows = draft.items.map((item) => this.recordRow(base, item));
 

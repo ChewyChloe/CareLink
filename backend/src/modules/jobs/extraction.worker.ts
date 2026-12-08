@@ -529,6 +529,9 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
 
       // 10.6 Handle Extracted Supply Needs (AI candidate -> SupplyDraft -> User confirmation -> SupplyTask)
       if (extraction.output.supply_needs && extraction.output.supply_needs.length > 0) {
+        // "湯圓 要帶尿布來": the baby named in the message, when the records did not say.
+        const namedInText = authorizedChildren.filter((c) => c.displayAlias && plaintext.includes(c.displayAlias));
+        const supplyChildId = targetChildId || (namedInText.length === 1 ? namedInText[0].id : null);
         for (const sn of extraction.output.supply_needs) {
           if (sn.temporal_status === 'NEGATED') {
             this.logger.log(`Supply need for "${sn.item_name}" is NEGATED. Skipping draft creation.`);
@@ -541,7 +544,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
               supplyDraft = await this.prisma.supplyDraft.create({
                 data: {
                   source_message_id: sourceMessage.id,
-                  child_id: targetChildId,
+                  child_id: supplyChildId,
                   relationship_id: relationshipId,
                   created_by: sourceMessage.author_user_id || 'system',
                   item_name: sn.item_name,
@@ -584,7 +587,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           if (this.lineMessagingService && targetLineUser && supplyDraft) {
             try {
               const miniAppChannelId = liffIdFromEnv() || '';
-              const childAlias = authorizedChildren.find((c) => c.id === targetChildId)?.displayAlias || '受托幼兒';
+              const childAlias = authorizedChildren.find((c) => c.id === (supplyDraft.child_id || targetChildId))?.displayAlias || '寶寶';
               const flexBubble = FlexMessageBuilder.buildSupplyDraftConfirmationFlex({
                 draftId: supplyDraft.id,
                 childAlias,

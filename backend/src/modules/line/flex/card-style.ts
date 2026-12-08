@@ -51,17 +51,26 @@ export const factRow = (label: string, value: string, strong = false) => ({
 });
 
 /** Sticker tile, a small line above the title, the title, and a status pill. */
-export const cardHeader = (base: string | null, o: { sticker: string; tint: string; kicker: string; title: string; tag?: { text: string; bg: string } }) => ({
+export const cardHeader = (base: string | null, o: { sticker: string; tint: string; kicker: string; title: string; tag?: { text: string; bg: string; color?: string } }) => ({
   type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center',
   contents: [
     stickerTile(base, o.sticker, o.tint, 52),
-    { type: 'box', layout: 'vertical', flex: 1, contents: [text(o.kicker, { size: 'xs', color: C.ink2 }), text(o.title, { size: 'lg', weight: 'bold' })] },
-    ...(o.tag ? [pill(o.tag.text, o.tag.bg)] : []),
+    {
+      type: 'box', layout: 'vertical', flex: 1, spacing: 'xs',
+      // The tag sits on the small line above, so the title has the whole width and does not
+      // wrap one character onto a line of its own.
+      contents: [
+        o.tag
+          ? { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [text(o.kicker, { size: 'xs', color: C.ink2, flex: 1 }), pill(o.tag.text, o.tag.bg, o.tag.color)] }
+          : text(o.kicker, { size: 'xs', color: C.ink2 }),
+        text(o.title, { size: 'lg', weight: 'bold' }),
+      ],
+    },
   ],
 });
 
 export const bubble = (body: any[], footer: any[] = []) => ({
-  type: 'bubble', size: 'kilo',
+  type: 'bubble', size: 'mega',
   styles: { body: { backgroundColor: C.paper }, footer: { backgroundColor: C.paper } },
   body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: 'lg', contents: body },
   ...(footer.length ? { footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: 'md', paddingTop: 'none', contents: footer } } : {}),
