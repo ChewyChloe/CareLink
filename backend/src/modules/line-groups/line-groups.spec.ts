@@ -4,6 +4,7 @@ import { MessageEncryptionService } from '../line/crypto/message-encryption.serv
 import { LineWebhookService } from '../line/line-webhook.service';
 import { AiService } from '../ai/ai.service';
 import { DraftService } from '../care/draft.service';
+import { ManualEventService } from '../care/manual-event.service';
 import { SupplyReminderService } from '../handoff/supply-reminder.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
@@ -252,6 +253,28 @@ describe('LINE groups (live PostgreSQL)', () => {
 
     await say('哈囉');
     expect(texts).toEqual([NOTHING_FOUND_TEXT]);
+  });
+
+  it('in a private chat, 跟昨天一樣 makes a card from yesterday; with nothing yesterday it says so', async () => {
+    const texts: string[] = [];
+    const cards: any[] = [];
+    const lineSpy: any = { ...line, replyTextMessage: async () => false, pushTextMessage: async (_to: string, text: string) => { texts.push(text); return true; }, pushFlexMessage: async (_to: string, alt: string) => { cards.push(alt); return true; } };
+    const worker = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, lineSpy, config, new DraftService(prisma), new SupplyReminderService(prisma), arrangements);
+    const say = async (text: string) => {
+      const [r] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+      return worker.processExtractJob(r.jobId!, 'mock');
+    };
+    await say('湯包 跟昨天一樣');
+    expect(texts.pop()).toBe('湯包昨天到這個時間沒有喝奶、副食品的紀錄，沒辦法照抄');
+
+    const at = new Date(Date.now() - 25 * 3600_000);
+    await new ManualEventService(prisma).createManualEvent(small.id, caregiver.id, { event_type: 'FEED', occurred_at: at.toISOString(), payload: { amount: 130, unit: 'ml', milk_type: 'FORMULA' } } as any);
+    const res = await say('湯包 跟昨天一樣');
+    expect(cards).toEqual(['湯包照昨天的紀錄，請確認']);
+    const draft = await prisma.draftBatch.findUniqueOrThrow({ where: { id: (await prisma.draftBatch.findFirstOrThrow({ where: { child_id: small.id, model_id: 'same-as-yesterday' }, orderBy: { created_at: 'desc' } })).id } });
+    expect(draft.status).toBe('PENDING_CONFIRMATION');
+    expect((draft.items as any[]).map((i) => [i.event_type, i.payload.amount])).toEqual([['FEED', 130]]);
+    expect(res.status).toBe('SUCCEEDED');
   });
 
   it('a card goes out even when the caregiver has several babies and the message names none', async () => {

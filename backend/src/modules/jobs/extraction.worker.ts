@@ -1,3 +1,4 @@
+import { kindsText, parseSameAsYesterday, yesterdaysRecords } from '../care/same-as-yesterday';
 import { ArrangementsService } from '../arrangements/arrangements.service';
 import { afterEnd, parseArrangementAsk } from '../arrangements/arrangement-ask';
 import { describeArrangement } from '../arrangements/arrangement-text';
@@ -312,6 +313,56 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
             await reply(`已幫${child.displayAlias}提出${describeArrangement(a)}\n等${other}回覆，回覆了會再通知你`);
           } catch (e: any) {
             await reply(`${label}沒有送出：${e.message}`);
+          }
+        }
+      }
+      await this.prisma.job.update({ where: { id: job.id }, data: { status: 'SUCCEEDED', lease_until: null } });
+      return { jobId, status: 'SUCCEEDED' };
+    }
+
+    // 6.46 「跟昨天一樣」: yesterday's milk and meals at the same times today, as a card to confirm.
+    const sameKinds = parseSameAsYesterday(plaintext);
+    if (sameKinds && this.lineMessagingService && sourceMessage.author_user_id) {
+      const refs = payloadRefs as any;
+      const inGroupChat = Boolean(refs?.groupId);
+      const reply = async (text: string) => {
+        const sent = refs?.replyToken ? await this.lineMessagingService!.replyTextMessage(refs.replyToken, text).catch(() => false) : false;
+        const to = refs?.groupId || refs?.lineUserId;
+        if (!sent && to) await this.lineMessagingService!.pushTextMessage(to, text, job.id).catch(() => false);
+      };
+      const named = authorizedChildren.filter((c) => c.displayAlias && plaintext.includes(c.displayAlias));
+      const kids = named.length ? named : authorizedChildren;
+      if (kids.length > 1) {
+        await reply(`要照抄哪個寶寶的昨天？請在訊息裡寫名字，例如「${kids[0].displayAlias} 跟昨天一樣」`);
+      } else {
+        const child = kids[0];
+        const now = sourceMessage.received_at;
+        let items = await yesterdaysRecords(this.prisma, child.id, sameKinds, now);
+        const recorded = await findRecorded(this.prisma, child.id, items.map((it) => ({ event_type: it.event_type, occurred_at: new Date(it.occurred_at), payload: it.payload })));
+        const already = items.flatMap((it, i) => (recorded[i] ? [{ event_type: it.event_type, at: recorded[i] as Date }] : []));
+        items = items.filter((_, i) => !recorded[i]).map((it, i) => ({ ...it, item_index: i }));
+        if (!items.length) {
+          await reply(already.length ? alreadyRecordedText(already) : `${child.displayAlias}昨天到這個時間沒有${kindsText(sameKinds)}的紀錄，沒辦法照抄`);
+        } else {
+          const grant = await this.prisma.accessGrant.findFirst({ where: { child_id: child.id, user_id: sourceMessage.author_user_id, revoked_at: null } });
+          const draft = await this.prisma.draftBatch.create({
+            data: {
+              source_message_id: sourceMessage.id, child_id: child.id, relationship_id: grant?.relationship_id || null, created_by: sourceMessage.author_user_id,
+              items: items as any, status: 'PENDING_CONFIRMATION', lock_version: 1, expires_at: new Date(Date.now() + 24 * 3600_000), model_id: 'same-as-yesterday',
+            },
+          });
+          if (inGroupChat && this.draftService) {
+            // In the group, as with any complete message there: saved at once, then said in one line.
+            try {
+              const res = await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
+              await reply(`已照昨天幫${child.displayAlias}記好 ${res.eventCount} 筆${kindsText(items.map((i) => i.event_type))}`);
+            } catch (e: any) {
+              this.logger.warn(`same-as-yesterday draft ${draft.id} left for the app: ${e.message}`);
+            }
+          } else {
+            const flex = FlexMessageBuilder.buildDraftConfirmationFlex({ id: draft.id, child_id: child.id, child_alias: child.displayAlias, status: draft.status, lock_version: draft.lock_version, items: items as any, created_at: draft.created_at, expires_at: draft.expires_at }, liffIdFromEnv() || '');
+            await this.lineMessagingService.pushFlexMessage(refs?.lineUserId, `${child.displayAlias}照昨天的紀錄，請確認`, flex).catch(() => false);
+            if (already.length) await reply(alreadyRecordedText(already));
           }
         }
       }

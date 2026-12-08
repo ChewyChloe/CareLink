@@ -198,6 +198,7 @@ export class FlexFormat {
     const parts: string[] = [];
 
     if (item.event_type === 'FEED') {
+      if (!p.feed_type && p.milk_type) tag = ({ FORMULA: '配方奶', BREAST_MILK: '母乳', OTHER: '其他' } as Record<string, string>)[p.milk_type] || p.milk_type;
       if (p.feed_type) {
         const ftMap: Record<string, string> = {
           FORMULA: '配方奶',
@@ -260,6 +261,7 @@ export class FlexFormat {
     } else if (item.event_type === 'MEAL') {
       if (p.meal_type) tag = p.meal_type;
       if (p.solid_food_name) parts.push(p.solid_food_name);
+      if (p.description) parts.push(p.description);
       if (p.portions) parts.push(`${p.portions} 份`);
       if (p.notes) parts.push(p.notes);
     } else {
