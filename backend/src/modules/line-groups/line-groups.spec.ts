@@ -4,6 +4,7 @@ import { MessageEncryptionService } from '../line/crypto/message-encryption.serv
 import { LineWebhookService } from '../line/line-webhook.service';
 import { AiService } from '../ai/ai.service';
 import { DraftService } from '../care/draft.service';
+import { SupplyReminderService } from '../handoff/supply-reminder.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
 import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
@@ -37,7 +38,7 @@ describe('LINE groups (live PostgreSQL)', () => {
   const groups = new LineGroupsService(prisma);
   const arrangements = new ArrangementsService(prisma);
   const answering = new LineWebhookService(prisma, encryption, config, undefined, line, undefined, undefined, arrangements);
-  const extraction = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, line, config, new DraftService(prisma));
+  const extraction = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, line, config, new DraftService(prisma), new SupplyReminderService(prisma));
   let caregiver: any, mom: any, auntie: any, big: any, small: any, other: any;
   const users: string[] = [];
   const children: string[] = [];
@@ -51,7 +52,7 @@ describe('LINE groups (live PostgreSQL)', () => {
     const c = await prisma.child.create({ data: { display_alias: alias, created_by: caregiver.id } });
     children.push(c.id);
     const rel = await prisma.careRelationship.create({ data: { child_id: c.id, caregiver_user_id: caregiver.id, starts_at: new Date() } });
-    await prisma.accessGrant.create({ data: { user_id: caregiver.id, child_id: c.id, relationship_id: rel.id, role: 'CAREGIVER', scopes: ['CARE_READ', 'CARE_WRITE'] } });
+    await prisma.accessGrant.create({ data: { user_id: caregiver.id, child_id: c.id, relationship_id: rel.id, role: 'CAREGIVER', scopes: ['CARE_READ', 'CARE_WRITE', 'HANDOFF_WRITE'] } });
     await prisma.accessGrant.create({ data: { user_id: mom.id, child_id: c.id, relationship_id: rel.id, role: 'GUARDIAN', scopes: ['CARE_READ', 'CARE_WRITE'] } });
     return c;
   };
@@ -80,6 +81,11 @@ describe('LINE groups (live PostgreSQL)', () => {
     await prisma.careEvent.deleteMany({ where: { child_id: { in: children } } });
     await prisma.auditLog.deleteMany({ where: { actor_user_id: { in: users } } }).catch(() => undefined);
     await prisma.draftBatch.deleteMany({ where: { source_message_id: { in: msgs.map((m) => m.id) } } });
+    const tasks = await prisma.supplyTask.findMany({ where: { relationship: { child_id: { in: children } } }, select: { id: true } });
+    await prisma.job.deleteMany({ where: { dedupe_key: { in: tasks.map((t) => `supply:${t.id}`) } } });
+    await prisma.supplyTask.deleteMany({ where: { id: { in: tasks.map((t) => t.id) } } });
+    await prisma.supplyDraft.deleteMany({ where: { child_id: { in: children } } });
+    await prisma.supplyStock.deleteMany({ where: { child_id: { in: children } } });
     await prisma.job.deleteMany({ where: { dedupe_key: { contains: channel } } });
     await prisma.sourceMessage.deleteMany({ where: { channel_id: channel } });
     await prisma.webhookReceipt.deleteMany({ where: { channel_id: channel } });
@@ -138,6 +144,23 @@ describe('LINE groups (live PostgreSQL)', () => {
     const res2 = await extraction.processExtractJob(r2.jobId!, 'mock');
     expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res2.draftBatchId! } })).status).toBe('NEEDS_INPUT');
     expect(pushes).toEqual([]);
+  });
+
+  it("the caregiver's clear ask for supplies in the group becomes a 交班 item; a vague one or a parent's waits in the app", async () => {
+    const tasks = () => prisma.supplyTask.findMany({ where: { relationship: { child_id: big.id } } });
+    const [r] = await say(caregiver, '尿布剩5片，明天記得補M號一包');
+    await extraction.processExtractJob(r.jobId!, 'mock');
+    const [task] = await tasks();
+    expect(task).toMatchObject({ item_name: '尿布', size: 'M', status: 'PENDING', assigned_to: mom.id });
+    expect(await prisma.supplyDraft.findFirst({ where: { id: task.draft_id! } })).toMatchObject({ status: 'CONFIRMED' });
+
+    const [r2] = await say(caregiver, '濕紙巾好像快沒了');
+    await extraction.processExtractJob(r2.jobId!, 'mock');
+    const [r3] = await say(mom, '明天幫寶寶帶奶粉一罐');
+    await extraction.processExtractJob(r3.jobId!, 'mock');
+    expect(await tasks()).toHaveLength(1);
+    expect(await prisma.supplyDraft.count({ where: { child_id: big.id, status: 'PENDING_CONFIRMATION' } })).toBe(2);
+    expect(replies).toEqual([]);
   });
 
   it('a message from someone not caring for the child records nothing', async () => {

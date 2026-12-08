@@ -1,5 +1,6 @@
 import { liffIdFromEnv } from '../../common/liff';
 import { DraftService } from '../care/draft.service';
+import { SupplyReminderService } from '../handoff/supply-reminder.service';
 import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -51,6 +52,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly lineMessagingService?: LineMessagingService,
     @Optional() private readonly configService?: ConfigService,
     @Optional() private readonly draftService?: DraftService,
+    @Optional() private readonly supplyReminderService?: SupplyReminderService,
   ) {}
 
   onModuleInit() {
@@ -464,6 +466,23 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
               });
             } catch (dbErr: any) {
               this.logger.warn(`Failed to persist SupplyDraft: ${dbErr.message}`);
+            }
+          }
+
+          // In a group the caregiver's own ask ("明天記得帶尿布") becomes a 交班 item at once when it
+          // says what and by when; anything vaguer, or said by someone else, waits in the app.
+          if (inGroup && supplyDraft && supplyDraft.child_id && supplyDraft.due_at && this.supplyReminderService && sourceMessage.author_user_id
+            && !(sn.missing_fields || []).length && ['ACTUAL', 'PLANNED'].includes(supplyDraft.temporal_status)) {
+            const isCaregiver = await this.prisma.accessGrant.findFirst({
+              where: { user_id: sourceMessage.author_user_id, child_id: supplyDraft.child_id, role: 'CAREGIVER', revoked_at: null },
+              select: { id: true },
+            });
+            if (isCaregiver) {
+              try {
+                await this.supplyReminderService.confirmDraft(sourceMessage.author_user_id, supplyDraft.id);
+              } catch (confirmErr: any) {
+                this.logger.warn(`Group supply draft ${supplyDraft.id} left for the app: ${confirmErr.message}`);
+              }
             }
           }
 

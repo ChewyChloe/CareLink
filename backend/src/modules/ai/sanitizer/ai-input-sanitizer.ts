@@ -34,7 +34,11 @@ export class AiInputSanitizer {
   private static readonly LINE_USER_ID_REGEX = /U[0-9a-fA-F]{32}/g;
   private static readonly UUID_REGEX = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/gi;
   private static readonly TOKEN_SECRET_REGEX = /(?:token|bearer|secret|api_?key|password|jwt)[\s:=]+[A-Za-z0-9_\-\.]{12,}/gi;
-  private static readonly ADDRESS_REGEX = /([臺台]?[北市中南高]|(?:基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江)[縣市])?[^\s,，。]+[路街道巷弄號樓]\d*([號樓])?/g;
+  /**
+   * A street address: a road or street, then a house number ("中山路 100 號", "民生東路三段 5 巷 2 號 3 樓").
+   * It needs the number before 號, so "M號", "知道", "走路" are left alone.
+   */
+  private static readonly ADDRESS_REGEX = /(?:(?:[臺台]?[北中南]|高雄|新北|桃園)市|(?:基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江)[縣市])?(?:[\u4e00-\u9fff]{1,6}[區鄉鎮市])?[\u4e00-\u9fff\d]{1,8}(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?\s*(?:\d+\s*巷)?\s*(?:\d+\s*弄)?\s*\d+(?:之\d+)?\s*號(?:\s*\d+\s*樓)?/g;
 
   /**
    * Sanitizes input text by pseudonymizing child aliases and masking sensitive PII.

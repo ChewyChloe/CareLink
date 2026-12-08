@@ -239,6 +239,14 @@ describe('Stage 4: AI Care Event Extraction Specification', () => {
       expect(sanitized.tokenToChildIdMap['CHILD_A']).toBe('child_uuid_1');
     });
 
+    it('masks street addresses but not sizes or everyday words ending in 號 / 道 / 路', () => {
+      const clean = (text: string) => AiInputSanitizer.sanitize({ text }).sanitizedText;
+      expect(clean('尿布剩5片，明天記得補M號一包')).toBe('尿布剩5片，明天記得補M號一包');
+      expect(clean('知道了，我走路過去')).toBe('知道了，我走路過去');
+      expect(clean('住台北市中山區民生東路三段5巷2號3樓')).not.toMatch(/民生東路|5巷|2號/);
+      expect(clean('新竹市光復路100號')).toBe('[ADDRESS_MASKED]');
+    });
+
     it('should mask LINE user IDs, UUIDs, and secrets', () => {
       const text = 'User U12345678901234567890123456789012 token=secret_token_1234567890';
       const sanitized = AiInputSanitizer.sanitize({ text });

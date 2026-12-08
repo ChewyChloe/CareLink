@@ -284,7 +284,7 @@ export class SupplyReminderService {
     const task = await this.createReminder(userId, draft.child_id, {
       item_name: draft.item_name,
       size: override?.size || draft.size || undefined,
-      quantity: override?.quantity || draft.quantity || '1包',
+      quantity: override?.quantity || draft.quantity || undefined,
       remaining_quantity: draft.remaining_quantity || undefined,
       due_at: dueAtStr,
       guardian_user_id: override?.guardian_user_id || draft.assigned_to || undefined,
