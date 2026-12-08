@@ -46,29 +46,12 @@ describe('handoff: one next action per role', () => {
   });
 });
 
-describe('handoff: diaper stock', () => {
-  const forecast = { left: 8, counted_at: '2031-01-10T00:00:00Z', per_day: 6, days_with_records: 4, runs_out_on: '2031-01-12', runs_out_label: '後天', care_days_left: 2 };
-
-  it('asks for a count first, then shows when they run out', async () => {
-    const calls: Array<{ url: string; body?: unknown }> = [];
-    mockFetch((url, init) => {
-      if (url.includes('/diaper-count')) { calls.push({ url, body: JSON.parse(String(init?.body)) }); return json(forecast); }
-      if (url.includes('/diaper-forecast')) return json({ ...forecast, left: null, counted_at: null, runs_out_on: null, runs_out_label: null, care_days_left: null });
-      return json(url.includes('/drafts?') ? [] : url.includes('?child_id=') ? [] : {});
-    });
+describe('handoff: diaper forecast', () => {
+  it('is shown as not open yet and asks for nothing', async () => {
+    mockFetch((url) => json(url.includes('/drafts?') || url.includes('?child_id=') ? [] : {}));
     renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('CAREGIVER') });
     await settleAll();
-    fireEvent.change(screen.getByLabelText('保母家現在還有幾片尿布？'), { target: { value: '8' } });
-    fireEvent.click(screen.getByRole('button', { name: '記下' }));
-    await settleAll();
-    expect(calls).toEqual([{ url: expect.stringContaining('/api/children/B/diaper-count'), body: { count: 8 } }]);
-    expect(document.body.textContent).toMatch(/最近平均每天換 6 片，後天大概會用完/);
-  });
-
-  it('says plainly when there are not enough diaper records yet', async () => {
-    mockFetch((url) => json(url.includes('/diaper-forecast') ? { ...forecast, per_day: null, runs_out_label: null } : url.includes('/drafts?') || url.includes('?child_id=') ? [] : {}));
-    renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('GUARDIAN') });
-    await settleAll();
-    expect(document.body.textContent).toMatch(/換尿布紀錄還不到 3 天/);
+    expect(document.body.textContent).toMatch(/尿布用完預測.*尚未開放/);
+    expect(screen.queryByLabelText(/幾片尿布/)).toBeNull();
   });
 });

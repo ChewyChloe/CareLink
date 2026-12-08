@@ -144,7 +144,7 @@ export function HandoffPage() {
 
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
 
-        <DiaperStock childId={childId} />
+        <DiaperStock />
 
         {isCaregiver && draftSection}
 
