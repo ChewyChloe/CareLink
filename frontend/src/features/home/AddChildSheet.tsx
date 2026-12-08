@@ -33,10 +33,10 @@ export const AddChildSheet: React.FC<{ open: boolean; onClose: () => void; onAdd
       footer={<Button size="lg" block onClick={save} loading={busy}>新增</Button>}
     >
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <Field label="稱呼" hint="日誌和 LINE 訊息都用這個名字，例如小名。">
+        <Field label="稱呼" hint="日誌和 LINE 訊息都用這個名字，例如小名">
           {(id) => <TextInput id={id} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="例如：湯圓" autoComplete="off" />}
         </Field>
-        <Field label="生日（可不填）" hint="用來顯示月齡。">
+        <Field label="生日（可不填）" hint="用來顯示月齡">
           {(id) => <TextInput id={id} type="date" value={birth} max={getTodayKey()} onChange={(e) => setBirth(e.target.value)} />}
         </Field>
         {error && <InlineAlert tone="error">{error}</InlineAlert>}

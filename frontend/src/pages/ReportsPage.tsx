@@ -44,7 +44,7 @@ export const ReportsPage: React.FC = () => {
   const body = () => {
     if (ins.childrenLoading) return <LoadingState label="載入孩子資料" rows={3} />;
     if (ins.childrenError) return <ErrorState message={`孩子資料載入失敗：${ins.childrenError.message}`} onRetry={ins.reloadChildren} />;
-    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立或接受照護邀請後，這裡會整理每個月的紀錄。" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立或接受照護邀請後，這裡會整理每個月的紀錄" />;
     if (!isPreview && res.error) return <ErrorState message={`月報載入失敗：${res.error.message}`} onRetry={res.reload} />;
     if (!report || (!isPreview && res.loading)) return <LoadingState label="整理這個月的紀錄" rows={3} />;
 
@@ -62,7 +62,7 @@ export const ReportsPage: React.FC = () => {
           <EmptyState
             icon="event_busy"
             title={`${monthLabel}還沒有紀錄`}
-            description="保母記錄喝奶、睡眠後，這裡會整理成每天的趨勢。"
+            description="保母記錄喝奶、睡眠後，這裡會整理成每天的趨勢"
             action={<Button variant="outline" size="sm" onClick={() => navigate(ins.hrefFor('calendar'))}>看月曆</Button>}
             className="py-6"
           />
@@ -83,13 +83,13 @@ export const ReportsPage: React.FC = () => {
             <ChartCard icon="milk" title="每天喝奶量" note={milkDays > 0 ? `${milkDays}天有奶量` : undefined}>
               {milkDays > 0
                 ? <DailyBarChart month={month} values={milk} format={(v) => `${nf.format(v)} ml`} label={`${monthLabel}每天喝奶量`} />
-                : quiet(report.milk_total_count > 0 ? `有 ${report.milk_total_count} 次喝奶，但沒有填寫奶量。` : '這個月沒有喝奶紀錄。')}
+                : quiet(report.milk_total_count > 0 ? `有 ${report.milk_total_count} 次喝奶，但沒有填寫奶量` : '這個月沒有喝奶紀錄')}
             </ChartCard>
 
             <ChartCard icon="sleep" title="每天睡眠時間" note={sleepDays > 0 ? `${sleepDays}天有睡眠紀錄` : undefined}>
               {sleepDays > 0
                 ? <DailyBarChart month={month} values={sleep} format={formatMinutes} axisFormat={hours} unitStep={60} label={`${monthLabel}每天睡眠時間`} />
-                : quiet('這個月沒有睡眠紀錄。')}
+                : quiet('這個月沒有睡眠紀錄')}
             </ChartCard>
           </>
         )}
@@ -107,12 +107,12 @@ export const ReportsPage: React.FC = () => {
               </Link>
             )}
           />
-          {growth.length > 0 ? <GrowthList items={growth} /> : quiet('還沒有身高、體重或頭圍紀錄。')}
+          {growth.length > 0 ? <GrowthList items={growth} /> : quiet('還沒有身高、體重或頭圍紀錄')}
         </section>
 
         <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2 border-t border-rule pt-3">
           <span aria-hidden className="shrink-0 w-6 h-6 rounded-full border-2 border-ink-2 text-[13px] leading-5 text-center">i</span>
-          數字都來自托育現場的手動紀錄，不含生長曲線推算或醫療建議。
+          數字都來自托育現場的手動紀錄，不含生長曲線推算或醫療建議
         </p>
       </>
     );

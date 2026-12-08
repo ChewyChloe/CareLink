@@ -47,7 +47,7 @@ export const DraftCard: React.FC<{
           </button>
         </div>
       ) : (
-        <p className="text-[14px] text-ink-3">保母確認後才會變成提醒。</p>
+        <p className="text-[14px] text-ink-3">保母確認後才會變成提醒</p>
       )}
     </li>
   );

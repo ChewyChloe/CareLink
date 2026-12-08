@@ -102,8 +102,8 @@ export function HandoffPage() {
   };
 
   const body = () => {
-    if (!user) return <EmptyState icon="login" title="請先登入" description="登入後才能查看用品交接。" />;
-    if (!childId) return <EmptyState icon="lock" title="無法查看這位孩子" description="未取得這位孩子的權限，請向家長確認邀請。" />;
+    if (!user) return <EmptyState icon="login" title="請先登入" description="登入後才能查看用品交接" />;
+    if (!childId) return <EmptyState icon="lock" title="無法查看這位孩子" description="未取得這位孩子的權限，請向家長確認邀請" />;
     if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />;
     if (!data.ready) return <LoadingState label="載入交接中" rows={3} />;
 
@@ -137,7 +137,7 @@ export function HandoffPage() {
         </div>
         {(activeTasks.length > 0 || drafts.length > 0) && (
           <p className={cx('text-[17px] leading-7 flex items-center gap-2', myTurn > 0 ? 'text-ink' : 'text-ink-2')}>
-            {myTurn > 0 ? `${childAlias}有 ${myTurn} 項等你處理。` : `${childAlias}有 ${activeTasks.length + drafts.length} 項交接還在進行。`}
+            {myTurn > 0 ? `${childAlias}有 ${myTurn} 項等你處理` : `${childAlias}有 ${activeTasks.length + drafts.length} 項交接還在進行`}
             {data.busy && <span className="w-4 h-4 rounded-full border-2 border-ink-3 border-t-transparent animate-spin" role="status" aria-label="更新中" />}
           </p>
         )}
@@ -168,7 +168,7 @@ export function HandoffPage() {
         {!isCaregiver && draftSection}
 
         {activeTasks.length === 0 && drafts.length === 0 && (
-          <Quiet text={isCaregiver ? '用品快用完時，按上面的「新增提醒」請家長準備。' : '保母需要補用品時會列在這裡，也會用 LINE 通知你。'} />
+          <Quiet text={isCaregiver ? '用品快用完時，按上面的「新增提醒」請家長準備' : '保母需要補用品時會列在這裡，也會用 LINE 通知你'} />
         )}
 
         {finished.length > 0 && (

@@ -10,7 +10,7 @@ import type { Invitation } from '../features/home/invitations';
 
 interface Created { inviteUrl: string; invitationId: string; targetRole: string; expiresAt: string }
 
-const STEPS = ['建立連結，用 LINE 傳給家長。', '家長打開連結，按下接受。', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌。'];
+const STEPS = ['建立連結，用 LINE 傳給家長', '家長打開連結，按下接受', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌'];
 
 /** The caregiver owns each child and invites the parents; only they create and activate invitations. */
 export function InvitationsPage() {
@@ -57,13 +57,13 @@ export function InvitationsPage() {
       list.reload();
     } catch (e) {
       setConfirming(null);
-      setActionError(`啟用失敗：${(e as Error).message}。請重新載入確認狀態。`);
+      setActionError(`啟用失敗：${(e as Error).message}。請重新載入確認狀態`);
     } finally { setBusy(false); }
   }
 
   const body = () => {
-    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能建立與管理照護邀請。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!childId) return <EmptyState icon="family_restroom" title="由保母邀請家長" description="照護邀請由照顧孩子的保母建立。如果你是家長，請向保母索取邀請連結；如果你是保母，請先在首頁新增寶寶。" />;
+    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能建立與管理照護邀請" action={<Button onClick={login}>以 LINE 登入</Button>} />;
+    if (!childId) return <EmptyState icon="family_restroom" title="由保母邀請家長" description="照護邀請由照顧孩子的保母建立。如果你是家長，請向保母索取邀請連結；如果你是保母，請先在首頁新增寶寶" />;
     const items = list.data || [];
     // One filled button per screen: activating an accepted parent, or sending a fresh link, outranks creating another.
     const quietCreate = Boolean(url) || items.some((i) => i.status === 'ACCEPTED');
@@ -93,7 +93,7 @@ export function InvitationsPage() {
           <h2 id="inv-list" className="text-[22px] text-ink font-heavy">邀請紀錄</h2>
           {list.error ? <ErrorState message={`邀請載入失敗：${list.error.message}`} onRetry={list.reload} />
             : list.loading && !list.data ? <LoadingState label="載入邀請" rows={1} />
-            : items.length === 0 ? <p className="text-[15px] text-ink-2">還沒有建立過邀請。</p>
+            : items.length === 0 ? <p className="text-[15px] text-ink-2">還沒有建立過邀請</p>
             : (
               <ul className="flex flex-col gap-3">
                 {items.map((i) => <InvitationItem key={i.id} inv={i} busy={busy} onActivate={() => setConfirming(i)} />)}
@@ -122,7 +122,7 @@ export function InvitationsPage() {
         <div className="flex flex-col gap-3 text-[15px] leading-6 text-ink">
           <p>請先和家長核對接受的帳號。接受這份邀請的帳號核對碼是</p>
           <p className="rounded-2xl bg-well py-3 text-center text-[32px] leading-10 text-ink font-heavy tabular-nums tracking-widest">{confirming?.accepted_by?.slice(-6) || '未知'}</p>
-          <p className="text-[14px] text-ink-2">家長接受後，畫面上也會顯示一組核對碼。兩邊一樣才啟用，不一樣請不要啟用。啟用後，家長就能查看{childName}的日誌，也會在 LINE 收到每日摘要。</p>
+          <p className="text-[14px] text-ink-2">家長接受後，畫面上也會顯示一組核對碼。兩邊一樣才啟用，不一樣請不要啟用。啟用後，家長就能查看{childName}的日誌，也會在 LINE 收到每日摘要</p>
         </div>
       </BottomSheet>
     </Page>

@@ -58,7 +58,7 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
       if (!saved?.id || saved.child_id !== forChild || !saved.created_at || saved.author_user_id !== userId) throw new Error('無法核對保存結果；原文已保留');
       setNotes((old) => [saved, ...old.filter((n) => n.id !== saved.id)]);
       setText('');
-      setFeedback('已保存留言，保母打開這一頁就能看到。');
+      setFeedback('已保存留言，保母打開這一頁就能看到');
     } catch (e) {
       if (active.current === forChild) setSaveError((e as Error).message);
     } finally {
@@ -69,10 +69,10 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
   const insert = (q: string) => { setText((t) => (t.trim() ? `${t.trimEnd()} ${q}` : q)); setFeedback(''); };
 
   const hint = isPreview
-    ? '合成預覽不提供留言保存。'
+    ? '合成預覽不提供留言保存'
     : !canComment
-      ? '只有家長可以在這裡留言，保母可以閱讀。'
-      : '保存成功後才會清空文字；這裡不代表 LINE 已送達或保母已讀。';
+      ? '只有家長可以在這裡留言，保母可以閱讀'
+      : '保存成功後才會清空文字；這裡不代表 LINE 已送達或保母已讀';
 
   const [latest, ...older] = notes;
   const who = (n: GuardianNote) => (n.author_user_id === userId ? '你' : '家長');
@@ -94,7 +94,7 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
           ) : (
             <>
               <h2 id="comments-title" className="text-[19px] text-ink font-heavy">給保母的話</h2>
-              {!isPreview && !loadError && <p className="text-[14px] text-ink-2">還沒有留言。</p>}
+              {!isPreview && !loadError && <p className="text-[14px] text-ink-2">還沒有留言</p>}
             </>
           )}
         </div>

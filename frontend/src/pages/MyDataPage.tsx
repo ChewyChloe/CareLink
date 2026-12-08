@@ -58,9 +58,9 @@ export function MyDataPage() {
       )}
     >
       <div className="flex flex-col gap-3 text-[16px] leading-7 text-ink-2">
-        {pending.kind === 'withdraw' && <p>撤回後你就看不到{pending.child.alias}的紀錄，也不會再收到提醒。保母保存的紀錄不會因此刪除；要刪除，請告訴保母，或寫信到 {OPERATOR.email}。</p>}
-        {pending.kind === 'child' && <p>{pending.child.alias}的所有紀錄、照片、帳單和托育安排都會刪除，家長也看不到了。刪除後無法復原，需要的帳單請先另存 PDF。</p>}
-        {pending.kind === 'account' && <p>你新增的寶寶會連同所有紀錄一起刪除；你看得到的其他寶寶，你就不再看得到；你傳過的訊息原文會清除。你在別人的寶寶日誌裡留下的紀錄會保留，但不再顯示是誰寫的。刪除後無法復原，之後再用 LINE 登入會是全新的帳號。</p>}
+        {pending.kind === 'withdraw' && <p>撤回後你就看不到{pending.child.alias}的紀錄，也不會再收到提醒。保母保存的紀錄不會因此刪除；要刪除，請告訴保母，或寫信到 {OPERATOR.email}</p>}
+        {pending.kind === 'child' && <p>{pending.child.alias}的所有紀錄、照片、帳單和托育安排都會刪除，家長也看不到了。刪除後無法復原，需要的帳單請先另存 PDF</p>}
+        {pending.kind === 'account' && <p>你新增的寶寶會連同所有紀錄一起刪除；你看得到的其他寶寶，你就不再看得到；你傳過的訊息原文會清除。你在別人的寶寶日誌裡留下的紀錄會保留，但不再顯示是誰寫的。刪除後無法復原，之後再用 LINE 登入會是全新的帳號</p>}
         {pending.kind !== 'withdraw' && (
           <label className="flex flex-col gap-1.5">
             <span>請輸入「{confirmWord}」確認</span>
@@ -80,7 +80,7 @@ export function MyDataPage() {
       <>
         <Card className="flex flex-col gap-2">
           <h2 className="text-[18px] text-ink font-heavy">政策與條款</h2>
-          {d.agreedAt && <p className="text-[15px] text-ink-2">你在 {day(d.agreedAt)} 同意了目前的版本。</p>}
+          {d.agreedAt && <p className="text-[15px] text-ink-2">你在 {day(d.agreedAt)} 同意了目前的版本</p>}
           <p className="flex gap-4">
             <Link to="/privacy" className="text-accent font-heavy">隱私權政策</Link>
             <Link to="/terms" className="text-accent font-heavy">服務條款</Link>
@@ -106,12 +106,12 @@ export function MyDataPage() {
 
         <Card className="flex flex-col gap-2">
           <h2 className="text-[18px] text-ink font-heavy">查詢或複製資料</h2>
-          <p className="text-[15px] text-ink-2">想查詢、複製或更正你的資料，請寫信到 {OPERATOR.email}，我們會在 15 天內回覆。</p>
+          <p className="text-[15px] text-ink-2">想查詢、複製或更正你的資料，請寫信到 {OPERATOR.email}，我們會在 15 天內回覆</p>
         </Card>
 
         <Card className="flex flex-col gap-2">
           <h2 className="text-[18px] text-ink font-heavy">刪除帳號</h2>
-          <p className="text-[15px] text-ink-2">刪除你的帳號和你新增的寶寶，無法復原。</p>
+          <p className="text-[15px] text-ink-2">刪除你的帳號和你新增的寶寶，無法復原</p>
           <Button variant="outline" className="self-start" onClick={() => open({ kind: 'account' })}>刪除我的帳號</Button>
         </Card>
         {sheet}

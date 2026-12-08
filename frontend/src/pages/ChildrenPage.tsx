@@ -45,8 +45,8 @@ export const ChildrenPage: React.FC = () => {
             icon="child_care"
             title="還沒有連結的寶寶"
             description={isCaregiver
-              ? '新增你照顧的寶寶，再到「照護邀請」傳連結給家長。'
-              : '保母新增寶寶後，會傳邀請連結給你。接受並由保母核對啟用後，寶寶就會出現在這裡。如果你是保母，請先新增寶寶。'}
+              ? '新增你照顧的寶寶，再到「照護邀請」傳連結給家長'
+              : '保母新增寶寶後，會傳邀請連結給你。接受並由保母核對啟用後，寶寶就會出現在這裡。如果你是保母，請先新增寶寶'}
             action={startAdding && <Button onClick={startAdding}>我是保母，新增寶寶</Button>}
           />
           <MoreLinks showInvitations={isCaregiver} />

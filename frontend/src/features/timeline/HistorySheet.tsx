@@ -28,7 +28,7 @@ export const HistorySheet: React.FC<{ item: CareRecord | null; onClose: () => vo
       ) : history.error ? (
         <ErrorState message={history.error.status === 401 ? '登入已過期，請重新登入' : `修改紀錄載入失敗：${history.error.message}`} onRetry={history.reload} />
       ) : revisions.length === 0 ? (
-        <p className="py-6 text-center text-[14px] text-ink-2">沒有可顯示的版本。</p>
+        <p className="py-6 text-center text-[14px] text-ink-2">沒有可顯示的版本</p>
       ) : (
         <ol className="flex flex-col gap-2 pb-2">
           {revisions.map((rev) => {

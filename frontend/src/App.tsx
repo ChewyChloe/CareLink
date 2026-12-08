@@ -36,7 +36,7 @@ export const AppRoutes: React.FC = () => {
     return <Splash><p role="status">正在連線 LINE…</p></Splash>;
   }
   if (!liffStatus.isReady) {
-    return <Splash><p role="alert" className="text-accent">LINE 初始化失敗：{liffStatus.error}</p><p>請關閉此頁後，從 LINE 重新開啟 CareLink。</p></Splash>;
+    return <Splash><p role="alert" className="text-accent">LINE 初始化失敗：{liffStatus.error}</p><p>請關閉此頁後，從 LINE 重新開啟 CareLink</p></Splash>;
   }
   if (loading) {
     return <Splash><p role="status">正在確認登入狀態…</p></Splash>;

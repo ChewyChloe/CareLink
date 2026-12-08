@@ -109,7 +109,7 @@ export const AiFillSheet: React.FC<{
             <span className="block text-[13px] text-ink-2">{result.fromVoice ? '聽到的內容' : '你寫的內容'}</span>「{result.transcript}」
           </p>
         )}
-        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的喝奶、睡覺、吃飯或接送。可以再說一次，或用上面的按鈕記錄。</p>}
+        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的喝奶、睡覺、吃飯或接送。可以再說一次，或用上面的按鈕記錄</p>}
         <ul className="flex flex-col gap-3" aria-label={`${childName}的紀錄草稿`}>
           {rows.map((r, i) => {
             const need = r.keep ? missing(r) : null;

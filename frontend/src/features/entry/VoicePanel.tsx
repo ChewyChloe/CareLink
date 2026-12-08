@@ -73,7 +73,7 @@ export const VoicePanel: React.FC<{ childId: string; onResult: (r: AiFillResult)
       )}
       {cannot && (
         <p className="text-[15px] leading-6 text-ink-2">
-          {voice.state === 'denied' ? '沒有麥克風權限，請到手機設定允許 LINE 使用麥克風，或先用打字。' : '這裡不能錄音，可以打字，或在 LINE 聊天室直接傳語音給 CareLink。'}
+          {voice.state === 'denied' ? '沒有麥克風權限，請到手機設定允許 LINE 使用麥克風，或先用打字' : '這裡不能錄音，可以打字，或在 LINE 聊天室直接傳語音給 CareLink'}
         </p>
       )}
       {hint && <p role="status" className="text-[15px] text-ink-2 text-center">{hint}</p>}

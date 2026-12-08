@@ -112,8 +112,8 @@ export function ArrangementsPage() {
   }
 
   const body = () => {
-    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能安排臨托、延托。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!childId) return <EmptyState icon="child_care" title="還沒有可以安排的孩子" description="接受照護邀請後，就能在這裡和對方說好臨托、延托、夜托。" />;
+    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能安排臨托、延托" action={<Button onClick={login}>以 LINE 登入</Button>} />;
+    if (!childId) return <EmptyState icon="child_care" title="還沒有可以安排的孩子" description="接受照護邀請後，就能在這裡和對方說好臨托、延托、夜托" />;
     const items = list.data || [];
     const toAnswer = items.filter((a) => a.can_respond);
     const rest = items.filter((a) => !a.can_respond && a.status !== 'CANCELLED');
@@ -123,7 +123,7 @@ export function ArrangementsPage() {
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <h2 className="text-[24px] leading-8 text-ink font-heavy">要多托一下嗎？</h2>
-            <p className="text-[15px] leading-6 text-ink-2 mt-1">臨托、延托、夜托先在這裡說好，{other}會收到 LINE，可以直接在 LINE 上回覆。</p>
+            <p className="text-[15px] leading-6 text-ink-2 mt-1">臨托、延托、夜托先在這裡說好，{other}會收到 LINE，可以直接在 LINE 上回覆</p>
           </div>
           <CareIcon name="calendar" size={84} />
         </section>
@@ -158,7 +158,7 @@ export function ArrangementsPage() {
               <section aria-labelledby="ar-next" className="flex flex-col gap-3">
                 <h2 id="ar-next" className="text-[20px] text-ink font-heavy">接下來的安排</h2>
                 {rest.length === 0 ? (
-                  <p className="text-[15px] text-ink-2">還沒有安排。需要臨托、延托或夜托時，按上面的「提出安排」。</p>
+                  <p className="text-[15px] text-ink-2">還沒有安排。需要臨托、延托或夜托時，按上面的「提出安排」</p>
                 ) : (
                   <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
                     {rest.map((a, i) => {
@@ -176,7 +176,7 @@ export function ArrangementsPage() {
                           </div>
                           {a.can_cancel && (confirmCancel === a.id ? (
                             <div className="flex items-center gap-2">
-                              <span className="flex-1 text-[15px] text-ink">確定要取消？{other}會收到通知。</span>
+                              <span className="flex-1 text-[15px] text-ink">確定要取消？{other}會收到通知</span>
                               <Button size="sm" variant="danger" loading={busy === a.id} disabled={Boolean(busy)} onClick={() => cancel(a)}>取消安排</Button>
                               <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(null)}>不要</Button>
                             </div>
@@ -303,7 +303,7 @@ const AskSheet: React.FC<{
           {dayNote && <p className={cx('text-[15px]', day?.holiday ? 'text-ink font-medium-ink' : 'text-ink-2')}>{dayNote}</p>}
           {day?.holiday && kind === 'OVERTIME' && (
             <div className="rounded-2xl bg-sun-soft px-4 py-3 flex flex-col gap-2">
-              <p className="text-[15px] text-ink">這天放假，保母平常不收托，所以不算延托。這天要托的話，請選「臨托」（假日臨托）。</p>
+              <p className="text-[15px] text-ink">這天放假，保母平常不收托，所以不算延托。這天要托的話，請選「臨托」（假日臨托）</p>
               <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => pickKind('TEMP')}>改成臨托</Button>
             </div>
           )}

@@ -7,9 +7,9 @@ interface GroupStatus { linked: boolean; linkedAt?: string; children: Array<{ id
 interface LinkCode { code: string; text: string; expiresAt: string }
 
 const STEPS = [
-  '在 LINE 建立群組，邀請家長和 CareLink 官方帳號。',
-  '選好這個群組的孩子，按「產生綁定碼」。',
-  '把綁定碼貼到群組，CareLink 回覆「已連結」就好了。',
+  '在 LINE 建立群組，邀請家長和 CareLink 官方帳號',
+  '選好這個群組的孩子，按「產生綁定碼」',
+  '把綁定碼貼到群組，CareLink 回覆「已連結」就好了',
 ];
 
 const hm = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
@@ -66,15 +66,15 @@ export function LineGroupPage() {
   }
 
   const body = () => {
-    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能連結群組。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!caring.length) return <EmptyState icon="family_restroom" title="由保母連結群組" description="LINE 群組由照顧孩子的保母連結。連好之後，提醒會發在群組裡。" />;
+    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能連結群組" action={<Button onClick={login}>以 LINE 登入</Button>} />;
+    if (!caring.length) return <EmptyState icon="family_restroom" title="由保母連結群組" description="LINE 群組由照顧孩子的保母連結。連好之後，提醒會發在群組裡" />;
     return (
       <>
         <section aria-labelledby="lg-head" className="flex flex-col gap-3">
           <div className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
             <div className="flex-1">
               <h2 id="lg-head" className="text-[24px] leading-8 text-ink font-heavy">提醒發到 LINE 群組</h2>
-              <p className="text-[15px] leading-6 text-ink-2 mt-1">沒有群組的孩子，提醒照樣用個人訊息發。</p>
+              <p className="text-[15px] leading-6 text-ink-2 mt-1">沒有群組的孩子，提醒照樣用個人訊息發</p>
             </div>
             <CareIcon name="message" size={84} />
           </div>
@@ -91,7 +91,7 @@ export function LineGroupPage() {
 
         <section aria-labelledby="lg-kids" className="flex flex-col gap-3">
           <h2 id="lg-kids" className="text-[20px] text-ink font-heavy">這個群組的孩子</h2>
-          <p className="text-[15px] text-ink-2 -mt-1">兄弟姊妹可以放在同一個群組。</p>
+          <p className="text-[15px] text-ink-2 -mt-1">兄弟姊妹可以放在同一個群組</p>
           <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
             {caring.map((g, i) => {
               const s = status[g.childId];
@@ -121,11 +121,11 @@ export function LineGroupPage() {
             <p className="text-[16px] text-ink">把這段字貼到 LINE 群組：</p>
             <p className="rounded-2xl bg-paper-raised py-3 text-center text-[32px] leading-10 text-ink font-heavy tabular-nums tracking-widest">{code.text}</p>
             <Button block variant="tonal" onClick={copy}>複製</Button>
-            <p className="text-[14px] text-ink-2">{hm(code.expiresAt)} 前有效，要由你本人貼上。貼好後回來這頁看狀態。</p>
+            <p className="text-[14px] text-ink-2">{hm(code.expiresAt)} 前有效，要由你本人貼上。貼好後回來這頁看狀態</p>
             <Button block variant="tonal" onClick={() => void load()}>重新整理狀態</Button>
           </section>
         )}
-        <p className="text-[14px] leading-6 text-ink-2">在群組裡說的照護紀錄（打字或語音），CareLink 會直接記下來，不會在群組再發一次。</p>
+        <p className="text-[14px] leading-6 text-ink-2">在群組裡說的照護紀錄（打字或語音），CareLink 會直接記下來，不會在群組再發一次</p>
       </>
     );
   };

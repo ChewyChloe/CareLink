@@ -97,7 +97,7 @@ export const DayLog: React.FC<{
           <EmptyState
             icon="edit_calendar"
             title={isToday ? '今天還沒有已確認的紀錄' : '這天沒有已確認的紀錄'}
-            description={canWrite ? '可以手動記一筆，或在 LINE 傳訊息給 CareLink 整理。' : '保母記錄並確認後，會出現在這裡。'}
+            description={canWrite ? '可以手動記一筆，或在 LINE 傳訊息給 CareLink 整理' : '保母記錄並確認後，會出現在這裡'}
             action={canWrite ? <Button onClick={onAdd}>記一筆</Button> : undefined}
             className="py-8"
           />
@@ -112,7 +112,7 @@ export const DayLog: React.FC<{
             onPhotosChanged={() => timeline.reload()}
           />
         )}
-        {isPreview && <p className="text-[13px] text-ink-3">摘要依上面的合成紀錄計算。</p>}
+        {isPreview && <p className="text-[13px] text-ink-3">摘要依上面的合成紀錄計算</p>}
       </section>
 
       <CorrectionSheet editing={editing} onClose={() => setEditing(null)} onSaved={onSaved} />

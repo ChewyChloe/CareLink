@@ -11,20 +11,20 @@ export function invitationStatus(inv: Invitation, now = new Date()): { label: st
   switch (inv.status) {
     case 'PENDING':
       return expired
-        ? { label: '已過期', hint: '沒有人接受這個連結，需要的話請重新建立。' }
-        : { label: '等待接受', hint: '家長還沒打開連結接受。' };
+        ? { label: '已過期', hint: '沒有人接受這個連結，需要的話請重新建立' }
+        : { label: '等待接受', hint: '家長還沒打開連結接受' };
     case 'ACCEPTED':
       return expired
-        ? { label: '已過期', hint: '未在期限內啟用，需要的話請重新邀請。' }
-        : { label: '待你啟用', attention: true, hint: '家長已接受。請先和家長確認核對碼一致，再啟用。' };
+        ? { label: '已過期', hint: '未在期限內啟用，需要的話請重新邀請' }
+        : { label: '待你啟用', attention: true, hint: '家長已接受。請先和家長確認核對碼一致，再啟用' };
     case 'ACTIVE':
-      return { label: '已啟用', done: true, hint: '這位家長已經看得到孩子的日誌。' };
+      return { label: '已啟用', done: true, hint: '這位家長已經看得到孩子的日誌' };
     case 'EXPIRED':
-      return { label: '已過期', hint: '連結已失效。' };
+      return { label: '已過期', hint: '連結已失效' };
     case 'REVOKED':
-      return { label: '已撤銷', hint: '這個邀請已被撤銷。' };
+      return { label: '已撤銷', hint: '這個邀請已被撤銷' };
     default:
-      return { label: '狀態不明', hint: '請重新整理確認最新狀態。' };
+      return { label: '狀態不明', hint: '請重新整理確認最新狀態' };
   }
 }
 

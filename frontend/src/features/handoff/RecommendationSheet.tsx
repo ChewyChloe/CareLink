@@ -55,14 +55,14 @@ export const RecommendationSheet: React.FC<{ task: SupplyReminder | null; onClos
       <div className="flex flex-col gap-3 pt-2">
         {state.loading ? <LoadingState label="載入購買選項" rows={2} />
           : state.error ? <ErrorState message={state.error} onRetry={() => setNonce((n) => n + 1)} />
-          : options.length === 0 ? <EmptyState icon="search_off" title="目前找不到符合的商品" description="可以直接到常用的商店購買。" />
+          : options.length === 0 ? <EmptyState icon="search_off" title="目前找不到符合的商品" description="可以直接到常用的商店購買" />
           : (
             <>
               <ul className="divide-y divide-rule border-y border-rule">
                 {options.map((o) => <OptionRow key={o.product.id} opt={o} />)}
               </ul>
               <p className="text-[13px] text-ink-3 leading-relaxed">
-                {state.data?.disclaimer || ''}只用品項與尺寸查詢，不會把孩子的姓名或照護紀錄給商家。CareLink 不代收款項。
+                {state.data?.disclaimer || ''}只用品項與尺寸查詢，不會把孩子的姓名或照護紀錄給商家。CareLink 不代收款項
               </p>
             </>
           )}

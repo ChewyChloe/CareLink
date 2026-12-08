@@ -79,7 +79,7 @@ export const CorrectionSheet: React.FC<{ editing: Editing; onClose: () => void; 
           </Field>
         )}
         {!isCorrect && (
-          <InlineAlert tone="warning">作廢後這筆紀錄不會計入摘要，但會保留在修改紀錄裡。</InlineAlert>
+          <InlineAlert tone="warning">作廢後這筆紀錄不會計入摘要，但會保留在修改紀錄裡</InlineAlert>
         )}
         <Field label={isCorrect ? '更正原因（必填）' : '作廢原因（必填）'}>
           {(id) => (

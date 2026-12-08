@@ -35,9 +35,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /** Why a computer-browser login came back without signing in (?login_error=…), removed from the address. */
 const LOGIN_ERRORS: Record<string, string> = {
-  web_login_off: '電腦登入還沒設定好，請先用手機 LINE 打開 CareLink。',
-  web_login_expired: '登入等太久了，請再按一次「以 LINE 登入」。',
-  web_login_failed: 'LINE 登入沒有成功，請再試一次。',
+  web_login_off: '電腦登入還沒設定好，請先用手機 LINE 打開 CareLink',
+  web_login_expired: '登入等太久了，請再按一次「以 LINE 登入」',
+  web_login_failed: 'LINE 登入沒有成功，請再試一次',
 };
 function takeLoginError(): string | null {
   const url = new URL(window.location.href);

@@ -87,16 +87,16 @@ export function RatePlanPage() {
   }
 
   const body = () => {
-    if (!childId) return <EmptyState icon="child_care" title="還沒有孩子" description="接受照護邀請後，就能在這裡看收費方式。" />;
+    if (!childId) return <EmptyState icon="child_care" title="還沒有孩子" description="接受照護邀請後，就能在這裡看收費方式" />;
     if (res.error && !res.data) return <ErrorState message={`載入失敗：${res.error.message}`} onRetry={res.reload} />;
     if (!res.data || !plan) return <LoadingState label="載入收費方式" rows={3} />;
     const d = res.data;
 
     if (!d.can_edit) {
-      if (!d.plan) return <EmptyState icon="receipt_long" title="保母還沒填收費方式" description="保母照紙本契約填好後，會在這裡請你核對。" />;
+      if (!d.plan) return <EmptyState icon="receipt_long" title="保母還沒填收費方式" description="保母照紙本契約填好後，會在這裡請你核對" />;
       return (
         <>
-          <p className="text-[16px] text-ink-2">保母照紙本契約填的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕。</p>
+          <p className="text-[16px] text-ink-2">保母照紙本契約填的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕</p>
           <ContractPhotos childId={childId} />
           <dl className="rounded-[20px] bg-paper-raised border border-rule px-4">
             {describePlan(d.plan).map(([k, v], i) => (
@@ -108,9 +108,9 @@ export function RatePlanPage() {
           </dl>
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
           {d.parent_checked_at
-            ? <InlineAlert tone="success">{day(d.parent_checked_at)} 已核對，和紙本一樣。保母之後改了數字，會再請你核對。</InlineAlert>
+            ? <InlineAlert tone="success">{day(d.parent_checked_at)} 已核對，和紙本一樣。保母之後改了數字，會再請你核對</InlineAlert>
             : <Button block size="lg" loading={busy} onClick={check}>和紙本契約一樣</Button>}
-          <p className="text-[14px] text-ink-2">不一樣的話，請直接跟保母說，保母改好後會再請你核對。</p>
+          <p className="text-[14px] text-ink-2">不一樣的話，請直接跟保母說，保母改好後會再請你核對</p>
         </>
       );
     }
@@ -119,14 +119,14 @@ export function RatePlanPage() {
     return (
       <>
         {d.plan && (d.parent_checked_at && !recheck
-          ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。改了數字會再請家長核對。</InlineAlert>
-          : <InlineAlert tone="info">家長還沒核對。儲存後家長會看到，請他們和紙本比對。</InlineAlert>)}
+          ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。改了數字會再請家長核對</InlineAlert>
+          : <InlineAlert tone="info">家長還沒核對。儲存後家長會看到，請他們和紙本比對</InlineAlert>)}
 
         <ContractPhotos childId={childId} onChanged={() => setRecheck(true)} />
 
         <Section title="從哪個範本開始">
           <ChoiceChips label="範本" columns={2} value={template} onChange={pickTemplate} options={(['NEW_BABY', 'OLD_BABY'] as Template[]).map((k) => ({ value: k, label: TEMPLATE_LABEL[k].name }))} />
-          <p className="text-[14px] text-ink-2">{TEMPLATE_LABEL[template].hint}。換範本會換掉下面的數字。</p>
+          <p className="text-[14px] text-ink-2">{TEMPLATE_LABEL[template].hint}。換範本會換掉下面的數字</p>
           <Text label="方案名稱（家長會看到）" value={plan.name} onChange={(v) => edit((p) => { p.name = v; })} />
         </Section>
 
@@ -135,8 +135,8 @@ export function RatePlanPage() {
             onChange={(v) => edit((p) => { p.monthly.amount = v === 'DAILY' ? 19000 : null; })}
             options={[{ value: 'DAILY', label: '平日日托' }, { value: 'ONLY', label: '只有臨托・假日・夜托' }]} />
           <p className="text-[14px] text-ink-2">{plan.monthly.amount !== null
-            ? '每月收月費，固定的日子來；晚接算延托，其他時間算臨托或夜托。'
-            : '沒有月費，每次來才算：平日算平日臨托，假日算假日臨托，過夜算夜托。'}</p>
+            ? '每月收月費，固定的日子來；晚接算延托，其他時間算臨托或夜托'
+            : '沒有月費，每次來才算：平日算平日臨托，假日算假日臨托，過夜算夜托'}</p>
           {plan.monthly.amount !== null && (
             <>
               <Num label="每月" value={plan.monthly.amount} onChange={(v) => edit((p) => { p.monthly.amount = v ?? 0; })} unit="元" />
@@ -211,7 +211,7 @@ export function RatePlanPage() {
               <Num label="退幾成" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
             </div>
             <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
-            {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出。</p>}
+            {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出</p>}
           </Section>
         )}
 
@@ -224,7 +224,7 @@ export function RatePlanPage() {
             </div>
           ))}
           <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => edit((p) => { p.festival_bonuses.push({ label: '', amount: null }); })}>加一個禮金</Button>
-          <p className="text-[14px] text-ink-2">禮金不會自動加進帳單，到了那個月在帳單上按「加上禮金」。</p>
+          <p className="text-[14px] text-ink-2">禮金不會自動加進帳單，到了那個月在帳單上按「加上禮金」</p>
         </Section>
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
@@ -246,7 +246,7 @@ export function RatePlanPage() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <CareIcon name="billing" size={56} />
-          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填，帳單會照這些數字和到達、離開時間自動算。</p>
+          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填，帳單會照這些數字和到達、離開時間自動算</p>
         </div>
         {body()}
       </div>

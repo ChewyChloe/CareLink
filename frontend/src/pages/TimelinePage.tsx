@@ -67,12 +67,12 @@ export function TimelinePage() {
     if (!isPreview && me.error) {
       return <ErrorState message={me.error.status === 401 ? '登入已過期，請重新登入' : `無法取得孩子資料：${me.error.message}`} onRetry={me.reload} />;
     }
-    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立孩子資料或接受照護邀請後，日誌會出現在這裡。" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立孩子資料或接受照護邀請後，日誌會出現在這裡" />;
     return (
       <>
         {waiting > 0 && (
           <p role="note" className="mb-3 rounded-[20px] bg-sun-soft border border-rule px-4 py-3 text-[15px] text-ink">
-            還有 {waiting} 筆紀錄存在手機上，有網路時會自動送出，送出後才會出現在日誌裡。
+            還有 {waiting} 筆紀錄存在手機上，有網路時會自動送出，送出後才會出現在日誌裡
           </p>
         )}
         <DayLog

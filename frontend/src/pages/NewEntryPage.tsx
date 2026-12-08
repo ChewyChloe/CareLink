@@ -104,7 +104,7 @@ export const NewEntryPage: React.FC = () => {
   const body = () => {
     if (children.loading) return <LoadingState label="載入孩子資料" rows={4} />;
     if (children.error) return <ErrorState message={children.error.message} onRetry={children.reload} />;
-    if (!child) return <EmptyState icon="child_care" title="還沒有可以記錄的孩子" description="到首頁新增你照顧的孩子，就能在這裡記錄。" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有可以記錄的孩子" description="到首頁新增你照顧的孩子，就能在這裡記錄" />;
     if (summary.error) return <ErrorState message={`今日摘要載入失敗：${summary.error.message}`} onRetry={summary.reload} />;
     const s = summary.data;
     const main = MAIN.map((k) => CATEGORIES.find((c) => c.key === k)).filter(Boolean) as EntryCategory[];

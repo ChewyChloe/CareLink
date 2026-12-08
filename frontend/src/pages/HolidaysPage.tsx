@@ -52,8 +52,8 @@ export function HolidaysPage() {
   }
 
   const body = () => {
-    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能設定假日。" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!isCaregiver) return <EmptyState icon="calendar_month" title="假日由保母設定" description="國定假日照政府行事曆，颱風假照保母所在縣市的公告。" />;
+    if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能設定假日" action={<Button onClick={login}>以 LINE 登入</Button>} />;
+    if (!isCaregiver) return <EmptyState icon="calendar_month" title="假日由保母設定" description="國定假日照政府行事曆，颱風假照保母所在縣市的公告" />;
     if (settings.error) return <ErrorState message={`載入失敗：${settings.error.message}`} onRetry={settings.reload} />;
     if (!settings.data) return <LoadingState label="載入設定" rows={2} />;
     // Plain weekends are left out: named holidays, make-up working Saturdays, closures and the caregiver's own days.
@@ -66,7 +66,7 @@ export function HolidaysPage() {
           <div className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
             <div className="flex-1">
               <h2 id="hd-city" className="text-[24px] leading-8 text-ink font-heavy">你在哪個縣市收托？</h2>
-              <p className="text-[15px] leading-6 text-ink-2 mt-1">颱風停班是各縣市公告的，CareLink 會照你選的縣市算。</p>
+              <p className="text-[15px] leading-6 text-ink-2 mt-1">颱風停班是各縣市公告的，CareLink 會照你選的縣市算</p>
             </div>
             <CareIcon name="calendar" size={84} />
           </div>
@@ -81,17 +81,17 @@ export function HolidaysPage() {
               {settings.data.cities.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          {!settings.data.city && <InlineAlert tone="info">還沒選縣市：國定假日照常算，颱風假要選了縣市才會算進去。</InlineAlert>}
+          {!settings.data.city && <InlineAlert tone="info">還沒選縣市：國定假日照常算，颱風假要選了縣市才會算進去</InlineAlert>}
         </section>
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
         <section aria-labelledby="hd-list" className="flex flex-col gap-3">
           <h2 id="hd-list" className="text-[20px] text-ink font-heavy">接下來的假日</h2>
-          <p className="text-[15px] text-ink-2 -mt-1">照政府行事曆{settings.data.calendarUntil ? `（已更新到 ${settings.data.calendarUntil.slice(0, 4)} 年底）` : ''}，臨時放假和颱風假會自動加進來。哪天不一樣，可以直接改。</p>
+          <p className="text-[15px] text-ink-2 -mt-1">照政府行事曆{settings.data.calendarUntil ? `（已更新到 ${settings.data.calendarUntil.slice(0, 4)} 年底）` : ''}，臨時放假和颱風假會自動加進來。哪天不一樣，可以直接改</p>
           {days.error ? <ErrorState message={`載入失敗：${days.error.message}`} onRetry={days.reload} />
             : !days.data ? <LoadingState label="載入假日" rows={2} />
-            : shown.length === 0 ? <p className="text-[15px] text-ink-2">接下來三個月沒有國定假日。</p>
+            : shown.length === 0 ? <p className="text-[15px] text-ink-2">接下來三個月沒有國定假日</p>
             : (
               <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
                 {shown.map((d, i) => (

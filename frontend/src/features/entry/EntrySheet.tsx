@@ -100,7 +100,7 @@ export const EntrySheet: React.FC<{
             </Row>
           )}
         </div>
-        {submitError && <InlineAlert tone="error" title="還沒儲存">{submitError}。填寫內容已保留，可以直接再按一次儲存。</InlineAlert>}
+        {submitError && <InlineAlert tone="error" title="還沒儲存">{submitError}。填寫內容已保留，可以直接再按一次儲存</InlineAlert>}
       </form>
     </BottomSheet>
   );

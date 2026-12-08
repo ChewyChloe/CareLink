@@ -30,7 +30,7 @@ export function CalendarPage() {
   const body = () => {
     if (ins.childrenLoading) return <LoadingState label="載入孩子資料" rows={3} />;
     if (ins.childrenError) return <ErrorState message={`孩子資料載入失敗：${ins.childrenError.message}`} onRetry={ins.reloadChildren} />;
-    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立或接受照護邀請後，月曆會顯示每天的紀錄。" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有可以查看的孩子" description="建立或接受照護邀請後，月曆會顯示每天的紀錄" />;
     if (!isPreview && cal.error) return <ErrorState message={`月曆資料載入失敗：${cal.error.message}`} onRetry={cal.reload} />;
     const loading = !isPreview && cal.loading;
 
@@ -57,7 +57,7 @@ export function CalendarPage() {
           ) : (
             <MonthGrid month={month} data={monthData} selectedDate={ins.selectedDate} onSelectDay={openDay} />
           )}
-          {!loading && totals.records === 0 && <p className="text-[14px] leading-relaxed text-ink-2">這個月還沒有已確認的紀錄。</p>}
+          {!loading && totals.records === 0 && <p className="text-[14px] leading-relaxed text-ink-2">這個月還沒有已確認的紀錄</p>}
         </section>
       </>
     );
