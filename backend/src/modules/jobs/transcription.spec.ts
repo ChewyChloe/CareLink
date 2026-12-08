@@ -60,7 +60,7 @@ describe('TranscriptionWorker (live PostgreSQL)', () => {
     expect(extract).toMatchObject({ kind: 'EXTRACT', status: 'READY', dedupe_key: `extract:${channel}:${msg.line_message_id}` });
     expect(extract.payload_refs).toMatchObject({ sourceMessageId: msg.id, fromVoice: true });
     expect(JSON.stringify(extract.payload_refs)).not.toContain('喝150');
-    expect(pushed).toEqual([VOICE_REPLIES.heard('11:40喝150，13:10睡著')]);
+    expect(pushed).toEqual([]); // the record card itself answers
     expect((await worker.processJob(job.id)).status).toBe('SKIPPED'); // runs once
   });
 

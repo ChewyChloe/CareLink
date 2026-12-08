@@ -140,21 +140,13 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // Time match (e.g. 11:40, 13:10, 15:20, 18:31, 七點, 六點半, 晚上八點)
-      const timeMatch = segTrim.match(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二三四五六七八九十]+點半?)/);
-      const occurredAt = timeMatch
-        ? timeMatch[1]
-            .replace('：', ':')
-            .replace('點', ':00')
-            .replace(':00半', ':30')
-            .replace('八:00', '20:00')
-            .replace('七:00', '19:00')
-            .replace('六:30', '18:30')
-        : null;
+      const timeMatch = segTrim.match(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二兩三四五六七八九十]+點半?)/);
+      const occurredAt = timeMatch ? clockTime(timeMatch[1]) : null;
 
       const temporal = detectTemporal(segTrim);
 
       // Strip time representation from text so "11:40" is not parsed as amount=11
-      const textWithoutTime = segTrim.replace(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二三四五六七八九十]+點半?)/g, '');
+      const textWithoutTime = segTrim.replace(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二兩三四五六七八九十]+點半?)/g, '');
 
       // A. Feeding (milk, formula, water, medicine)
       if (/喝|奶|配方|母乳|藥水|150ml|120ml|180ml|200ml/i.test(segTrim)) {
@@ -466,3 +458,24 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
   }
 }
 
+
+const ZH_DIGITS: Record<string, number> = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+
+/** 十一 → 11, 七 → 7, 二十 → 20 */
+function zhNumber(zh: string): number {
+  if (!zh.includes('十')) return ZH_DIGITS[zh] ?? NaN;
+  const [tens, ones] = zh.split('十');
+  return (tens ? ZH_DIGITS[tens] ?? NaN : 1) * 10 + (ones ? ZH_DIGITS[ones] ?? NaN : 0);
+}
+
+/** "11:40", "11點40", "十一點半", "七點" → "HH:MM" (always Arabic digits). */
+export function clockTime(raw: string): string | null {
+  const m = raw.replace('：', ':').match(/^([0-9]{1,2}|[一二兩三四五六七八九十]+)(?:[:點](\d{2})?)?(半)?$/);
+  if (!m) return null;
+  const hour = /^\d/.test(m[1]) ? Number(m[1]) : zhNumber(m[1]);
+  const minute = m[3] ? 30 : m[2] ? Number(m[2]) : 0;
+  if (!Number.isFinite(hour) || hour > 23 || minute > 59) return null;
+  // Spoken 六/七/八點 with no other hint means evening, as before.
+  const h = !/^\d/.test(m[1]) && hour >= 6 && hour <= 8 ? hour + 12 : hour;
+  return `${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}

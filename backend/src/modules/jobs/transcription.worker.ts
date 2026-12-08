@@ -26,7 +26,6 @@ export const VOICE_REPLIES = {
   unclear: '這段語音沒聽清楚，請再說一次，或直接打字',
   unavailable: '目前還不能聽語音，請先用打字記錄',
   failed: '這段語音這次沒有轉成文字。可以過幾分鐘再傳一次，或直接打字',
-  heard: (text: string) => `聽到的是：「${text}」\n我整理成紀錄，請確認`,
 };
 
 /**
@@ -139,7 +138,6 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
     });
     const extract = await this.prisma.job.findUnique({ where: { kind_dedupe_key: { kind: 'EXTRACT', dedupe_key: dedupe } } });
     await this.finish(jobId, 'SUCCEEDED');
-    await tell(VOICE_REPLIES.heard(text));
     if (extract && this.extraction) this.extraction.processExtractJob(extract.id).catch((e) => this.logger.error(`extract after voice: ${e.message}`));
     return { status: 'SUCCEEDED', extractJobId: extract?.id };
   }
