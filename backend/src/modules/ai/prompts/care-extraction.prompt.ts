@@ -48,7 +48,7 @@ Only the following event_type values are valid:
 - SLEEP_END: Baby woke up.
 - CHECK_IN: Child arrival at daycare / caregiver.
 - CHECK_OUT: Child departure from daycare / caregiver.
-- PLANNED_PICKUP: Intent or schedule for someone to pick up the child.
+- PLANNED_PICKUP: Intent or schedule for someone to pick up the child, including a parent saying when they will arrive ("今天7點半才到", "會晚一點，大概六點半到"). Pickup clock times are afternoon or evening unless 早上/上午 is said: "7點半" means 19:30.
 - MEAL: Solid food, snack, or meal.
 - NIGHT_STAY: Overnight childcare.
 

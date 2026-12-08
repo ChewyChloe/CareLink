@@ -75,6 +75,7 @@ model Child {
   rate_plan             ChildRatePlan?
   absences              ChildAbsence[]
   bills                 ChildBill[]
+  supply_stocks         SupplyStock[]
 
   @@map("children")
 }
@@ -326,8 +327,8 @@ model CareEventRevision {
   reason                 String?
   created_at             DateTime @default(now()) @db.Timestamptz
 
-  care_event         CareEvent              @relation(fields: [care_event_id], references: [id], onDelete: Cascade)
-  confirmed_user     User                   @relation("RevisionConfirmedBy", fields: [confirmed_by], references: [id])
+  care_event     CareEvent @relation(fields: [care_event_id], references: [id], onDelete: Cascade)
+  confirmed_user User      @relation("RevisionConfirmedBy", fields: [confirmed_by], references: [id])
 
   @@unique([care_event_id, revision_no])
   @@index([occurred_at, care_event_id])
@@ -661,4 +662,23 @@ model ChildBill {
 
   @@unique([child_id, period])
   @@map("child_bills")
+}
+
+/// How many of a supply are at the caregiver's: a count someone made (COUNT), or a delivery
+/// added on top of the last count (ADD). Used to work out when diapers run out.
+model SupplyStock {
+  id          String   @id @default(uuid()) @db.Uuid
+  child_id    String   @db.Uuid
+  item_name   String // 尿布
+  kind        String // COUNT, ADD
+  count       Int
+  recorded_at DateTime @db.Timestamptz
+  recorded_by String?  @db.Uuid
+  source      String // APP, LINE, RECEIVED
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@index([child_id, item_name, recorded_at])
+  @@map("supply_stocks")
 }

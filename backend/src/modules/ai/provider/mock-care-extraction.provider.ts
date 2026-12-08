@@ -230,12 +230,15 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // D. Check out / Pickup
-      if (/接走|接|回家/i.test(segTrim)) {
-        const isPlanned = temporal === 'PLANNED' || temporal === 'UNCERTAIN';
+      if (/接走|接|回家|才到|會到/i.test(segTrim)) {
+        // "7點半才到": the parent saying when they will come is a planned pickup.
+        const arriving = /才到|會到/.test(segTrim);
+        const status = arriving && temporal === 'ACTUAL' ? 'PLANNED' : temporal;
+        const isPlanned = status === 'PLANNED' || status === 'UNCERTAIN';
         const eventType: AllowedEventType = isPlanned ? 'PLANNED_PICKUP' : 'CHECK_OUT';
         const personMatch = segTrim.match(/(阿嬤|爸爸|媽媽|阿公|姑姑|叔叔|保母)/);
         const missing: string[] = [];
-        if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
+        if (!occurredAt && status === 'ACTUAL') missing.push('occurred_at');
         if (!childForSeg && input.availableChildrenTokens.length > 1) {
           missing.push('child');
           requiresUserInput = true;
@@ -249,7 +252,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
           },
           missing_fields: missing,
           source_span: segTrim,
-          temporal_status: temporal,
+          temporal_status: status,
           child_ref: childForSeg,
         });
         continue;

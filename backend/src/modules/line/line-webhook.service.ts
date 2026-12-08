@@ -1,5 +1,8 @@
 import { liffIdFromEnv } from '../../common/liff';
 import { ArrangementsService } from '../arrangements/arrangements.service';
+import { PickupService } from '../pickup/pickup.service';
+import { pickupDoneCard } from '../pickup/pickup-check';
+import { appOrigin } from '../../common/liff';
 import { Injectable, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -57,6 +60,7 @@ export class LineWebhookService {
     @Optional() @Inject(forwardRef(() => ExtractionWorker)) private readonly extractionWorker?: ExtractionWorker,
     @Optional() private readonly supplyReminderService?: SupplyReminderService,
     @Optional() private readonly arrangements?: ArrangementsService,
+    @Optional() private readonly pickups?: PickupService,
   ) {}
 
   /**
@@ -425,6 +429,47 @@ export class LineWebhookService {
   }
 
   /**
+   * The caregiver's answers to "接走了嗎？": 已接走 records the 離開 and asks about cash; 還沒 asks
+   * again later; 已收現金 marks the 延托 as paid on the bill.
+   */
+  private async answerPickup(event: LineWebhookEvent, receiptId: string, userId: string, action: string, params: URLSearchParams): Promise<WebhookProcessResult> {
+    const done = (status: any, error?: string): WebhookProcessResult => ({ eventId: event.webhookEventId, eventType: 'postback', status, receiptId, ...(error ? { error } : {}) });
+    const say = async (text: string) => {
+      if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, text).catch(() => undefined);
+    };
+    if (!this.pickups) return done('postback_received');
+    try {
+      if (action === 'pickup_monthly') {
+        await say('好，這筆延托月底帳單一起算。');
+        return done('confirmed');
+      }
+      if (action === 'pickup_later') {
+        const r = await this.pickups.askLater(userId, params.get('event') || '', Number(params.get('round')) || 1);
+        await say(`好，${r.minutes} 分鐘後再問一次。${r.child}接走時也可以直接按「已接走」。`);
+        return done('confirmed');
+      }
+      if (action === 'pickup_cash') {
+        const r = await this.pickups.paidInCash(userId, params.get('child') || '', params.get('period') || '', params.get('key') || '');
+        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托收了現金，月底帳單不會再算一次。`);
+        return done('confirmed');
+      }
+      const r = await this.pickups.pickedUp(userId, params.get('event') || '');
+      const liffId = liffIdFromEnv();
+      const origin = appOrigin();
+      const appUrl = liffId ? `https://liff.line.me/${liffId}/timeline?child_id=${r.childId}&date=${r.date}` : null;
+      const { alt, flex } = pickupDoneCard({
+        child: r.child, time: r.time, overtime: r.overtime, month: Number(r.date.slice(5, 7)), cash: r.cash, appUrl, assetBase: origin,
+      });
+      if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyFlexMessage(event.replyToken, alt, flex).catch(() => undefined);
+      return done('confirmed');
+    } catch (err: any) {
+      const status = err?.status;
+      await say(status === 403 ? '只有保母可以回覆接送喔' : status === 404 ? String(err.message) : '現在沒辦法記下，請打開 CareLink 再試一次');
+      return done('postback_failed', err?.message);
+    }
+  }
+
+  /**
    * Handles postback events (e.g. from LINE Flex confirmation cards).
    * Validates user identity and delegates to DraftService for atomic confirmation/cancellation.
    */
@@ -447,6 +492,10 @@ export class LineWebhookService {
       'cancel_supply_draft',
       'quick_record',
       'arrangement_reply',
+      'pickup_done',
+      'pickup_later',
+      'pickup_cash',
+      'pickup_monthly',
     ];
     if (!action || !knownActions.includes(action)) {
       return {
@@ -511,6 +560,7 @@ export class LineWebhookService {
     }
 
     if (action === 'arrangement_reply') return this.answerArrangement(event, receiptId, user.id, params);
+    if (action.startsWith('pickup_')) return this.answerPickup(event, receiptId, user.id, action, params);
 
     if (action === 'confirm_supply_draft') {
       const supplyDraftId = params.get('id');

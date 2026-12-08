@@ -7,6 +7,8 @@ import { taipeiDate, taipeiTime } from '../daily-summary/day-digest';
 import { publicAssetBase } from './daily-summary.worker';
 import { Audience, noticeTargets, pushToTargets } from '../notifications/notice-delivery';
 import { CalendarService } from '../calendar/calendar.service';
+import { PickupService } from '../pickup/pickup.service';
+import { pickupAskCard } from '../pickup/pickup-check';
 
 export const CARE_REMINDER_KIND = 'CARE_REMINDER';
 /** Minutes past the agreed pickup time before the parents are reminded. */
@@ -18,7 +20,7 @@ export const EVE_FROM = '20:00';
 const MAX_ATTEMPTS = 4;
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
-type ReminderType = 'LATE_PICKUP' | 'HOLIDAY_EVE';
+type ReminderType = 'LATE_PICKUP' | 'HOLIDAY_EVE' | 'PICKUP_CHECK';
 const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 const dateOf = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => dateOf(new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5));
@@ -32,6 +34,8 @@ const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
  * - HOLIDAY_EVE: the evening before a 臨托 on a day off: weekends, national holidays, a typhoon
  *   closure in the caregiver's city, or a day the caregiver marked. Goes to both sides.
  * Both go to the child's LINE group when it has one.
+ * - PICKUP_CHECK: the parents said they would come later than the regular day ends ("7 點半才到").
+ *   At that time the caregiver alone is asked, privately, whether the child has gone.
  */
 @Injectable()
 export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
@@ -43,6 +47,7 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly calendar: CalendarService,
     @Optional() private readonly line?: LineMessagingService,
+    @Optional() private readonly pickups?: PickupService,
   ) {}
 
   onModuleInit() {
@@ -80,6 +85,9 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
         if (await this.calendar.isHoliday(await this.calendar.caregiverOf(a.child_id), tomorrow)) data.push(this.job('HOLIDAY_EVE', a.id));
       }
     }
+    for (const p of (await this.pickups?.dueNow(now)) || []) {
+      data.push({ kind: CARE_REMINDER_KIND, dedupe_key: `PICKUP_CHECK:${p.eventId}:1`, status: 'READY', attempts: 0, payload_refs: { type: 'PICKUP_CHECK', eventId: p.eventId, round: 1 } });
+    }
     if (!data.length) return 0;
     return (await this.prisma.job.createMany({ data, skipDuplicates: true })).count;
   }
@@ -104,7 +112,8 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
-    const refs = (job.payload_refs || {}) as { type?: ReminderType; arrangementId?: string; sent?: string[] };
+    const refs = (job.payload_refs || {}) as { type?: ReminderType; arrangementId?: string; eventId?: string; round?: number; sent?: string[] };
+    if (refs.type === 'PICKUP_CHECK') return this.askCaregiver(jobId, job.attempts, refs, now);
     const a = refs.arrangementId ? await this.prisma.careArrangement.findUnique({
       where: { id: refs.arrangementId }, include: { child: { select: { display_alias: true } } },
     }) : null;
@@ -154,6 +163,30 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       },
     });
     return { status, ...(failed ? { reason: 'LINE_PUSH_FAILED' } : {}), sentTo };
+  }
+
+  /** Asks the caregiver, privately, whether the child has gone; their answer comes back as a postback. */
+  private async askCaregiver(jobId: string, attempts: number, refs: { eventId?: string; round?: number; sent?: string[] }, now: Date) {
+    if (!this.pickups || !refs.eventId) return this.finish(jobId, 'DEAD', 'PICKUP_SERVICE_UNAVAILABLE');
+    const p = await this.pickups.planned(refs.eventId);
+    if (!p || p.overtime <= 0) return this.finish(jobId, 'SUCCEEDED', 'no longer a late pickup');
+    if (p.date !== taipeiDate(now)) return this.finish(jobId, 'SUCCEEDED', 'not today');
+    if (await this.pickups.checkedOutSince(p.childId, new Date(p.at.getTime() - 2 * 3600_000))) return this.finish(jobId, 'SUCCEEDED', 'picked up');
+    if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
+    const round = refs.round || 1;
+    const { alt, flex } = pickupAskCard({ eventId: p.eventId, child: p.child, pickup: p.time, scheduleEnd: p.scheduleEnd, overtime: p.overtime, round, assetBase: publicAssetBase() });
+    const sent = new Set(refs.sent || []);
+    const targets = await noticeTargets(this.prisma, p.childId, { audience: 'CAREGIVERS', preferGroup: false, now });
+    const failed = await pushToTargets(this.line, targets, alt, flex, sent, `PICKUP_CHECK:${p.eventId}:${round}`);
+    const status = !failed ? 'SUCCEEDED' : attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
+    await this.prisma.job.update({
+      where: { id: jobId },
+      data: {
+        status, lease_until: null, last_error_code: failed ? 'LINE_PUSH_FAILED' : null, payload_refs: { type: 'PICKUP_CHECK', eventId: p.eventId, round, sent: [...sent] },
+        ...(status === 'RETRY' ? { next_run_at: new Date(Date.now() + 2 ** attempts * 10_000) } : {}),
+      },
+    });
+    return { status, ...(failed ? { reason: 'LINE_PUSH_FAILED' } : {}), sentTo: [...sent] };
   }
 
   /** Whether a 離開 record (not taken back) exists for that Taipei day. */

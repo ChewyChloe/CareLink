@@ -1,6 +1,7 @@
 import { Injectable, Logger, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StaticCommerceProvider } from './commerce/static-commerce.provider';
+import { piecesIn } from './supply-forecast';
 
 export interface CreateReminderInput {
   item_name: string;
@@ -10,6 +11,10 @@ export interface CreateReminderInput {
   due_at: string; // ISO 8601
   guardian_user_id?: string;
   draft_id?: string;
+  /** When the parent hears about it; default the due time. */
+  notify_at?: Date;
+  /** Made by the diaper forecast: its 剩幾片 is an estimate, not a count. */
+  auto?: boolean;
 }
 
 export interface CreateSupplyDraftInput {
@@ -149,9 +154,15 @@ export class SupplyReminderService {
           },
           status: 'READY',
           attempts: 0,
-          next_run_at: dueAt,
+          next_run_at: input.notify_at || dueAt,
         },
       });
+
+      // "剩 20 片" said by someone is a count of the diapers at the caregiver's.
+      const pieces = input.item_name === '尿布' && !input.auto ? piecesIn(input.remaining_quantity) : null;
+      if (pieces !== null) {
+        await tx.supplyStock.create({ data: { child_id: childId, item_name: '尿布', kind: 'COUNT', count: pieces, recorded_at: new Date(), recorded_by: caregiverId, source: input.draft_id ? 'LINE' : 'APP' } });
+      }
 
       this.logger.log(
         `Supply reminder created: task=${supplyTask.id.slice(0, 8)}, job=${job.id.slice(0, 8)}, item=${input.item_name}, due=${dueAt.toISOString()}`,
@@ -523,13 +534,19 @@ export class SupplyReminderService {
       throw new BadRequestException(`Cannot confirm receipt: current status is ${task.status}`);
     }
 
-    return this.prisma.supplyTask.update({
+    const received = await this.prisma.supplyTask.update({
       where: { id: supplyTaskId },
       data: {
         status: 'RECEIVED',
         received_at: new Date(),
       },
     });
+    // A delivery of "60片" adds to the diapers at the caregiver's.
+    const pieces = task.item_name === '尿布' ? piecesIn(task.quantity) : null;
+    if (pieces !== null) {
+      await this.prisma.supplyStock.create({ data: { child_id: task.relationship.child_id, item_name: '尿布', kind: 'ADD', count: pieces, recorded_at: received.received_at!, recorded_by: caregiverId, source: 'RECEIVED' } });
+    }
+    return received;
   }
 
   /**

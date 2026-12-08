@@ -121,6 +121,7 @@ function makeMockPrisma(overrides: any = {}) {
         job: {
           create: jest.fn().mockResolvedValue({ id: 'job-1' }),
         },
+        supplyStock: { create: jest.fn().mockResolvedValue({}) },
       });
     }),
   };

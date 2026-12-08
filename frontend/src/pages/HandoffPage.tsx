@@ -9,6 +9,7 @@ import { DraftCard } from '../features/handoff/DraftCard';
 import { DoneRow, TaskCard } from '../features/handoff/TaskCard';
 import { CreateReminderSheet, NewReminder } from '../features/handoff/CreateReminderSheet';
 import { RecommendationSheet } from '../features/handoff/RecommendationSheet';
+import { DiaperStock } from '../features/handoff/DiaperStock';
 import { SupplyReminder, itemTitle } from '../features/handoff/types';
 
 interface Grant { id?: string; childId: string; childAlias?: string; role?: string }
@@ -142,6 +143,8 @@ export function HandoffPage() {
         )}
 
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
+
+        <DiaperStock childId={childId} />
 
         {isCaregiver && draftSection}
 

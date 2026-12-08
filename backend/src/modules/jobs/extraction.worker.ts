@@ -20,6 +20,22 @@ export interface JobProcessingResult {
 
 /** The answer to a message from someone with no child in CareLink yet. */
 /** Sent when a message could not be turned into records even after retrying. */
+/**
+ * "今天 7 點半才到" sent in the afternoon means 19:30: a pickup said as 1–11 o'clock that would
+ * already be over when the message came is the evening. Morning pickups said ahead stay as they are.
+ */
+export function eveningPickup(iso: string | null | undefined, sentAt: Date): any {
+  if (!iso) return iso;
+  const at = new Date(iso);
+  if (isNaN(at.getTime())) return iso;
+  const hour = new Date(at.getTime() + 8 * 3600_000).getUTCHours();
+  if (hour >= 1 && hour <= 11 && at.getTime() < sentAt.getTime()) {
+    const later = new Date(at.getTime() + 12 * 3600_000);
+    if (later.getTime() > sentAt.getTime()) return later.toISOString();
+  }
+  return iso;
+}
+
 export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記。';
 export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄。';
 @Injectable()
@@ -330,7 +346,8 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
 
         // 10. Normalize candidate items to standard ISO 8601 UTC timestamps & consistent amount payloads
         const normalizedItems = groupEvents.map((ev, index) => {
-          const itemOccurredAt = this.resolveOccurredAtToIso(ev.occurred_at, sourceMessage.received_at) || ev.occurred_at;
+          let itemOccurredAt = this.resolveOccurredAtToIso(ev.occurred_at, sourceMessage.received_at) || ev.occurred_at;
+          if (ev.event_type === 'PLANNED_PICKUP') itemOccurredAt = eveningPickup(itemOccurredAt, sourceMessage.received_at);
           const payload = { ...(ev.payload || {}) };
           const amountVal = payload.amount !== undefined ? payload.amount : payload.amount_ml;
           if (ev.event_type === 'FEED' && amountVal !== undefined && ['ml', 'cc'].includes(String(payload.amount_unit).toLowerCase())) {
