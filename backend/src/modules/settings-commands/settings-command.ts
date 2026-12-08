@@ -5,8 +5,8 @@
  */
 
 const DIGITS: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-const tidy = (s: string) => s.replace(/[\u3000\s]+/g, ' ').replace(/[！!。～~]+$/g, '').trim();
-const taipei = (d: Date) => new Date(d.getTime() + 8 * 3600_000);
+export const tidy = (s: string) => s.replace(/[\u3000\s]+/g, ' ').replace(/[！!。～~]+$/g, '').trim();
+export const taipei = (d: Date) => new Date(d.getTime() + 8 * 3600_000);
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const validDate = (y: number, m: number, d: number) => {
   const t = new Date(Date.UTC(y, m - 1, d));
@@ -80,7 +80,7 @@ export interface DaysOffCommand {
   isHoliday: boolean | null;
 }
 
-function dateWord(raw: string, now: Date): { y: number; m: number; d: number } | null {
+export function dateWord(raw: string, now: Date): { y: number; m: number; d: number } | null {
   const today = taipei(now);
   const base = { y: today.getUTCFullYear(), m: today.getUTCMonth() + 1, d: today.getUTCDate() };
   const shift = (days: number) => {
@@ -102,7 +102,7 @@ function dateWord(raw: string, now: Date): { y: number; m: number; d: number } |
   return validDate(y, mo, d) ? { y, m: mo, d } : null;
 }
 
-const DATE = String.raw`(?:\d{4}\s*[/\-.年]\s*)?(?:\d{1,2}|[一二三四五六七八九十]+)\s*[/\-.月]\s*(?:\d{1,2}|[一二三四五六七八九十]+)\s*[日號]?|今天|明天|後天`;
+export const DATE = String.raw`(?:\d{4}\s*[/\-.年]\s*)?(?:\d{1,2}|[一二三四五六七八九十]+)\s*[/\-.月]\s*(?:\d{1,2}|[一二三四五六七八九十]+)\s*[日號]?|今天|明天|後天`;
 
 /**
  * 「12/24 休假」「12/24-12/26 休」「12月24日 放假」「明天休息」「12/24 照常上班」「取消 12/24 休假」.
@@ -192,7 +192,7 @@ export function noticeLabels(types: string[]): string[] {
 // ------------------------------------------------------------------ 收費方式
 
 /** One price or time in the rate plan, with a short key that fits in a LINE button. */
-export interface RateField { key: string; label: string; kind: 'money' | 'time' | 'minutes' | 'weekdays' }
+export interface RateField { key: string; label: string; kind: 'money' | 'time' | 'minutes' | 'weekdays' | 'day' | 'ratio' | 'bonus' | 'template' }
 
 export const RATE_FIELDS: Record<string, RateField> = {
   ma: { key: 'ma', label: '月費', kind: 'money' },
@@ -211,6 +211,12 @@ export const RATE_FIELDS: Record<string, RateField> = {
   mpd: { key: 'mpd', label: '副食費每天', kind: 'money' },
   mm: { key: 'mm', label: '副食費每月', kind: 'money' },
   um: { key: 'um', label: '計費單位', kind: 'minutes' },
+  mx: { key: 'mx', label: '夜托隔天早上另計到', kind: 'time' },
+  sf: { key: 'sf', label: '病假退費從第幾天', kind: 'day' },
+  sr: { key: 'sr', label: '病假退費比例', kind: 'ratio' },
+  sd: { key: 'sd', label: '病假每日費用', kind: 'money' },
+  fb: { key: 'fb', label: '禮金', kind: 'bonus' },
+  tp: { key: 'tp', label: '換成範本', kind: 'template' },
 };
 
 export type RateChanges = Record<string, string>;
@@ -231,9 +237,27 @@ const WEEKDAY: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5
  */
 export function parseRatePlanChange(text: string): RateChanges | null {
   const t = tidy(text).replace(/元|塊|NT\$?|\$/gi, '').replace(/(\d),(\d{3})/g, '$1$2');
-  const hasWord = /月費|月薪|延托|臨托|夜托|副食費|伙食費|餐費|收費|計費|日托|托育時間/.test(t);
-  if (!hasWord) return null;
+  const hasWord = /月費|月薪|延托|臨托|夜托|副食費|伙食費|餐費|收費|計費|日托|托育時間|病假|禮金|範本/.test(t);
+  // 「12月帳單加 端午禮金 2000」 is this month's bill; 「今天延托收了現金」 is cash on the day.
+  if (!hasWord || /帳單|現金/.test(t)) return null;
   const out: RateChanges = {};
+  // 「改用舊寶寶範本」: every price from the template.
+  const tpl = /(?:改用|換成|用|套用)\s*(新|舊)寶寶\s*(?:的)?\s*(?:範本|收費|價錢)/.exec(t);
+  if (tpl) out.tp = tpl[1] === '新' ? 'NEW_BABY' : 'OLD_BABY';
+  // 「病假第 4 天起退一半」「病假每天 600」.
+  const sickFrom = /病假\s*第?\s*(\d{1,2}|[一二三四五六七八九十]+)\s*天\s*(?:起|開始|以後)/.exec(t);
+  const from = sickFrom ? smallNumber(sickFrom[1]) : null;
+  if (from && from >= 1 && from <= 30) out.sf = String(from);
+  const ratio = /病假[^，,。]*?退\s*(一半|半薪|半價|全額|全部|(\d{1,3})\s*[%％]|([一二三四五六七八九十])\s*成)/.exec(t);
+  if (ratio) out.sr = /一半|半/.test(ratio[1]) ? '0.5' : /全/.test(ratio[1]) ? '1' : ratio[2] ? String(Number(ratio[2]) / 100) : String((smallNumber(ratio[3]) || 0) / 10);
+  const sickFee = /病假\s*(?:每天|一天|每日|日)\s*(?:費用|的費用|算|退)?\s*(\d{3,6})/.exec(t);
+  if (sickFee) out.sd = sickFee[1];
+  // 「端午禮金 2000」「佳節禮金 3000」.
+  const bonus = /([\u4e00-\u9fff]{0,6}?禮金)\s*(\d{3,6})/.exec(t);
+  if (bonus) out.fb = `${bonus[1] === '禮金' ? '佳節禮金' : bonus[1]}~${bonus[2]}`;
+  // 「夜托隔天 8 點前另計」.
+  const morning = /夜托[^，,。]*?(?:隔天|早上)[^，,。]*?(\d{1,2})\s*[:：點](\d{1,2})?\s*(?:前|以前|之前)?[^，,。]*?(?:另計|另外算|加收)/.exec(t);
+  if (morning) { const v = timeOf(morning[1], morning[2]); if (v) out.mx = v; }
   // 「臨托平日每小時 196，一天 1300」: a clause without its own subject is about the one before.
   let subject = '';
   for (const said of t.split(/[，,。；;\n]+/).map((c) => c.trim()).filter(Boolean)) {
@@ -303,6 +327,10 @@ export function rateValueText(key: string, value: string): string {
   if (!f) return value;
   if (f.kind === 'money') return `${Number(value).toLocaleString('en-US')} 元`;
   if (f.kind === 'minutes') return `${value} 分鐘`;
+  if (f.kind === 'day') return `第 ${value} 天起`;
+  if (f.kind === 'ratio') return Number(value) === 0.5 ? '一半' : Number(value) === 1 ? '全額' : `${Math.round(Number(value) * 100)}%`;
+  if (f.kind === 'bonus') { const [label, amount] = value.split('~'); return `${label} ${Number(amount).toLocaleString('en-US')} 元`; }
+  if (f.kind === 'template') return value === 'OLD_BABY' ? '舊寶寶範本（全部價錢）' : '新寶寶範本（全部價錢）';
   if (f.kind === 'weekdays') {
     const d = value.split('').map(Number);
     return d.length > 1 ? `週${WD_NAME[d[0]]}到週${WD_NAME[d[d.length - 1]]}` : `週${WD_NAME[d[0]]}`;
@@ -332,6 +360,18 @@ export function applyRateChanges<P extends Record<string, any>>(plan: P, c: Rate
       case 'mpd': p.meals = { mode: 'PER_DAY', weekday: num(v), holiday: p.meals?.mode === 'PER_DAY' ? p.meals.holiday : num(v) }; break;
       case 'mm': p.meals = { mode: 'MONTHLY', amount: num(v) }; break;
       case 'um': p.unit_minutes = num(v); break;
+      case 'mx': p.night.morning_extra_until = v; break;
+      case 'sf': p.sick_leave.refund_from_day = num(v); break;
+      case 'sr': p.sick_leave.refund_ratio = num(v); break;
+      case 'sd': p.sick_leave.daily_fee = num(v); break;
+      case 'fb': {
+        const [label, amount] = v.split('~');
+        const list = Array.isArray(p.festival_bonuses) ? p.festival_bonuses : [];
+        const i = list.findIndex((b: any) => b.label === label);
+        if (i >= 0) list[i] = { label, amount: num(amount) }; else list.push({ label, amount: num(amount) });
+        p.festival_bonuses = list;
+        break;
+      }
     }
   }
   return p;
@@ -358,6 +398,11 @@ export function currentRateValue(plan: any, key: string): string | null {
       case 'mpd': return plan.meals?.mode === 'PER_DAY' ? plan.meals.weekday : null;
       case 'mm': return plan.meals?.mode === 'MONTHLY' ? plan.meals.amount : null;
       case 'um': return plan.unit_minutes;
+      case 'mx': return plan.night?.morning_extra_until;
+      case 'sf': return plan.sick_leave?.refund_from_day;
+      case 'sr': return plan.sick_leave?.refund_ratio;
+      case 'sd': return plan.sick_leave?.daily_fee;
+      case 'tp': return null;
     }
     return null;
   })();

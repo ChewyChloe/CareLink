@@ -4,6 +4,7 @@ import { ChildrenService } from '../relationships/children.service';
 import { InvitationsService } from '../relationships/invitations.service';
 import { CalendarService } from '../calendar/calendar.service';
 import { BillsService } from '../bills/bills.service';
+import { LineActionsService } from './line-actions.service';
 import { RATE_PLAN_TEMPLATES, RatePlan } from '../billing/rate-plan';
 import { appOrigin, liffIdFromEnv } from '../../common/liff';
 import { parseArrangementAsk } from '../arrangements/arrangement-ask';
@@ -24,7 +25,7 @@ export interface SettingsCommandInput {
 }
 
 /** What to send back: a line of text, a card, or both (the card first). */
-export interface SettingsReply { text?: string; flex?: { alt: string; contents: any } }
+export interface SettingsReply { text?: string; flex?: { alt: string; contents: any }; push?: Array<{ to: string; text?: string; alt?: string; flex?: any }> }
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}（${WEEK[new Date(`${iso}T00:00:00Z`).getUTCDay()]}）`;
@@ -55,6 +56,7 @@ export class SettingsCommandService {
     @Optional() private readonly invitations?: InvitationsService,
     @Optional() private readonly calendar?: CalendarService,
     @Optional() private readonly bills?: BillsService,
+    @Optional() private readonly actions?: LineActionsService,
   ) {}
 
   async handle(i: SettingsCommandInput): Promise<SettingsReply | null> {
@@ -73,7 +75,7 @@ export class SettingsCommandService {
 
     const rate = isPriceMessage(i.text, i.now) ? parseRatePlanChange(i.text) : null;
     if (rate && this.bills) return this.rateCard(i, rate);
-    return null;
+    return this.actions ? this.actions.handle(i) : null;
   }
 
   private pick(i: SettingsCommandInput, named?: string | null) {
@@ -170,6 +172,7 @@ export class SettingsCommandService {
       [
         cardHeader(base, { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的收費方式`, title: '要這樣改嗎？' }),
         { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', contents: rows },
+        ...(changes.tp ? [text('換範本會把全部價錢換成範本的，之前改過的會不見', { size: 'xs', color: C.alert })] : []),
         text(plan ? '改了之後，家長會再核對一次' : '還沒有收費方式，會從新寶寶範本開始，其他的可以到 App 調整', { size: 'xs', color: C.ink2 }),
       ],
       [
@@ -219,8 +222,10 @@ export class SettingsCommandService {
     if (!Object.keys(changes).length) return '看不懂要改什麼，請再傳一次';
     try {
       const current = await this.bills.getPlan(userId, childId);
-      const template = (current.template as keyof typeof RATE_PLAN_TEMPLATES) || 'NEW_BABY';
-      const plan = applyRateChanges((current.plan || RATE_PLAN_TEMPLATES[template]) as RatePlan, changes);
+      // 「改用舊寶寶範本」 starts again from that template; the other changes go on top of it.
+      const swap = changes.tp === 'NEW_BABY' || changes.tp === 'OLD_BABY' ? changes.tp : null;
+      const template = (swap || (current.template as keyof typeof RATE_PLAN_TEMPLATES) || 'NEW_BABY') as keyof typeof RATE_PLAN_TEMPLATES;
+      const plan = applyRateChanges((swap ? RATE_PLAN_TEMPLATES[template] : current.plan || RATE_PLAN_TEMPLATES[template]) as RatePlan, changes);
       await this.bills.savePlan(userId, childId, template, plan);
       const said = Object.entries(changes).map(([k, v]) => `${RATE_FIELDS[k].label} ${rateValueText(k, v)}`).join('、');
       return `已改好：${said}\n家長要在 App 裡再核對一次`;

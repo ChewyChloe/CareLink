@@ -1,4 +1,5 @@
 import { SettingsCommandService } from '../settings-commands/settings-command.service';
+import { LINE_PHOTO_KIND, LineActionsService } from '../settings-commands/line-actions.service';
 import { alreadyRecordedText } from '../care/duplicate-check';
 import { liffIdFromEnv } from '../../common/liff';
 import { ArrangementsService } from '../arrangements/arrangements.service';
@@ -39,7 +40,8 @@ export interface WebhookProcessResult {
     | 'group_left'
     | 'group_linked'
     | 'group_link_refused'
-    | 'group_not_linked';
+    | 'group_not_linked'
+    | 'photo_held';
   receiptId?: string;
   sourceMessageId?: string;
   jobId?: string;
@@ -64,6 +66,7 @@ export class LineWebhookService {
     @Optional() private readonly arrangements?: ArrangementsService,
     @Optional() private readonly pickups?: PickupService,
     @Optional() private readonly settingsCommands?: SettingsCommandService,
+    @Optional() private readonly lineActions?: LineActionsService,
   ) {}
 
   /**
@@ -82,6 +85,12 @@ export class LineWebhookService {
         await this.lineMessagingService.replyTextMessage(event.replyToken, result.replyText).catch((err) => {
           this.logger.warn(`reply failed for ${event.webhookEventId}: ${err.message}`);
         });
+      }
+
+      if ((result as any).photoFor && result.jobId && event.replyToken && this.lineActions && this.lineMessagingService) {
+        const card = await this.lineActions.photoCard((result as any).photoFor, result.jobId).catch(() => null);
+        if (card?.flex) await this.lineMessagingService.replyFlexMessage(event.replyToken, card.flex.alt, card.flex.contents).catch(() => undefined);
+        else if (card?.text) await this.lineMessagingService.replyTextMessage(event.replyToken, card.text).catch(() => undefined);
       }
 
       if (result.status === 'created' && result.jobId && this.extractionWorker) {
@@ -173,6 +182,26 @@ export class LineWebhookService {
     channelId: string,
     receiptId: string,
   ): Promise<WebhookProcessResult> {
+    // A photo in a private chat: kept as a reference only, until the sender picks its record.
+    if (event.message?.type === 'image' && event.message?.id && event.source?.type === 'user' && event.source.userId) {
+      const author = await tx.user.findUnique({
+        where: { line_provider_id_line_sub: { line_provider_id: this.configService.get<string>('LINE_PROVIDER_ID') || 'default_provider', line_sub: event.source.userId } },
+        select: { id: true },
+      });
+      if (!author) return { eventId: event.webhookEventId, eventType: 'message', status: 'unsupported_event', receiptId };
+      const set = (event.message as any).imageSet as { id?: string; index?: number; total?: number } | undefined;
+      const job = await tx.job.upsert({
+        where: { kind_dedupe_key: { kind: LINE_PHOTO_KIND, dedupe_key: `photo:${set?.id || event.message.id}:${event.message.id}` } },
+        create: {
+          kind: LINE_PHOTO_KIND, dedupe_key: `photo:${set?.id || event.message.id}:${event.message.id}`, status: 'HELD', attempts: 0,
+          payload_refs: { userId: author.id, lineMessageId: event.message.id, ...(set?.id ? { setId: set.id } : {}) },
+        },
+        update: {},
+      });
+      // Several photos at once: one question, on the first.
+      const ask = !set?.id || (set.index || 1) === 1;
+      return { eventId: event.webhookEventId, eventType: 'message', status: 'photo_held', receiptId, jobId: job.id, ...(ask ? { photoFor: author.id } : {}) } as any;
+    }
     const isAudio = event.message?.type === 'audio' && Boolean(event.message?.id);
     if (!isAudio && (event.message?.type !== 'text' || !event.message?.text)) {
       return {
@@ -563,6 +592,11 @@ export class LineWebhookService {
     }
 
     if (action === 'arrangement_reply') return this.answerArrangement(event, receiptId, user.id, params);
+    if (action.startsWith('la_')) {
+      const reply = this.lineActions ? await this.lineActions.postback(user.id, params) : '現在沒辦法做，請打開 CareLink 再試一次';
+      if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, reply).catch(() => undefined);
+      return { eventId: event.webhookEventId, eventType: 'postback', status: 'confirmed', receiptId } as any;
+    }
     if (action === 'rate_plan' || action === 'rate_plan_cancel') {
       const reply = action === 'rate_plan_cancel' ? '好，收費方式沒有改'
         : this.settingsCommands ? await this.settingsCommands.confirmRatePlan(user.id, params.get('c') || '', params.get('k') || '') : '現在沒辦法改，請打開 CareLink 再試一次';

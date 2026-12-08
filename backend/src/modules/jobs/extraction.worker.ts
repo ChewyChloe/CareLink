@@ -249,7 +249,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         ? new Set((await this.prisma.lineGroupChild.findMany({ where: { group_id: groupId }, select: { child_id: true } })).map((c) => c.child_id))
         : null;
       authorizedChildren = grants
-        .filter((g) => g.child && (!groupChildren || groupChildren.has(g.child.id)))
+        .filter((g) => g.child && !g.child.archived_at && (!groupChildren || groupChildren.has(g.child.id)))
         .map((g) => ({ id: g.child.id, displayAlias: g.child.display_alias }));
 
       // Resolve care relationship if present
@@ -277,6 +277,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         } else if (settings.text) {
           const sent = refs?.replyToken ? await line.replyTextMessage(refs.replyToken, settings.text).catch(() => false) : false;
           if (!sent && to) await line.pushTextMessage(to, settings.text, job.id).catch(() => false);
+        }
+        // Someone else to tell, e.g. the caregiver when a parent says the child stays home.
+        for (const p of settings.push || []) {
+          if (p.flex) await line.pushFlexMessage(p.to, p.alt || '', p.flex).catch(() => false);
+          else if (p.text) await line.pushTextMessage(p.to, p.text).catch(() => false);
         }
         await this.prisma.job.update({ where: { id: job.id }, data: { status: 'SUCCEEDED', lease_until: null } });
         return { jobId, status: 'SUCCEEDED' };
