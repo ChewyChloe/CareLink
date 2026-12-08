@@ -157,7 +157,7 @@ describe('收費方式', () => {
     renderPage(<RatePlanPage />, { path: '/billing/plan', user: caregiver });
     await settleAll();
     expect(screen.getByLabelText('延托每小時')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: '只有臨托・假日・夜托' }));
+    fireEvent.click(screen.getByRole('radio', { name: '臨托・假日・夜托' }));
     expect(screen.queryByLabelText('延托每小時')).toBeNull();
     expect(screen.queryByLabelText('一天的費用')).toBeNull();
     expect(text()).toMatch(/沒有月費，每次來才算/);

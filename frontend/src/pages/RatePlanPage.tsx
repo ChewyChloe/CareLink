@@ -133,7 +133,7 @@ export function RatePlanPage() {
         <Section title="這個孩子怎麼來">
           <ChoiceChips label="這個孩子怎麼來" columns={2} value={plan.monthly.amount !== null ? 'DAILY' : 'ONLY'}
             onChange={(v) => edit((p) => { p.monthly.amount = v === 'DAILY' ? 19000 : null; })}
-            options={[{ value: 'DAILY', label: '平日日托' }, { value: 'ONLY', label: '只有臨托・假日・夜托' }]} />
+            options={[{ value: 'DAILY', label: '平日日托' }, { value: 'ONLY', label: '臨托・假日・夜托' }]} />
           <p className="text-[14px] text-ink-2">{plan.monthly.amount !== null
             ? '每月收月費，固定的日子來；晚接算延托，其他時間算臨托或夜托'
             : '沒有月費，每次來才算：平日算平日臨托，假日算假日臨托，過夜算夜托'}</p>
