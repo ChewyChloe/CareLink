@@ -75,6 +75,9 @@ export function toFilledEntries(events: ExtractedCareEvent[], now: Date): Filled
       case 'PLANNED_PICKUP':
         payload = { ...(p.pickup_person ? { person: String(p.pickup_person) } : {}), ...(at ? { pickup_time: taipeiHm(at) } : {}) };
         break;
+      case 'BOWEL_MOVEMENT':
+        payload = { ...(p.consistency ? { consistency: String(p.consistency) } : {}), ...(p.color ? { color: String(p.color) } : {}), ...(p.note ? { note: String(p.note).slice(0, 200) } : {}) };
+        break;
       default:
         payload = {};
     }
