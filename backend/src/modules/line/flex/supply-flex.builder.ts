@@ -30,12 +30,13 @@ export class SupplyFlexBuilder extends FlexFormat {
     const { draftId, childAlias, itemName, size, quantity, remainingQuantity, dueAt, miniAppChannelId } = params;
     const base = assetBase();
     const l = look(itemName);
-    const due = dueAt ? this.formatFriendlyDate(dueAt) : null;
+    // No date said: confirming schedules it for tomorrow, so show that date.
+    const due = this.formatFriendlyDate(dueAt || new Date(Date.now() + 24 * 3600_000));
     const facts = [
       sizeText(size) ? factRow('尺寸', sizeText(size)!, true) : null,
       remainingQuantity ? factRow('現在剩', remainingQuantity) : null,
       quantity ? factRow('要帶', quantity, true) : null,
-      factRow('什麼時候', due || '還沒說，確認時會先排明天', Boolean(due)),
+      factRow('什麼時候', due, true),
     ].filter(Boolean);
     const modify = handoffUrl(miniAppChannelId, `draft_id=${draftId}`);
     return bubble([
