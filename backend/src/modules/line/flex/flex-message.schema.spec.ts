@@ -58,8 +58,9 @@ describe('Flex Message Schema Structural Validation (flex-message.schema.spec)',
 
     // 4. Primary and Secondary Buttons in Footer
     const primaryBtn = bubble.footer.contents[0];
-    expect(primaryBtn.type).toBe('button');
-    expect(primaryBtn.style).toBe('primary');
+    // A tappable sun-yellow box: LINE buttons only come with white text.
+    expect(primaryBtn.type).toBe('box');
+    expect(primaryBtn.backgroundColor).toBe('#FED139');
     expect(primaryBtn.action).toBeDefined();
     expect(primaryBtn.action.type).toBe('postback');
     expect(primaryBtn.action.label).toBe('確認 2 筆記錄');
@@ -69,7 +70,7 @@ describe('Flex Message Schema Structural Validation (flex-message.schema.spec)',
     expect(secondaryRow.layout).toBe('horizontal');
     expect(secondaryRow.contents).toHaveLength(2);
     expect(secondaryRow.contents[0].type).toBe('button');
-    expect(secondaryRow.contents[0].action.label).toBe('查看已保存紀錄');
+    expect(secondaryRow.contents[0].action.label).toBe('查看 / 修改');
     expect(secondaryRow.contents[1].type).toBe('button');
     expect(secondaryRow.contents[1].action.label).toBe('捨棄');
 
@@ -84,7 +85,7 @@ describe('Flex Message Schema Structural Validation (flex-message.schema.spec)',
     expect(serialized).toContain('配方奶');
     expect(serialized).toContain('13:10');
     expect(serialized).toContain('開始午睡');
-    expect(serialized).toContain('草稿尚未成為照護紀錄，請核對後確認。');
+    expect(serialized).toContain('還沒存成紀錄，看過沒問題再按確認。');
   });
 
   it('should generate a valid Success Flex Bubble conforming to LINE Flex specification', () => {

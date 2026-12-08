@@ -53,7 +53,7 @@ export class FlexFormat {
    * Formats item payload into readable summary string.
    */
   public static formatItemSummary(item: FlexDraftItem): string {
-    if (item.missing_fields?.includes('requires_manual_entry')) return '此項尚未記錄；請改用手動記錄';
+    if (item.missing_fields?.includes('requires_manual_entry')) return '這項還沒記，請改用手動記錄';
     const p = item.payload || {};
     const parts: string[] = [];
 
@@ -208,15 +208,9 @@ export class FlexFormat {
         const stMap: Record<string, string> = { NAP: '嬰兒床', NIGHT: '夜間' };
         tag = stMap[p.sleep_type] || p.sleep_type;
       }
-      if (p.notes) {
-        parts.push(p.notes);
-      } else {
-        parts.push('已入睡 · 狀態穩定');
-      }
-    } else if (item.event_type === 'SLEEP_END') {
-      tag = '清醒';
       if (p.notes) parts.push(p.notes);
-      else parts.push('精神良好');
+    } else if (item.event_type === 'SLEEP_END') {
+      if (p.notes) parts.push(p.notes);
     } else if (item.event_type === 'MEAL') {
       if (p.meal_type) tag = p.meal_type;
       if (p.solid_food_name) parts.push(p.solid_food_name);
