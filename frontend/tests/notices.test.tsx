@@ -42,4 +42,34 @@ describe('notice settings', () => {
     expect(screen.getByRole('switch', { name: /喝奶/ })).toHaveAttribute('aria-checked', 'false');
     expect(document.body.textContent).toMatch(/沒有改成/);
   });
+
+  it('asks before fever notices are turned off, and keeps them on when asked to', async () => {
+    const calls = mockFetch((url, init) => (init?.method === 'PUT' ? json(kinds(['HEALTH'])) : json(kinds(['TEMPERATURE', 'HEALTH']))));
+    renderPage(<NoticesPage />, { path: '/notices', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'GUARDIAN' }] } });
+    await settleAll();
+    fireEvent.click(screen.getByRole('switch', { name: /體溫/ }));
+    await settleAll();
+    expect(document.body.textContent).toMatch(/確定不馬上通知體溫？/);
+    fireEvent.click(screen.getByRole('button', { name: '保持馬上通知' }));
+    await settleAll();
+    expect(calls.some((c) => c.init?.method === 'PUT')).toBe(false);
+    expect(screen.getByRole('switch', { name: /體溫/ })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('switch', { name: /體溫/ }));
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: '確定關掉' }));
+    await settleAll();
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'PUT')?.init?.body))).toEqual({ key: 'TEMPERATURE', on: false });
+    expect(screen.getByRole('status')).toHaveTextContent('已改好：體溫改到每日摘要');
+  });
+
+  it('turns milk off without asking', async () => {
+    const calls = mockFetch((url, init) => (init?.method === 'PUT' ? json(kinds(['HEALTH'])) : json(kinds(['FEED', 'HEALTH']))));
+    renderPage(<NoticesPage />, { path: '/notices', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'GUARDIAN' }] } });
+    await settleAll();
+    fireEvent.click(screen.getByRole('switch', { name: /喝奶/ }));
+    await settleAll();
+    expect(calls.some((c) => c.init?.method === 'PUT')).toBe(true);
+    expect(screen.getByRole('status')).toHaveTextContent('已改好：喝奶改到每日摘要');
+  });
 });

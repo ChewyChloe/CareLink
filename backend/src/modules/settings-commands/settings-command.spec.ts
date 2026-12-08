@@ -204,3 +204,36 @@ describe('notice settings in the app', () => {
     await expect(svc.setNoticeKind('u1', 'c1', 'NOPE', true)).rejects.toThrow('沒有這個通知項目');
   });
 });
+
+describe('safety checks', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { birthDateProblem } = require('./settings-command');
+
+  it('refuses a birthday in the future or more than 12 years back', () => {
+    expect(birthDateProblem('2026-12-08', now)).toBeNull();
+    expect(birthDateProblem('2026-12-09', now)).toBe('生日是未來的日期');
+    expect(birthDateProblem('2014-12-08', now)).toBeNull();
+    expect(birthDateProblem('2014-12-07', now)).toBe('生日是 12 年以前');
+  });
+
+  it('does not add a baby with a future birthday from LINE', async () => {
+    const children = { createChild: jest.fn() };
+    const prisma: any = { accessGrant: { findMany: jest.fn().mockResolvedValue([]) } };
+    const svc = new SettingsCommandService(prisma, children as any);
+    const r = await svc.handle({ text: '新增寶寶 小米 生日 2027/3/2', userId: 'u1', children: [], inGroup: false, now });
+    expect(r!.text).toContain('生日是未來的日期');
+    expect(children.createChild).not.toHaveBeenCalled();
+  });
+
+  it('warns when fever notices are turned off by message', async () => {
+    const prisma: any = {
+      child: { findMany: jest.fn().mockResolvedValue([{ id: 'c1', display_alias: '湯圓', notice_types: null }]), update: jest.fn() },
+    };
+    const svc = new SettingsCommandService(prisma);
+    const r = await svc.handle({ text: '體溫不用通知', userId: 'u1', children: [{ id: 'c1', displayAlias: '湯圓' }], inGroup: false, now });
+    expect(r!.text).toContain('提醒：發燒之後不會馬上通知');
+    expect(r!.text).toContain('傳「體溫要通知」');
+    const quiet = await svc.handle({ text: '喝奶不用通知', userId: 'u1', children: [{ id: 'c1', displayAlias: '湯圓' }], inGroup: false, now });
+    expect(quiet!.text).not.toContain('提醒');
+  });
+});

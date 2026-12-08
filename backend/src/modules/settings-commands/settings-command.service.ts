@@ -11,7 +11,7 @@ import { FEVER_FROM, noticeTypesOf } from '../notifications/event-notice';
 import { C, assetBase, bubble, cardHeader, factRow, softButton, sunButton, text } from '../line/flex/card-style';
 import {
   NOTICE_KINDS, RATE_FIELDS, RateChanges, applyNoticeChange, applyRateChanges, currentRateValue, decodeRateChanges, encodeRateChanges,
-  noticeLabels, parseAddChild, parseDaysOff, parseInviteParents, parseNoticeSettings, parseRatePlanChange, rateValueText,
+  birthDateProblem, noticeLabels, parseAddChild, parseDaysOff, parseInviteParents, parseNoticeSettings, parseRatePlanChange, rateValueText,
 } from './settings-command';
 
 export interface SettingsCommandInput {
@@ -91,6 +91,8 @@ export class SettingsCommandService {
     if (mine.some((g: any) => g.child?.display_alias === alias)) {
       return { text: `已經有叫「${alias}」的寶寶了。要邀請家長的話，傳「邀請${alias}的家長」` };
     }
+    const wrong = birthDate ? birthDateProblem(birthDate, i.now) : null;
+    if (wrong) return { text: `${wrong}，請再確認。例如「新增寶寶 ${alias} 生日 2025/3/2」，不知道生日可以先不寫` };
     await this.children!.createChild(i.userId, alias, birthDate);
     const born = birthDate ? `（生日 ${birthDate.replace(/-/g, '/')}）` : '';
     return { text: `已新增寶寶「${alias}」${born}\n接著傳「邀請${alias}的家長」，就會給你邀請連結，轉給家長就好` };
@@ -140,7 +142,11 @@ export class SettingsCommandService {
       lines.push(`${r.display_alias}：${labels.length ? labels.join('、') : '都不馬上通知'}`);
     }
     const head = cmd.on || cmd.off ? '好，之後會馬上通知的是' : '現在會馬上通知的是';
-    return { text: `${head}\n${lines.join('\n')}\n其他的晚上整理在每日摘要` };
+    // Turning off a fever or a fall is said plainly, with how to turn it back on.
+    const warn = (cmd.off || []).includes('TEMPERATURE') || (cmd.off || []).includes('HEALTH')
+      ? `\n\n提醒：${[(cmd.off || []).includes('TEMPERATURE') ? '發燒' : '', (cmd.off || []).includes('HEALTH') ? '生病受傷' : ''].filter(Boolean).join('、')}之後不會馬上通知，要到晚上的每日摘要才看得到。要改回來，傳「${(cmd.off || []).includes('TEMPERATURE') ? '體溫' : '生病'}要通知」`
+      : '';
+    return { text: `${head}\n${lines.join('\n')}\n其他的晚上整理在每日摘要${warn}` };
   }
 
   private async rateCard(i: SettingsCommandInput, changes: RateChanges): Promise<SettingsReply> {

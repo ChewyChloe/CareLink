@@ -1,3 +1,4 @@
+import { birthDateProblem } from '../settings-commands/settings-command';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { queueRichMenuLink } from '../line/rich-menu';
@@ -83,6 +84,11 @@ export class ChildrenService {
   async createChild(userId: string, displayAlias: string, birthDate?: string) {
     if (!displayAlias || displayAlias.trim().length === 0) {
       throw new BadRequestException('displayAlias is required');
+    }
+    if (birthDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(birthDate))) throw new BadRequestException('生日格式不對');
+      const wrong = birthDateProblem(birthDate, new Date());
+      if (wrong) throw new BadRequestException(`${wrong}，請再確認`);
     }
 
     const created = await this.prisma.$transaction(async (tx) => {

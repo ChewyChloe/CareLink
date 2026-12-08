@@ -47,6 +47,18 @@ export function parseAddChild(text: string): AddChildCommand | null {
   return { alias: rest, ...(birthDate ? { birthDate } : {}) };
 }
 
+/**
+ * A birthday that cannot be right: in the future, or more than 12 years back (CareLink is for
+ * babies and young children). Returns what is wrong, or null.
+ */
+export function birthDateProblem(birthDate: string, now: Date): string | null {
+  const today = taipei(now).toISOString().slice(0, 10);
+  if (birthDate > today) return '生日是未來的日期';
+  const y = Number(today.slice(0, 4)) - 12;
+  if (birthDate < `${y}${today.slice(4)}`) return '生日是 12 年以前';
+  return null;
+}
+
 // ------------------------------------------------------------------ 邀請家長
 
 /** 「邀請家長」「邀請湯圓的家長」「湯圓邀請爸媽」. The child is found by name in the message. */
