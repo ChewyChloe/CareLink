@@ -223,6 +223,7 @@ export class DraftService {
       'MEAL',
       'NIGHT_STAY',
       'PLANNED_PICKUP',
+      'BOWEL_MOVEMENT',
     ];
 
     for (let i = 0; i < candidateItems.length; i++) {

@@ -13,6 +13,7 @@ export const AllowedEventTypes = [
   'PLANNED_PICKUP',
   'MEAL',
   'NIGHT_STAY',
+  'BOWEL_MOVEMENT',
 ] as const;
 
 export type AllowedEventType = (typeof AllowedEventTypes)[number];

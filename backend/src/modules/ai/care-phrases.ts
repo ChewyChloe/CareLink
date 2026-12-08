@@ -1,9 +1,10 @@
 /**
  * Everyday ways parents and caregivers say each care event, typed or spoken.
  * One list feeds both the AI prompt and the rule-based fallback, so add a phrase here once.
- * Order matters for the fallback: earlier types win (吃奶 is milk, not a meal).
+ * Order matters for the fallback: earlier types win (吃奶 is milk, not a meal; 大便 is a bowel movement).
  */
 export const CARE_PHRASES = {
+  BOWEL_MOVEMENT: ['大便', '排便', '便便', '臭臭', '拉肚子', '拉屎', '拉便便', '軟便', '水便'],
   FEED: ['喝奶', '喝ㄋㄟ', 'ㄋㄟㄋㄟ', '吃奶', '餵奶', '親餵', '瓶餵', '配方奶', '母乳', '奶粉', '喝水', '喝東西', '喝了', '喝', '奶'],
   SLEEP_START: ['睡著', '睡了', '睡覺', '入睡', '午睡', '睡午覺', '午覺', '小睡', '哄睡', '去睡', '躺平'],
   SLEEP_END: ['醒來', '睡醒', '醒了', '醒', '起床'],

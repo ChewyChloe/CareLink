@@ -42,6 +42,8 @@ export class FlexFormat {
         return { label: '用餐', icon: '🥣', color: '#466B53' };
       case 'NIGHT_STAY':
         return { label: '過夜住宿', icon: '🌙', color: '#466B53' };
+      case 'BOWEL_MOVEMENT':
+        return { label: '排便', icon: '🧷', color: '#466B53' };
       case 'PLANNED_PICKUP':
         return { label: '預約接回', icon: '⏱️', color: '#466B53' };
       default:
@@ -211,6 +213,8 @@ export class FlexFormat {
       if (p.notes) parts.push(p.notes);
     } else if (item.event_type === 'SLEEP_END') {
       if (p.notes) parts.push(p.notes);
+    } else if (item.event_type === 'BOWEL_MOVEMENT') {
+      for (const v of [p.consistency, p.color, p.note]) if (v) parts.push(String(v));
     } else if (item.event_type === 'MEAL') {
       if (p.meal_type) tag = p.meal_type;
       if (p.solid_food_name) parts.push(p.solid_food_name);

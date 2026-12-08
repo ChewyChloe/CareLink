@@ -9,7 +9,7 @@ import { C, assetBase, linkButton, pill, stickerTile, sunButton, text } from './
 /** Sticker and tile colour per record type. */
 const LOOK: Record<string, { sticker: string; tint: string }> = {
   FEED: { sticker: 'milk', tint: C.sky }, SLEEP_START: { sticker: 'sleep', tint: '#ECE4F6' }, SLEEP_END: { sticker: 'sleep', tint: '#ECE4F6' },
-  NIGHT_STAY: { sticker: 'sleep', tint: '#ECE4F6' }, MEAL: { sticker: 'baby-food', tint: C.peach }, DIAPER: { sticker: 'diaper', tint: C.sky },
+  NIGHT_STAY: { sticker: 'sleep', tint: '#ECE4F6' }, MEAL: { sticker: 'baby-food', tint: C.peach }, DIAPER: { sticker: 'diaper', tint: C.sky }, BOWEL_MOVEMENT: { sticker: 'diaper', tint: C.sky },
   CHECK_IN: { sticker: 'pickup', tint: C.okSoft }, CHECK_OUT: { sticker: 'pickup', tint: C.okSoft }, PLANNED_PICKUP: { sticker: 'pickup', tint: C.okSoft },
   TEMPERATURE: { sticker: 'temperature', tint: C.peach }, MEDICATION: { sticker: 'medicine', tint: C.peach },
   ACTIVITY: { sticker: 'activity', tint: C.okSoft }, NOTE: { sticker: 'message', tint: C.sunSoft },

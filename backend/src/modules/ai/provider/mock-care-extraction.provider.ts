@@ -149,6 +149,35 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       // Strip time representation from text so "11:40" is not parsed as amount=11
       const textWithoutTime = segTrim.replace(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二兩三四五六七八九十]+點半?)/g, '');
 
+      // 0. Bowel movement: only what was said, never a guessed shape or colour
+      if (phraseRegex('BOWEL_MOVEMENT').test(segTrim)) {
+        const missing: string[] = [];
+        if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
+        if (!childForSeg && input.availableChildrenTokens.length > 1) {
+          missing.push('child');
+          requiresUserInput = true;
+        }
+        const consistency = segTrim.match(/水便|軟便|糊便|成形|偏硬|硬便/)?.[0];
+        const color = segTrim.match(/金黃色?|黃綠色?|綠色|褐色|咖啡色|黑色|紅色|白色/)?.[0];
+        const note = segTrim.match(/拉肚子/)?.[0];
+        const prev = events[events.length - 1];
+        // "2點大便，軟便黃綠色": the second part describes the same one.
+        if (!occurredAt && prev?.event_type === 'BOWEL_MOVEMENT' && !/大便|排便|便便|臭臭|拉屎/.test(segTrim.replace(/軟便|水便|糊便|硬便/g, ''))) {
+          Object.assign(prev.payload, { ...(consistency ? { consistency } : {}), ...(color ? { color } : {}), ...(note ? { note } : {}) });
+          continue;
+        }
+        events.push({
+          event_type: 'BOWEL_MOVEMENT',
+          occurred_at: occurredAt,
+          payload: { ...(consistency ? { consistency } : {}), ...(color ? { color } : {}), ...(note ? { note } : {}) },
+          missing_fields: missing,
+          source_span: segTrim,
+          temporal_status: temporal,
+          child_ref: childForSeg,
+        });
+        continue;
+      }
+
       // A. Feeding (milk, formula, water, medicine)
       if (phraseRegex('FEED').test(segTrim) || /藥水/.test(segTrim)) {
         const amountMatch = textWithoutTime.match(/(\d+)\s*(ml|cc|oz|瓶)?/i);

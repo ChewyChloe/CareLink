@@ -1,3 +1,4 @@
+import { phraseRegex } from './care-phrases';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CareExtractionProvider, CareExtractionResult } from './provider/care-extraction-provider.interface';
@@ -99,10 +100,12 @@ export class AiService {
     for (const [pattern, type] of [
       [/換.*尿布|尿布.*(?:換|濕|便)|尿濕/, 'DIAPER'], [/體溫|耳溫|額溫|溫度|度C|°C/i, 'TEMPERATURE'],
       [/藥|糖漿|medicine/i, 'MEDICATION'], [/洗澡|清潔|換衣/, 'HYGIENE'],
-      [/身高|體重|頭圍/, 'GROWTH'], [/大便|排便|便便/, 'BOWEL_MOVEMENT'],
+      [/身高|體重|頭圍/, 'GROWTH'], [phraseRegex('BOWEL_MOVEMENT'), 'BOWEL_MOVEMENT'],
       [/遊戲|繪本|散步|活動|共讀/, 'ACTIVITY'], [/備註|備忘|叮嚀|留言/, 'NOTE'],
       [/感冒|咳嗽|流鼻水|鼻塞|發燒|生病|不舒服|嘔吐|吐了|受傷|跌倒|撞到|擦傷|流血/, 'HEALTH'],
     ] as Array<[RegExp, string]>) {
+      // A type the AI already turned into a record card is not also asked for by hand.
+      if (extractionResult.output.events.some(e => e.event_type === type)) continue;
       if (pattern.test(options.text) && !unsupported.some(item => item.event_type === type)) unsupported.push({ reason: 'requires_manual_entry', event_type: type });
     }
     if (unsupported.length) { extractionResult.output.unsupported = unsupported; extractionResult.output.requires_user_input = true; }
