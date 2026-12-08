@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { withDesktopLinks } from '../../common/liff';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -40,7 +41,7 @@ export class LineMessagingService {
             {
               type: 'flex',
               altText,
-              contents: flexContainer,
+              contents: withDesktopLinks(flexContainer),
             },
           ],
         }),
@@ -159,7 +160,7 @@ export class LineMessagingService {
             {
               type: 'flex',
               altText,
-              contents: flexContainer,
+              contents: withDesktopLinks(flexContainer),
             },
           ],
         }),

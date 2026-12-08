@@ -4,6 +4,7 @@
  * Everyone gets the parent menu by default; anyone who looks after a child gets the caregiver menu.
  */
 import { createHash } from 'crypto';
+import { withDesktopLinks } from '../../common/liff';
 
 export type MenuRole = 'guardian' | 'caregiver';
 
@@ -37,7 +38,8 @@ export function richMenuBody(role: MenuRole, liffId: string, version?: string) {
           width: col === 2 ? RICH_MENU_SIZE.width - 2 * colW : colW,
           height: row === 1 ? RICH_MENU_SIZE.height - rowH : rowH,
         },
-        action: { type: 'uri', label: t.label, uri: `https://liff.line.me/${liffId}${t.path}` },
+        // On LINE for computers the tile opens the same page in the browser.
+        action: withDesktopLinks({ type: 'uri', label: t.label, uri: `https://liff.line.me/${liffId}${t.path}` }),
       };
     }),
   };
