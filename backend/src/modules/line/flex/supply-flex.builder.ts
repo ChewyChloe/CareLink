@@ -1,13 +1,22 @@
 import { FlexFormat } from './flex-format';
+import { C, assetBase, bubble, cardHeader, factRow, linkButton, sunButton, text } from './card-style';
+
+/** Sticker and tile colour per supply. */
+const LOOK: Record<string, { sticker: string; tint: string }> = {
+  尿布: { sticker: 'diaper', tint: C.sky }, 濕紙巾: { sticker: 'diaper', tint: C.sky },
+  奶粉: { sticker: 'milk', tint: C.sky }, 換洗衣物: { sticker: 'activity', tint: C.okSoft },
+};
+const look = (item: string) => LOOK[item] || { sticker: 'journal', tint: C.well };
+/** "M" → "M 號"; anything already worded stays as it is. */
+const sizeText = (size?: string | null) => (!size ? null : /^[A-Za-z0-9]{1,4}$/.test(size) ? `${size} 號` : size);
+const handoffUrl = (liffId: string | undefined, query: string) => (liffId ? `https://liff.line.me/${liffId}/handoff?${query}` : null);
 
 /**
- * Flex cards for supply handoff: draft confirmation and due reminders.
+ * Flex cards for supply handoff: the caregiver checks what the AI read, the parent is reminded to
+ * bring it, and a short receipt after either taps a button. Same look as the record cards.
  */
 export class SupplyFlexBuilder extends FlexFormat {
-  /**
-   * Generates a LINE Flex Message bubble container for an AI Supply Draft confirmation.
-   * Prompts the caregiver to confirm, modify, or cancel the draft before creating a SupplyTask.
-   */
+  /** Asks the caregiver to check a supply need the AI read from their message. */
   public static buildSupplyDraftConfirmationFlex(params: {
     draftId: string;
     childAlias?: string;
@@ -19,326 +28,73 @@ export class SupplyFlexBuilder extends FlexFormat {
     miniAppChannelId?: string;
   }): Record<string, any> {
     const { draftId, childAlias, itemName, size, quantity, remainingQuantity, dueAt, miniAppChannelId } = params;
-
-    const childLabel = childAlias || '幼兒';
-    const liffBase = miniAppChannelId ? `https://liff.line.me/${miniAppChannelId}` : '';
-    const modifyUrl = liffBase ? `${liffBase}/handoff?draft_id=${draftId}` : 'https://line.me';
-
-    let friendlyDue = '明天';
-    if (dueAt) {
-      try {
-        friendlyDue = this.formatFriendlyDate(dueAt);
-      } catch {
-        friendlyDue = '明天';
-      }
-    }
-
-    const bodyContents: any[] = [
-      // Brand Header
+    const base = assetBase();
+    const l = look(itemName);
+    const due = dueAt ? this.formatFriendlyDate(dueAt) : null;
+    const facts = [
+      sizeText(size) ? factRow('尺寸', sizeText(size)!, true) : null,
+      remainingQuantity ? factRow('現在剩', remainingQuantity) : null,
+      quantity ? factRow('要帶', quantity, true) : null,
+      factRow('什麼時候', due || '還沒說，確認時會先排明天', Boolean(due)),
+    ].filter(Boolean);
+    const modify = handoffUrl(miniAppChannelId, `draft_id=${draftId}`);
+    return bubble([
+      cardHeader(base, { sticker: l.sticker, tint: l.tint, kicker: `${childAlias || '寶寶'} · 用品`, title: `請家長帶${itemName}`, tag: { text: '待確認', bg: C.sunSoft } }),
+      { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', contents: facts },
+      text('確認後會提醒家長帶來。', { size: 'xs', color: C.ink2 }),
+    ], [
+      sunButton('確認，提醒家長', { type: 'postback', data: `action=confirm_supply_draft&id=${draftId}`, displayText: '確認用品提醒' }),
       {
-        type: 'box',
-        layout: 'horizontal',
-        contents: [
-          {
-            type: 'text',
-            text: 'CareLink',
-            weight: 'bold',
-            size: 'xs',
-            color: '#56665B',
-            flex: 4,
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#E8F5E9',
-            cornerRadius: 'md',
-            paddingStart: 'sm',
-            paddingEnd: 'sm',
-            paddingTop: 'xs',
-            paddingBottom: 'xs',
-            contents: [
-              {
-                type: 'text',
-                text: '用品提醒草稿',
-                size: 'xxs',
-                color: '#2E7D32',
-                align: 'center',
-                weight: 'bold',
-              },
-            ],
-          },
+        type: 'box', layout: 'horizontal', contents: [
+          ...(modify ? [linkButton('修改', C.ink2, { type: 'uri', uri: modify })] : []),
+          linkButton('捨棄', C.alert, { type: 'postback', data: `action=cancel_supply_draft&id=${draftId}`, displayText: '捨棄這個用品提醒' }),
         ],
       },
-      // Title
-      {
-        type: 'text',
-        text: `${childLabel} · ${itemName}${size ? ` (${size}號)` : ''}`,
-        weight: 'bold',
-        size: 'md',
-        color: '#293C32',
-        margin: 'lg',
-        wrap: true,
-      },
-      // Details Box
-      {
-        type: 'box',
-        layout: 'vertical',
-        margin: 'md',
-        spacing: 'sm',
-        backgroundColor: '#F7F9F6',
-        paddingAll: 'md',
-        cornerRadius: 'md',
-        contents: [
-          ...(remainingQuantity
-            ? [
-                {
-                  type: 'box',
-                  layout: 'horizontal',
-                  contents: [
-                    { type: 'text', text: '剩餘庫存', size: 'xs', color: '#6D776C', flex: 3 },
-                    { type: 'text', text: remainingQuantity, size: 'xs', color: '#293C32', weight: 'bold', flex: 5 },
-                  ],
-                },
-              ]
-            : []),
-          {
-            type: 'box',
-            layout: 'horizontal',
-            contents: [
-              { type: 'text', text: '建議補充', size: 'xs', color: '#6D776C', flex: 3 },
-              { type: 'text', text: quantity || '1包', size: 'xs', color: '#293C32', weight: 'bold', flex: 5 },
-            ],
-          },
-          {
-            type: 'box',
-            layout: 'horizontal',
-            contents: [
-              { type: 'text', text: '需求期限', size: 'xs', color: '#6D776C', flex: 3 },
-              { type: 'text', text: friendlyDue, size: 'xs', color: '#855316', weight: 'bold', flex: 5 },
-            ],
-          },
-        ],
-      },
-      {
-        type: 'text',
-        text: '確認後將排程推播給家長，AI 不會直接建立未經確認的任務。',
-        size: 'xxs',
-        color: '#6D776C',
-        margin: 'md',
-        wrap: true,
-      },
-    ];
-
-    return {
-      type: 'bubble',
-      size: 'kilo',
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        paddingAll: 'lg',
-        backgroundColor: '#FFFFFF',
-        contents: bodyContents,
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        paddingAll: 'md',
-        backgroundColor: '#FFFFFF',
-        contents: [
-          // Confirm Draft
-          {
-            type: 'button',
-            style: 'primary',
-            color: '#466B53',
-            height: 'sm',
-            action: {
-              type: 'postback',
-              label: '確認提醒',
-              data: `action=confirm_supply_draft&id=${draftId}`,
-              displayText: `確認建立${itemName}提醒`,
-            },
-          },
-          // Modify / Cancel row
-          {
-            type: 'box',
-            layout: 'horizontal',
-            spacing: 'sm',
-            contents: [
-              {
-                type: 'button',
-                style: 'secondary',
-                height: 'sm',
-                action: {
-                  type: 'uri',
-                  label: '修改',
-                  uri: modifyUrl,
-                },
-              },
-              {
-                type: 'button',
-                style: 'link',
-                color: '#BA1A1A',
-                height: 'sm',
-                action: {
-                  type: 'postback',
-                  label: '取消',
-                  data: `action=cancel_supply_draft&id=${draftId}`,
-                  displayText: '取消此用品提醒草稿',
-                },
-              },
-            ],
-          },
-        ],
-      },
-    };
+    ]);
   }
 
-  /**
-   * Generates a LINE Flex Message bubble container for a supply reminder push to Guardian.
-   * Uses Tender Bloom palette consistent with existing CareLink Flex messages.
-   */
+  /** Reminds the parents (or the child's group) to bring a supply. */
   public static buildSupplyReminderFlex(params: {
     childAlias: string;
     itemName: string;
     note: string;
     size?: string | null;
+    remainingQuantity?: string | null;
     supplyTaskId: string;
     commerceUrl?: string | null;
     miniAppChannelId?: string;
     /** Set on a follow-up: days since the first reminder with the item still not received. */
     daysWaiting?: number;
   }): Record<string, any> {
-    const { childAlias, itemName, note, size, supplyTaskId, commerceUrl, miniAppChannelId, daysWaiting } = params;
+    const { childAlias, itemName, note, size, remainingQuantity, supplyTaskId, commerceUrl, miniAppChannelId, daysWaiting } = params;
+    const base = assetBase();
+    const l = look(itemName);
+    const shop = handoffUrl(miniAppChannelId, `task_id=${supplyTaskId}&action=commerce`) || commerceUrl || null;
+    const facts = [
+      sizeText(size) ? factRow('尺寸', sizeText(size)!, true) : null,
+      factRow('要帶', note, true),
+      remainingQuantity ? factRow('保母那邊', `剩 ${remainingQuantity.replace(/^剩\s*/, '')}`) : null,
+    ].filter(Boolean);
+    return bubble([
+      cardHeader(base, {
+        sticker: l.sticker, tint: l.tint, kicker: `${childAlias} · 用品交班`,
+        title: daysWaiting ? `${childAlias}的${itemName}還沒帶來` : `請幫${childAlias}帶${itemName}`,
+        tag: daysWaiting ? { text: `第 ${daysWaiting} 天`, bg: C.peach } : { text: '請準備', bg: C.sunSoft },
+      }),
+      { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', contents: facts },
+      text(daysWaiting ? `提醒過 ${daysWaiting} 天了，保母那邊還沒收到。` : '準備好後按一下，保母就知道了。', { size: 'xs', color: C.ink2 }),
+    ], [
+      sunButton('我已準備', { type: 'postback', data: `action=supply_packed&id=${supplyTaskId}`, displayText: `${itemName}準備好了` }),
+      ...(shop ? [linkButton('看購買選項', C.ink2, { type: 'uri', uri: shop })] : []),
+    ]);
+  }
 
-    const bodyContents: any[] = [
-      // Brand header
-      {
-        type: 'box',
-        layout: 'horizontal',
-        contents: [
-          {
-            type: 'text',
-            text: 'CareLink',
-            weight: 'bold',
-            size: 'xs',
-            color: '#56665B',
-            flex: 4,
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#FFF3E0',
-            cornerRadius: 'md',
-            paddingStart: 'sm',
-            paddingEnd: 'sm',
-            paddingTop: 'xs',
-            paddingBottom: 'xs',
-            contents: [
-              {
-                type: 'text',
-                text: '用品提醒',
-                size: 'xxs',
-                color: '#855316',
-                align: 'center',
-                weight: 'bold',
-              },
-            ],
-          },
-        ],
-      },
-      // Main title
-      {
-        type: 'text',
-        text: daysWaiting ? `${childAlias}的${itemName}還沒帶來` : `${childAlias}需要補充${itemName}`,
-        weight: 'bold',
-        size: 'md',
-        color: '#293C32',
-        margin: 'lg',
-        wrap: true,
-      },
-      // Note & Size details
-      {
-        type: 'text',
-        text: `${size ? `尺寸：${size} · ` : ''}${note}`,
-        size: 'sm',
-        color: '#56665B',
-        margin: 'sm',
-        wrap: true,
-      },
-      // Divider
-      {
-        type: 'separator',
-        margin: 'lg',
-        color: '#DFE4D8',
-      },
-      // Helper text
-      {
-        type: 'text',
-        text: daysWaiting
-          ? `提醒已經過了 ${daysWaiting} 天，保母還沒收到，麻煩記得帶`
-          : '今天需要準備，老師提醒您準備以上用品',
-        size: 'xxs',
-        color: '#6D776C',
-        align: 'center',
-        margin: 'sm',
-      },
-    ];
-
-    const liffBase = miniAppChannelId ? `https://liff.line.me/${miniAppChannelId}` : '';
-    const commerceOptionsUrl = liffBase
-      ? `${liffBase}/handoff?task_id=${supplyTaskId}&action=commerce`
-      : commerceUrl || null;
-
-    // Footer actions
-    const footerContents: any[] = [
-      // Primary: 我已準備
-      {
-        type: 'button',
-        style: 'primary',
-        color: '#466B53',
-        height: 'sm',
-        action: {
-          type: 'postback',
-          label: '我已準備',
-          data: `action=supply_packed&id=${supplyTaskId}`,
-          displayText: '我已準備',
-        },
-      },
-    ];
-
-    if (commerceOptionsUrl) {
-      footerContents.push({
-        type: 'button',
-        style: 'link',
-        color: '#2E7D32',
-        height: 'sm',
-        action: {
-          type: 'uri',
-          label: '查看購買選項',
-          uri: commerceOptionsUrl,
-        },
-      });
-    }
-
-    return {
-      type: 'bubble',
-      size: 'kilo',
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        paddingAll: 'lg',
-        backgroundColor: '#FFFFFF',
-        contents: bodyContents,
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'xs',
-        paddingAll: 'md',
-        backgroundColor: '#FFFFFF',
-        contents: footerContents,
-      },
-    };
+  /** A short receipt after a supply button was tapped. */
+  public static buildSupplyDoneFlex(params: { title: string; detail: string; appUrl?: string | null }): Record<string, any> {
+    const base = assetBase();
+    return bubble([
+      cardHeader(base, { sticker: 'confirm', tint: C.okSoft, kicker: '用品交班', title: params.title }),
+      text(params.detail, { size: 'sm', color: C.ink2 }),
+    ], params.appUrl ? [sunButton('看交班', { type: 'uri', label: '看交班', uri: params.appUrl })] : []);
   }
 }

@@ -1,3 +1,4 @@
+import { sunButton } from './card-style';
 import { typeNumber } from './daily-summary-flex.builder';
 
 /**
@@ -49,7 +50,7 @@ export function buildNoticeBubble(f: NoticeFace, l: NoticeLinks = {}): Record<st
   return {
     type: 'bubble', size: 'kilo', body,
     ...(l.appUrl ? { footer: { type: 'box', layout: 'vertical', paddingAll: 'md', backgroundColor: C.raised,
-      contents: [{ type: 'button', style: 'secondary', color: C.sun, height: 'sm', action: { type: 'uri', label: l.buttonLabel || '打開 CareLink', uri: l.appUrl } }] } } : {}),
+      contents: [sunButton(l.buttonLabel || '打開 CareLink', { type: 'uri', label: l.buttonLabel || '打開 CareLink', uri: l.appUrl })] } } : {}),
   };
 }
 

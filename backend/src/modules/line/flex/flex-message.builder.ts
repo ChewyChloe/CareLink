@@ -24,4 +24,7 @@ export class FlexMessageBuilder extends FlexFormat {
   public static buildSupplyReminderFlex(...args: Parameters<typeof SupplyFlexBuilder.buildSupplyReminderFlex>): ReturnType<typeof SupplyFlexBuilder.buildSupplyReminderFlex> {
     return SupplyFlexBuilder.buildSupplyReminderFlex(...args);
   }
+  public static buildSupplyDoneFlex(...args: Parameters<typeof SupplyFlexBuilder.buildSupplyDoneFlex>): ReturnType<typeof SupplyFlexBuilder.buildSupplyDoneFlex> {
+    return SupplyFlexBuilder.buildSupplyDoneFlex(...args);
+  }
 }

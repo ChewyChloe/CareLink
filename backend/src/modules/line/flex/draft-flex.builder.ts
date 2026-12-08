@@ -1,16 +1,11 @@
 import { FlexDraftBatchData, FlexDraftItem, FlexFormat } from './flex-format';
+import { C, assetBase, linkButton, pill, stickerTile, sunButton, text } from './card-style';
 
 /**
  * Flex cards for AI care-event drafts: the confirmation card and the confirmed receipt.
  * Same look as the app and the evening summary: cream paper, cocoa ink, soft tinted tiles,
  * the app's stickers (served from FRONTEND_ORIGIN/line) and a sun-yellow main button.
  */
-const C = {
-  ink: '#633A28', ink2: '#805E4C', rule: '#E8D5BE', raised: '#FEFCF7', paper: '#FDF9EA',
-  sun: '#FED139', sunSoft: '#FEF1BE', okSoft: '#E3F2E0', ok: '#3E7A4A', sky: '#E0ECFD',
-  peach: '#FEE4CD', well: '#F9EDD9', alert: '#B4533A',
-};
-
 /** Sticker and tile colour per record type. */
 const LOOK: Record<string, { sticker: string; tint: string }> = {
   FEED: { sticker: 'milk', tint: C.sky }, SLEEP_START: { sticker: 'sleep', tint: '#ECE4F6' }, SLEEP_END: { sticker: 'sleep', tint: '#ECE4F6' },
@@ -25,32 +20,6 @@ const look = (type: string) => LOOK[type] || { sticker: 'journal', tint: C.well 
 const MISSING: Record<string, string> = {
   amount_ml: '喝了多少', amount: '喝了多少', occurred_at: '幾點', child: '是哪個寶寶',
 };
-
-/** The HTTPS origin the stickers are served from (first https entry of FRONTEND_ORIGIN). */
-function assetBase(): string | null {
-  return (process.env.FRONTEND_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).find((s) => s.startsWith('https://')) || null;
-}
-
-const text = (t: string, o: Record<string, any> = {}) => ({ type: 'text', text: t, color: C.ink, wrap: true, ...o });
-const pill = (t: string, bg: string, color = C.ink) => ({
-  type: 'box', layout: 'vertical', flex: 0, backgroundColor: bg, cornerRadius: 'xxl',
-  paddingStart: 'md', paddingEnd: 'md', paddingTop: 'xs', paddingBottom: 'xs',
-  contents: [text(t, { size: 'xs', color, wrap: false })],
-});
-/** A sticker in a tinted round tile; an empty tile when there is no image host. */
-const stickerTile = (base: string | null, name: string, tint: string, size = 44) => ({
-  type: 'box', layout: 'vertical', flex: 0, width: `${size}px`, height: `${size}px`, cornerRadius: `${Math.round(size / 2)}px`,
-  backgroundColor: tint, justifyContent: 'center', alignItems: 'center',
-  contents: base ? [{ type: 'image', url: `${base}/line/${name}.png`, size: `${size - 10}px`, aspectMode: 'fit', aspectRatio: '1:1' }] : [{ type: 'filler' }],
-});
-/** A big rounded sun-yellow button with cocoa text (LINE's own buttons only come in white text). */
-const sunButton = (label: string, action: Record<string, any>) => ({
-  type: 'box', layout: 'vertical', backgroundColor: C.sun, cornerRadius: 'xxl', paddingTop: 'md', paddingBottom: 'md',
-  action, contents: [text(label, { weight: 'bold', size: 'md', align: 'center', wrap: false })],
-});
-const linkButton = (label: string, color: string, action: Record<string, any>) => ({
-  type: 'button', style: 'link', height: 'sm', color, action: { ...action, label },
-});
 
 export class DraftFlexBuilder extends FlexFormat {
   /** The card that asks the caregiver to check what the AI read from their message. */

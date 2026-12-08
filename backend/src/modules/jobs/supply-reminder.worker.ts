@@ -1,3 +1,4 @@
+import { liffIdFromEnv } from '../../common/liff';
 import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -185,13 +186,16 @@ export class SupplyReminderWorker implements OnModuleInit, OnModuleDestroy {
     // 7. Build Flex message
     const childAlias = task.relationship?.child?.display_alias || '幼兒';
     const commerceUrl = this.commerceLinkResolver?.resolve(task.item_name) || null;
-    const note = task.quantity || `請補充${task.item_name}`;
+    const note = task.quantity || task.item_name;
 
     const daysWaiting = followup * FOLLOW_UP_DAYS;
     const flexBubble = FlexMessageBuilder.buildSupplyReminderFlex({
       childAlias,
       itemName: task.item_name,
       note,
+      size: task.size,
+      remainingQuantity: task.remaining_quantity,
+      miniAppChannelId: liffIdFromEnv() || undefined,
       supplyTaskId: task.id,
       commerceUrl,
       daysWaiting: followup ? daysWaiting : undefined,

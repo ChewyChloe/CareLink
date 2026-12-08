@@ -1,3 +1,4 @@
+import { sunButton } from './card-style';
 import { DayDigest, fmtDuration } from '../../daily-summary/day-digest';
 import { GLYPH_TEXT, GLYPH_WIDTH, TITLE_TEXT, TITLE_WIDTH, TYPE_HEIGHT } from './huninn-type';
 
@@ -185,7 +186,7 @@ export function buildDailySummaryCarousel(input: DailySummaryInput): Record<stri
     }));
     const footer = input.appUrl ? {
       type: 'box', layout: 'vertical', paddingStart: 'xl', paddingEnd: 'xl', paddingBottom: 'xl',
-      contents: [{ type: 'button', style: 'secondary', color: C.sun, height: 'md', action: { type: 'uri', label: '打開今日日誌', uri: input.appUrl } }],
+      contents: [sunButton('打開今日日誌', { type: 'uri', label: '打開今日日誌', uri: input.appUrl })],
     } : undefined;
     bubbles.push(bubble(input, C.raised, [
       ...header(input, d.notes.length ? 'message' : 'journal', d.notes.length ? 'notes' : 'journal', d.notes.length ? undefined : '每一筆紀錄，也可以留言給老師'),

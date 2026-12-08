@@ -579,22 +579,15 @@ export class LineWebhookService {
 
         if (this.lineMessagingService && lineUserId) {
           try {
-            const confirmBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(
-              '用品提醒',
-              1,
-              liffIdFromEnv() || '',
-            );
-            if (confirmBubble.body?.contents?.[0]) {
-              confirmBubble.body.contents[0].text = '✓ 用品提醒已建立';
-            }
-            if (confirmBubble.body?.contents?.[1]) {
-              confirmBubble.body.contents[1].text = `已將「${result.task.item_name}」排入提醒時程`;
-            }
-            await this.lineMessagingService.pushFlexMessage(
-              lineUserId,
-              'CareLink 用品提醒已排程',
-              confirmBubble,
-            );
+            const liffId = liffIdFromEnv();
+            const task = result.task as any;
+            const due = task.due_at ? FlexMessageBuilder.formatFriendlyDate(task.due_at) : null;
+            const doneBubble = FlexMessageBuilder.buildSupplyDoneFlex({
+              title: `已提醒家長帶${task.item_name}`,
+              detail: due ? `會在 ${due} 用 LINE 提醒家長，家長準備好會讓你知道。` : '會用 LINE 提醒家長，家長準備好會讓你知道。',
+              appUrl: liffId ? `https://liff.line.me/${liffId}/handoff` : null,
+            });
+            await this.lineMessagingService.pushFlexMessage(lineUserId, `已提醒家長帶${task.item_name}`, doneBubble);
           } catch (flexErr: any) {
             this.logger.warn(`Failed to push supply draft confirmation: ${flexErr.message}`);
           }
@@ -718,7 +711,7 @@ export class LineWebhookService {
 
       // Resolve LINE source userId → internal User (already done above as `user`)
       try {
-        await this.supplyReminderService.markPacked(user.id, supplyTaskId);
+        const packed: any = await this.supplyReminderService.markPacked(user.id, supplyTaskId);
 
         this.logger.log(
           `Supply reminder packed via postback: task=${supplyTaskId.slice(0, 8)} (User=[MASKED])`,
@@ -727,23 +720,13 @@ export class LineWebhookService {
         // Push confirmation back to guardian
         if (this.lineMessagingService && lineUserId) {
           try {
-            const confirmBubble = FlexMessageBuilder.buildConfirmedSuccessFlex(
-              '用品',
-              1,
-              liffIdFromEnv() || '',
-            );
-            // Override the body text for supply context
-            if (confirmBubble.body?.contents?.[0]) {
-              confirmBubble.body.contents[0].text = '✓ 已準備';
-            }
-            if (confirmBubble.body?.contents?.[1]) {
-              confirmBubble.body.contents[1].text = '用品已標記為準備完成';
-            }
-            await this.lineMessagingService.pushFlexMessage(
-              lineUserId,
-              'CareLink 用品已準備',
-              confirmBubble,
-            );
+            const liffId = liffIdFromEnv();
+            const doneBubble = FlexMessageBuilder.buildSupplyDoneFlex({
+              title: `${packed?.item_name || '用品'}準備好了`,
+              detail: '已經跟保母說了，保母收到後會確認。',
+              appUrl: liffId ? `https://liff.line.me/${liffId}/handoff` : null,
+            });
+            await this.lineMessagingService.pushFlexMessage(lineUserId, `${packed?.item_name || '用品'}準備好了`, doneBubble);
           } catch (flexErr: any) {
             this.logger.warn(`Failed to push supply packed confirmation: ${flexErr.message}`);
           }

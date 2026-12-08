@@ -2,8 +2,7 @@
  * LINE Flex bubble for 托育安排 notices, in the app's cream / cocoa / sun palette.
  * No prices: the reminder only says what was asked and by whom.
  */
-const INK = '#633A28';
-const INK2 = '#805E4C';
+import { C, assetBase, bubble, cardHeader, linkButton, softButton, sunButton, text } from './card-style';
 
 const TITLE: Record<string, (who: string, kind: string) => string> = {
   REQUESTED: (who, kind) => `${who}想安排${kind}`,
@@ -25,40 +24,32 @@ export function buildArrangementFlex(p: {
   reply?: { id: string; version: number } | null;
 }): Record<string, any> {
   const tag = p.event === 'REQUESTED' ? '待回覆' : p.event === 'ACCEPTED' ? '已收到' : p.event === 'DECLINED' ? '沒辦法' : '已取消';
-  const tagBg = p.event === 'ACCEPTED' ? '#CCE7CE' : p.event === 'REQUESTED' ? '#FDE69D' : '#FEE4CD';
+  const tagBg = p.event === 'ACCEPTED' ? C.okSoft : p.event === 'REQUESTED' ? C.sunSoft : C.peach;
   const body: any[] = [
+    cardHeader(assetBase(), { sticker: 'calendar', tint: C.sunSoft, kicker: `${p.childAlias} · 托育安排`, title: TITLE[p.event](p.whoLabel, p.kindLabel), tag: { text: tag, bg: tagBg } }),
     {
-      type: 'box', layout: 'horizontal', contents: [
-        { type: 'text', text: `CareLink・${p.childAlias}`, size: 'xs', color: INK2, flex: 4, gravity: 'center' },
-        { type: 'box', layout: 'vertical', flex: 0, backgroundColor: tagBg, cornerRadius: 'xxl', paddingStart: 'md', paddingEnd: 'md', paddingTop: 'xs', paddingBottom: 'xs',
-          contents: [{ type: 'text', text: tag, size: 'xs', color: INK }] },
+      type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md',
+      contents: [
+        text(p.summary, { size: 'md', weight: 'bold' }),
+        ...(p.note ? [text(`備註：${p.note}`, { size: 'sm', color: C.ink2 })] : []),
+        ...(p.responseNote ? [text(`回覆：${p.responseNote}`, { size: 'sm', color: C.ink2 })] : []),
       ],
     },
-    { type: 'text', text: TITLE[p.event](p.whoLabel, p.kindLabel), weight: 'bold', size: 'lg', color: INK, wrap: true, margin: 'md' },
-    { type: 'text', text: p.summary, size: 'md', color: INK, wrap: true, margin: 'sm' },
   ];
-  if (p.note) body.push({ type: 'text', text: `備註：${p.note}`, size: 'sm', color: INK2, wrap: true, margin: 'sm' });
-  if (p.responseNote) body.push({ type: 'text', text: `回覆：${p.responseNote}`, size: 'sm', color: INK2, wrap: true, margin: 'sm' });
-  const bubble: Record<string, any> = {
-    type: 'bubble',
-    size: 'kilo',
-    styles: { body: { backgroundColor: '#FDF9EA' }, footer: { backgroundColor: '#FDF9EA' } },
-    body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents: body },
-  };
   const footer: any[] = [];
   if (p.reply) {
     const data = (decision: string) => `action=arrangement_reply&id=${p.reply!.id}&decision=${decision}&v=${p.reply!.version}`;
     footer.push({
       type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
-        { type: 'button', style: 'primary', color: '#FED139', height: 'sm', action: { type: 'postback', label: '可以', data: data('ACCEPT') } },
-        { type: 'button', style: 'secondary', color: '#F9EDD9', height: 'sm', action: { type: 'postback', label: '這次沒辦法', data: data('DECLINE') } },
+        { ...sunButton('可以', { type: 'postback', data: data('ACCEPT'), displayText: '可以' }), flex: 1 },
+        { ...softButton('這次沒辦法', { type: 'postback', data: data('DECLINE'), displayText: '這次沒辦法' }), flex: 1 },
       ],
     });
   }
   if (p.appUrl) {
-    footer.push({ type: 'button', style: p.reply ? 'link' : 'primary', color: p.reply ? INK : '#FED139', height: 'sm',
-      action: { type: 'uri', label: p.reply ? '看詳細或寫回覆' : '打開 CareLink', uri: p.appUrl } });
+    footer.push(p.reply
+      ? linkButton('看詳細或寫回覆', C.ink2, { type: 'uri', uri: p.appUrl })
+      : sunButton('打開 CareLink', { type: 'uri', label: '打開 CareLink', uri: p.appUrl }));
   }
-  if (footer.length) bubble.footer = { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: 'md', contents: footer };
-  return bubble;
+  return bubble(body, footer);
 }

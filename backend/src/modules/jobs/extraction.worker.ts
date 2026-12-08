@@ -37,6 +37,7 @@ export function eveningPickup(iso: string | null | undefined, sentAt: Date): any
   return iso;
 }
 
+export const NOTHING_FOUND_TEXT = '這則訊息沒有看到要記的照護內容。要記錄的話，可以像這樣寫：「11:40 喝奶 150」。';
 export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記。';
 export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄。';
 @Injectable()
@@ -397,7 +398,14 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       // anything unclear waits in the app. One-to-one chats get the usual confirmation card.
       const inGroup = Boolean((payloadRefs as any)?.groupId);
       const targetLineUser = inGroup ? undefined : (payloadRefs as any)?.lineUserId;
+      // A message with nothing to record (only a supply need, or small talk) gets no record card.
+      let nothingToRecord = true;
       for (const draft of drafts) {
+        if (!(draft.items as any[]).length) {
+          await this.prisma.draftBatch.update({ where: { id: draft.id }, data: { status: 'CANCELLED' } });
+          continue;
+        }
+        nothingToRecord = false;
         if (inGroup && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
           try {
             await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
@@ -431,6 +439,9 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         }
       }
       const draft = drafts[0];
+      if (nothingToRecord && !(extraction.output.supply_needs || []).some((sn) => sn.temporal_status !== 'NEGATED') && this.lineMessagingService && targetLineUser) {
+        await this.lineMessagingService.pushTextMessage(targetLineUser, NOTHING_FOUND_TEXT, job.id).catch(() => false);
+      }
 
       // 10.6 Handle Extracted Supply Needs (AI candidate -> SupplyDraft -> User confirmation -> SupplyTask)
       if (extraction.output.supply_needs && extraction.output.supply_needs.length > 0) {

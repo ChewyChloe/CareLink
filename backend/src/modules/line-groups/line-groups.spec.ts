@@ -202,6 +202,21 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(pushes).toEqual([caregiver.line_sub, caregiver.line_sub]);
   });
 
+  it('in a private chat, a message with only a supply need gets the supply card and no empty record card', async () => {
+    pushes.length = 0;
+    const flexes: any[] = [];
+    const spy = jest.spyOn(line, 'pushFlexMessage').mockImplementation(async (...a: any[]) => { flexes.push(a[2]); pushes.push(a[0]); return true; });
+    const private_ = (text: string) => webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+    const [r] = await private_('尿布剩5片，明天記得補M號一包');
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('SUCCEEDED');
+    expect(flexes).toHaveLength(1);
+    expect(JSON.stringify(flexes[0])).toContain('action=confirm_supply_draft');
+    expect(JSON.stringify(flexes[0])).toContain('M 號');
+    expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } })).status).toBe('CANCELLED');
+    spy.mockRestore();
+  });
+
   it('in a private chat, says so when a message could not be turned into records', async () => {
     const texts: string[] = [];
     const lineSpy: any = { ...line, pushTextMessage: async (_to: string, text: string) => { texts.push(text); return true; } };
