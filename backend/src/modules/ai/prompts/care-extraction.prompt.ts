@@ -1,3 +1,4 @@
+import { phrasePromptSection } from '../care-phrases';
 /**
  * CareLink AI Prompt Registry: Care Event Extraction
  */
@@ -13,7 +14,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 
 export const CARE_EVENT_EXTRACTION_PROMPT_METADATA: PromptMetadata = {
   promptId: 'care_event_extraction:v1',
-  promptVersion: '1.0.0',
+  promptVersion: '1.1.0',
   schemaVersion: '1.0.0',
   description: 'Extracts childcare timeline events from sanitized LINE messages with strict factual boundaries and JSON schema.',
 };
@@ -51,6 +52,8 @@ Only the following event_type values are valid:
 - PLANNED_PICKUP: Intent or schedule for someone to pick up the child, including a parent saying when they will arrive ("今天7點半才到", "會晚一點，大概六點半到"). Pickup clock times are afternoon or evening unless 早上/上午 is said: "7點半" means 19:30.
 - MEAL: Solid food, snack, or meal.
 - NIGHT_STAY: Overnight childcare.
+
+${phrasePromptSection()}
 
 ### SUPPLY NEED EXTRACTION RULES
 In addition to care events, extract any childcare supplies replenishment or inventory notices into supply_needs:

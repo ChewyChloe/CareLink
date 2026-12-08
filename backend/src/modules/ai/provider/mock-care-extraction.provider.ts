@@ -1,3 +1,4 @@
+import { phraseRegex } from '../care-phrases';
 import { Injectable } from '@nestjs/common';
 import {
   CareExtractionProvider,
@@ -149,7 +150,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       const textWithoutTime = segTrim.replace(/(\d{1,2}[:：點]\d{2}|\d{1,2}點半?|[一二兩三四五六七八九十]+點半?)/g, '');
 
       // A. Feeding (milk, formula, water, medicine)
-      if (/喝|奶|配方|母乳|藥水|150ml|120ml|180ml|200ml/i.test(segTrim)) {
+      if (phraseRegex('FEED').test(segTrim) || /藥水/.test(segTrim)) {
         const amountMatch = textWithoutTime.match(/(\d+)\s*(ml|cc|oz|瓶)?/i);
         const amount = amountMatch ? parseInt(amountMatch[1], 10) : undefined;
         // A bare number is ml: that is how caregivers in Taiwan measure milk.
@@ -180,7 +181,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // B. Sleep Start
-      if ((/睡著|入睡|睡了|睡覺/i.test(segTrim) || /還沒/i.test(segTrim)) && !/醒/i.test(segTrim)) {
+      if ((phraseRegex('SLEEP_START').test(segTrim) || /還沒/i.test(segTrim)) && !phraseRegex('SLEEP_END').test(segTrim)) {
         const missing: string[] = [];
         if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
         if (!childForSeg && input.availableChildrenTokens.length > 1) {
@@ -201,7 +202,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // C. Sleep End
-      if (/醒|起床|醒來/i.test(segTrim)) {
+      if (phraseRegex('SLEEP_END').test(segTrim)) {
         const missing: string[] = [];
         if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
         if (!childForSeg && input.availableChildrenTokens.length > 1) {
@@ -222,7 +223,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // D. Check out / Pickup
-      if (/接走|接|回家|才到|會到/i.test(segTrim)) {
+      if (phraseRegex('CHECK_OUT').test(segTrim) || /接|才到|會到/.test(segTrim)) {
         // "7點半才到": the parent saying when they will come is a planned pickup.
         const arriving = /才到|會到/.test(segTrim);
         const status = arriving && temporal === 'ACTUAL' ? 'PLANNED' : temporal;
@@ -251,7 +252,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // E. Check In
-      if (/送到|抵達|進托|到家/i.test(segTrim)) {
+      if (phraseRegex('CHECK_IN').test(segTrim)) {
         const missing: string[] = [];
         if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
         if (!childForSeg && input.availableChildrenTokens.length > 1) {
@@ -272,7 +273,7 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       }
 
       // F. Meal
-      if (/副食品|吃粥|吃麵|吃飯|吃果泥|米餅|吃了/i.test(segTrim)) {
+      if (phraseRegex('MEAL').test(segTrim) && !/藥/.test(segTrim)) {
         const missing: string[] = [];
         if (!occurredAt && temporal === 'ACTUAL') missing.push('occurred_at');
         if (!childForSeg && input.availableChildrenTokens.length > 1) {
