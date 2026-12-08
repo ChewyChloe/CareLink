@@ -73,7 +73,6 @@ export class SupplyFlexBuilder extends FlexFormat {
     const facts = [
       sizeText(size) ? factRow('尺寸', sizeText(size)!, true) : null,
       factRow('要帶', note, true),
-      remainingQuantity ? factRow('保母那邊', `剩 ${remainingQuantity.replace(/^剩\s*/, '')}`) : null,
     ].filter(Boolean);
     return bubble([
       cardHeader(base, {
