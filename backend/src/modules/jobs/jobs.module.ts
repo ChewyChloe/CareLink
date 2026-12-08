@@ -1,3 +1,4 @@
+import { ArrangementsModule } from '../arrangements/arrangements.module';
 import { Module, forwardRef } from '@nestjs/common';
 import { ExtractionWorker } from './extraction.worker';
 import { SupplyReminderWorker } from './supply-reminder.worker';
@@ -17,7 +18,7 @@ import { CalendarModule } from '../calendar/calendar.module';
 import { PickupModule } from '../pickup/pickup.module';
 
 @Module({
-  imports: [AiModule, CareModule, CalendarModule, PickupModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
+  imports: [AiModule, CareModule, CalendarModule, PickupModule, ArrangementsModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
   providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
   exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
 })

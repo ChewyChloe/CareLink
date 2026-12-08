@@ -8,7 +8,7 @@ import { SupplyReminderService } from '../handoff/supply-reminder.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
 import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
-import { NO_CHILDREN_TEXT, NOT_RECORDED_TEXT } from '../jobs/extraction.worker';
+import { NO_CHILDREN_TEXT, NOT_RECORDED_TEXT, NOTHING_FOUND_TEXT } from '../jobs/extraction.worker';
 
 describe('parseLinkText', () => {
   it('reads the code in the forms people type', () => {
@@ -230,6 +230,28 @@ describe('LINE groups (live PostgreSQL)', () => {
     }
     expect(res.status).toBe('DEAD');
     expect(texts).toEqual([NOT_RECORDED_TEXT]);
+  });
+
+  it('in a private chat, 延托 becomes a request to the parents; a message with nothing in it gets words, not a card', async () => {
+    const texts: string[] = [];
+    const lineSpy: any = { ...line, replyTextMessage: async () => false, pushTextMessage: async (_to: string, text: string) => { texts.push(text); return true; }, pushFlexMessage: async () => { texts.push('CARD'); return true; } };
+    const worker = new ExtractionWorker(prisma, new AiService({ get: () => undefined } as any), encryption, lineSpy, config, new DraftService(prisma), new SupplyReminderService(prisma), arrangements);
+    const say = async (text: string) => {
+      const [r] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+      return worker.processExtractJob(r.jobId!, 'mock');
+    };
+    await say('延托 30 分鐘');
+    expect(texts.pop()).toContain('要幫哪個寶寶安排延托');
+    await say('湯圓 延托到 18:30');
+    expect(texts.pop()).toMatch(/^已幫湯圓提出\d+\/\d+ 延托，18:30 接\n等家長回覆/);
+    const made = await prisma.careArrangement.findMany({ where: { requested_by: caregiver.id, kind: 'OVERTIME', end_time: '18:30' } });
+    expect(made).toHaveLength(1);
+    expect(await prisma.job.count({ where: { kind: 'ARRANGEMENT_NOTICE', dedupe_key: `arrangement:${made[0].id}:REQUESTED` } })).toBe(1);
+    await prisma.job.deleteMany({ where: { dedupe_key: `arrangement:${made[0].id}:REQUESTED` } });
+    await prisma.careArrangement.deleteMany({ where: { id: made[0].id } });
+
+    await say('哈囉');
+    expect(texts).toEqual([NOTHING_FOUND_TEXT]);
   });
 
   it('a card goes out even when the caregiver has several babies and the message names none', async () => {

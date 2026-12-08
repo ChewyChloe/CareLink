@@ -1,3 +1,6 @@
+import { ArrangementsService } from '../arrangements/arrangements.service';
+import { afterEnd, parseArrangementAsk } from '../arrangements/arrangement-ask';
+import { describeArrangement } from '../arrangements/arrangement-text';
 import { answerCareQuestion, childrenAsked, parseCareQuestion } from '../care/care-question';
 import { alreadyRecordedText, findRecorded } from '../care/duplicate-check';
 import { activityTypeOf } from '../ai/care-phrases';
@@ -57,6 +60,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly configService?: ConfigService,
     @Optional() private readonly draftService?: DraftService,
     @Optional() private readonly supplyReminderService?: SupplyReminderService,
+    @Optional() private readonly arrangementsService?: ArrangementsService,
   ) {}
 
   onModuleInit() {
@@ -276,6 +280,45 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       return { jobId, status: 'SUCCEEDED' };
     }
 
+    // 6.45 延托 / 臨托 / 夜托 asked for ("今天延托 30 分鐘"): made into the same request as in the app;
+    // the other side is asked on LINE by the usual arrangement notice.
+    const ask = parseArrangementAsk(plaintext, sourceMessage.received_at);
+    if (ask && this.arrangementsService && this.lineMessagingService && sourceMessage.author_user_id) {
+      const refs = payloadRefs as any;
+      const reply = async (text: string) => {
+        const sent = refs?.replyToken ? await this.lineMessagingService!.replyTextMessage(refs.replyToken, text).catch(() => false) : false;
+        const to = refs?.groupId || refs?.lineUserId;
+        if (!sent && to) await this.lineMessagingService!.pushTextMessage(to, text, job.id).catch(() => false);
+      };
+      const named = authorizedChildren.filter((c) => c.displayAlias && plaintext.includes(c.displayAlias));
+      const kids = named.length ? named : authorizedChildren;
+      const label = ask.kind === 'OVERTIME' ? '延托' : ask.kind === 'NIGHT' ? '夜托' : '臨托';
+      if (kids.length > 1) {
+        await reply(`要幫哪個寶寶安排${label}？請在訊息裡寫名字，例如「${kids[0].displayAlias} ${plaintext.trim()}」`);
+      } else {
+        const child = kids[0];
+        let input: any = { care_date: ask.care_date, kind: ask.kind, start_time: ask.start_time, end_time: ask.end_time };
+        if (ask.kind === 'OVERTIME' && !ask.end_time && ask.extra_minutes) {
+          const plan = (await this.prisma.childRatePlan.findUnique({ where: { child_id: child.id } }))?.plan as any;
+          const end = plan?.monthly?.end ? afterEnd(plan.monthly.end, ask.extra_minutes) : null;
+          if (end) input.end_time = end;
+        }
+        if (ask.kind === 'OVERTIME' && !input.end_time) {
+          await reply(`${child.displayAlias}延托到幾點接？例如「今天延托到 18:30」`);
+        } else {
+          try {
+            const a = await this.arrangementsService.create(sourceMessage.author_user_id, child.id, input);
+            const other = a.requested_role === 'CAREGIVER' ? '家長' : '保母';
+            await reply(`已幫${child.displayAlias}提出${describeArrangement(a)}\n等${other}回覆，回覆了會再通知你`);
+          } catch (e: any) {
+            await reply(`${label}沒有送出：${e.message}`);
+          }
+        }
+      }
+      await this.prisma.job.update({ where: { id: job.id }, data: { status: 'SUCCEEDED', lease_until: null } });
+      return { jobId, status: 'SUCCEEDED' };
+    }
+
     // 6.5 A reply to a card that asked for something ("是哪個寶寶？" → "湯圓"): read it together with
     // the earlier message and replace that card. Only in one-to-one chats, only soon after, and only
     // when nothing from the earlier message was saved or is waiting as a complete card.
@@ -357,7 +400,8 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           authorRole = grant?.role || null;
         }
         // 9. Determine DraftBatch Status
-        const unsupportedHere = unsupportedPlaced ? [] : extraction.output.unsupported || [];
+        // "Nothing I could read" is said in words below, not as a card with an empty row.
+        const unsupportedHere = unsupportedPlaced ? [] : (extraction.output.unsupported || []).filter((u) => u.event_type !== 'UNRECOGNIZED');
         unsupportedPlaced = true;
         const hasUnresolvedItems =
           !groupChildId ||
