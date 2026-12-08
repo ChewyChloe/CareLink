@@ -34,7 +34,6 @@ export class SupplyFlexBuilder extends FlexFormat {
     const due = this.formatFriendlyDate(dueAt || new Date(Date.now() + 24 * 3600_000));
     const facts = [
       sizeText(size) ? factRow('尺寸', sizeText(size)!, true) : null,
-      remainingQuantity ? factRow('現在剩', remainingQuantity) : null,
       quantity ? factRow('要帶', quantity, true) : null,
       factRow('什麼時候', due, true),
     ].filter(Boolean);
