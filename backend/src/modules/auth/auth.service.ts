@@ -2,7 +2,7 @@ import { CONSENT_PURPOSE_TERMS, NOTICE_VERSION } from '../privacy/privacy.consta
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { LineIdentityVerifier } from './line-identity-verifier.service';
+import { LineIdentityVerifier, VerifyOptions } from './line-identity-verifier.service';
 import { SessionService, CareLinkSession } from './session.service';
 import { CookieOptions } from 'express';
 import { menuRoleFor, queueRichMenuLink } from '../line/rich-menu';
@@ -22,13 +22,13 @@ export class AuthService {
    * Authenticates a user using raw LINE ID Token.
    * Verifies with LINE -> extracts trusted sub -> find-or-create CareLink user -> issues CareLink session.
    */
-  async loginWithLineIdToken(idToken: string): Promise<{
+  async loginWithLineIdToken(idToken: string, opts?: VerifyOptions): Promise<{
     token: string;
     session: CareLinkSession;
     user: { id: string; line_provider_id: string; status: string };
     cookieOptions: CookieOptions;
   }> {
-    const verifiedPayload = await this.lineVerifier.verifyIdToken(idToken);
+    const verifiedPayload = await this.lineVerifier.verifyIdToken(idToken, opts);
     const providerId = this.configService.get<string>('LINE_PROVIDER_ID') || 'default_provider';
 
     // Find or create CareLink user based on trusted provider_id + line_sub

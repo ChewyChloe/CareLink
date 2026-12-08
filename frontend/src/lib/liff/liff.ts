@@ -28,6 +28,12 @@ class LiffService {
       };
     }
 
+    // A built app outside the LINE app (a computer browser): the mini app SDK would only send people
+    // to LINE's "scan with your phone" page. They log in with LINE Login instead (AuthContext).
+    if (import.meta.env.PROD && typeof navigator !== 'undefined' && !/\bLine\//i.test(navigator.userAgent)) {
+      return { isReady: false, isLoggedIn: false, isInClient: false };
+    }
+
     const liffId = rawLiffId.replace(/^https:\/\/(?:miniapp|liff)\.line\.me\//, '').trim();
 
     try {

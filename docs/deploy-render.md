@@ -60,6 +60,7 @@
 | **LINE_CHANNEL_SECRET** | 同一頁的 Channel secret |
 | **LINE_CHANNEL_ACCESS_TOKEN** | Messaging API channel → **Messaging API** 分頁最下面，Channel access token（long-lived）按 Issue |
 | **LINE_MINI_APP_CHANNEL_ID** | LINE Mini App channel → **Basic settings** → Channel ID 有 Developing／Review／Published 三個：測試期間用 **Developing** |
+| **LINE_LOGIN_CHANNEL_ID**、**LINE_LOGIN_CHANNEL_SECRET** | 選填，電腦登入用：同一個 Provider 裡的 **LINE Login** channel → **Basic settings** 的 Channel ID 和 Channel secret（見下方「電腦登入」） |
 | **VITE_LIFF_ID** | 同一個 channel 的 LIFF ID，長得像 `2011632269-AbCdEfGh`。也要拿 **Developing** 那個，和上面的 Channel ID 同一階段 |
 
 開發版只有被加進名單的人打得開：在 Mini App channel 的 **Roles** 把要測試的保母、家長加為 **Tester**，對方在 LINE 按接受。之後正式上架，再把這兩個值換成 **Published** 那一組，按 Save, rebuild, and deploy。
@@ -118,6 +119,17 @@ Render 免費方案 15 分鐘沒人用就會睡著，睡著時每日摘要和提
 3. 傳一則語音試試語音轉文字；在記錄裡加一張照片，確認照片看得到。
 
 有問題先看 Render 的 **Logs**；紀錄裡不會出現訊息內容或金鑰。
+
+### 電腦登入
+
+LINE 迷你 App 只能在手機 LINE 裡登入，在電腦會出現「請用 LINE 掃描行動條碼」。電腦改用一個 LINE Login channel 登入：
+
+1. LINE Developers → 跟另外兩個 channel **同一個 Provider** → **Create a new channel** → **LINE Login**。App types 勾 **Web app**。
+2. 進這個 channel → **LINE Login** 分頁 → **Callback URL** 填 `https://<你的網址>/api/auth/line-web/callback`。
+3. **Basic settings** 的 Channel ID 和 Channel secret 填進 Render 的 `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`。
+4. channel 狀態是 Developing 時只有 Roles 裡的人能登入；要給家長用，把它改成 **Published**。
+
+`FRONTEND_ORIGIN` 也要是你的 https 網址。之後在電腦 LINE 點卡片或選單，會用瀏覽器打開，按「以 LINE 登入」即可。
 
 ### 圖文選單（聊天室下方的六格按鈕）
 

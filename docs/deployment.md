@@ -27,7 +27,7 @@ docker run --env-file backend/.env -p 3000:3000 carelink
 | `DATABASE_URL` | PostgreSQL（Supabase 用 transaction pooler，加 `?pgbouncer=true`） |
 | `DATABASE_URL_UNPOOLED` | migration 用（Supabase 用 session pooler；一般 PostgreSQL 可與上面相同） |
 | `FRONTEND_ORIGIN` | 正式 HTTPS 網址，例如 `https://carelink.example.com`；production 必填 |
-| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_PROVIDER_ID`、`LINE_MESSAGING_CHANNEL_ID`、`LINE_MINI_APP_CHANNEL_ID` | LINE Developers Console |
+| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_PROVIDER_ID`、`LINE_MESSAGING_CHANNEL_ID`、`LINE_MINI_APP_CHANNEL_ID`；選填 `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`（電腦登入） | LINE Developers Console |
 | `SESSION_SECRET` | 32 字元以上隨機字串 |
 | `MESSAGE_ENCRYPTION_KEY` | 隨機長字串；上線後不可更改，否則舊訊息讀不出來 |
 | `ANTHROPIC_API_KEY`、`CLAUDE_MODEL` | 把文字整理成紀錄（預設 claude-haiku-5-5） |

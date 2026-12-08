@@ -11,8 +11,11 @@ export interface LineTokenPayload {
   exp: number;
 }
 
+/** channelId: whose login the token is from (default: the mini app). nonce: must match when given. */
+export interface VerifyOptions { channelId?: string; nonce?: string }
+
 export interface ILineIdentityVerifier {
-  verifyIdToken(idToken: string): Promise<LineTokenPayload>;
+  verifyIdToken(idToken: string, opts?: VerifyOptions): Promise<LineTokenPayload>;
 }
 
 @Injectable()
@@ -26,12 +29,12 @@ export class LineIdentityVerifier implements ILineIdentityVerifier {
    * Verifies raw LINE ID token with LINE official verify endpoint.
    * Validates audience, issuer, expiration, and extracts trusted `sub`.
    */
-  async verifyIdToken(idToken: string): Promise<LineTokenPayload> {
+  async verifyIdToken(idToken: string, opts: VerifyOptions = {}): Promise<LineTokenPayload> {
     if (!idToken || typeof idToken !== 'string') {
       throw new UnauthorizedException('ID token is missing or invalid');
     }
 
-    const expectedChannelId = this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID');
+    const expectedChannelId = opts.channelId || this.configService.get<string>('LINE_MINI_APP_CHANNEL_ID');
     if (!expectedChannelId) {
       this.logger.error('LINE_MINI_APP_CHANNEL_ID is not configured');
       throw new UnauthorizedException('Server LINE configuration missing');
@@ -46,6 +49,7 @@ export class LineIdentityVerifier implements ILineIdentityVerifier {
         body: new URLSearchParams({
           id_token: idToken,
           client_id: expectedChannelId,
+          ...(opts.nonce ? { nonce: opts.nonce } : {}),
         }),
       });
 

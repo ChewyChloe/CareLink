@@ -37,6 +37,11 @@ services:
         sync: false
       - key: LINE_MINI_APP_CHANNEL_ID
         sync: false
+      # Logging in from a computer browser: a LINE Login channel in the same provider (optional).
+      - key: LINE_LOGIN_CHANNEL_ID
+        sync: false
+      - key: LINE_LOGIN_CHANNEL_SECRET
+        sync: false
       # Made once by Render. Never change MESSAGE_ENCRYPTION_KEY afterwards: stored messages could no longer be read.
       - key: SESSION_SECRET
         generateValue: true
