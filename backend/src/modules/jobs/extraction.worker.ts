@@ -1,3 +1,4 @@
+import { answerCareQuestion, childrenAsked, parseCareQuestion } from '../care/care-question';
 import { alreadyRecordedText, findRecorded } from '../care/duplicate-check';
 import { activityTypeOf } from '../ai/care-phrases';
 import { liffIdFromEnv } from '../../common/liff';
@@ -261,6 +262,20 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       }
       return { jobId, status: 'DEAD', errorCode: 'NO_AUTHORIZED_CHILDREN' };
     }
+    // 6.4 A question about today ("今天最後一次喝奶什麼時候？"): answered from the saved records,
+    // without the AI, to whoever asked (in the group when asked there). Nothing is recorded.
+    const question = parseCareQuestion(plaintext);
+    if (question && this.lineMessagingService) {
+      const refs = payloadRefs as any;
+      const answers = await Promise.all(childrenAsked(plaintext, authorizedChildren).map((c) => answerCareQuestion(this.prisma, c, question)));
+      const answer = answers.join('\n\n');
+      const sent = refs?.replyToken ? await this.lineMessagingService.replyTextMessage(refs.replyToken, answer).catch(() => false) : false;
+      const to = refs?.groupId || refs?.lineUserId;
+      if (!sent && to) await this.lineMessagingService.pushTextMessage(to, answer, job.id).catch(() => false);
+      await this.prisma.job.update({ where: { id: job.id }, data: { status: 'SUCCEEDED', lease_until: null } });
+      return { jobId, status: 'SUCCEEDED' };
+    }
+
     // 6.5 A reply to a card that asked for something ("是哪個寶寶？" → "湯圓"): read it together with
     // the earlier message and replace that card. Only in one-to-one chats, only soon after, and only
     // when nothing from the earlier message was saved or is waiting as a complete card.
