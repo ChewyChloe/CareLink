@@ -133,8 +133,8 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(await prisma.careEvent.count({ where: { child_id: big.id, event_type: 'FEED' } })).toBe(1);
     expect(pushes).toEqual([]);
     expect(replies).toEqual([]);
-    // something unclear (no unit) waits in the app as a draft, still without a word in the group
-    const [r2] = await say(caregiver, '15:00喝100');
+    // something unclear (no time) waits in the app as a draft, still without a word in the group
+    const [r2] = await say(caregiver, '喝奶100');
     const res2 = await extraction.processExtractJob(r2.jobId!, 'mock');
     expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res2.draftBatchId! } })).status).toBe('NEEDS_INPUT');
     expect(pushes).toEqual([]);
@@ -201,6 +201,15 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(res.status).toBe('SUCCEEDED');
     expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } }))).toMatchObject({ child_id: null, status: 'NEEDS_INPUT' });
     expect(pushes).toEqual([caregiver.line_sub]);
+
+    // replying with just the name fills it in: a new card for 湯圓, and the old one is gone
+    const [r2] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text: '湯圓' } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+    const res2 = await extraction.processExtractJob(r2.jobId!, 'mock');
+    const filled = await prisma.draftBatch.findUniqueOrThrow({ where: { id: res2.draftBatchId! } });
+    expect(filled).toMatchObject({ child_id: big.id, status: 'PENDING_CONFIRMATION' });
+    expect((filled.items as any[]).map((i) => [i.event_type, i.payload.amount_ml])).toEqual([['FEED', 150]]);
+    expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } })).status).toBe('CANCELLED');
+    expect(pushes).toEqual([caregiver.line_sub, caregiver.line_sub]);
   });
 
   it('answers a 托育安排 from the 可以 / 這次沒辦法 buttons, in the group or in private', async () => {

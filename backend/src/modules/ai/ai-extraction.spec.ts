@@ -175,7 +175,7 @@ describe('Stage 4: AI Care Event Extraction Specification', () => {
       expect(res.output.events[0].temporal_status).not.toBe('ACTUAL');
     });
 
-    it('「喝150」without unit → flags amount_unit in missing_fields, never guesses ml', async () => {
+    it('「喝150」without unit → 150 ml, never asks for the unit', async () => {
       const res = await mockProvider.extract({
         sanitizedText: '喝150',
         availableChildrenTokens: ['CHILD_A'],
@@ -186,9 +186,8 @@ describe('Stage 4: AI Care Event Extraction Specification', () => {
       expect(res.output.events).toHaveLength(1);
       const ev = res.output.events[0];
       expect(ev.payload.amount).toBe(150);
-      expect(ev.payload.amount_unit).toBeUndefined();
-      expect(ev.missing_fields).toContain('amount_unit');
-      expect(res.output.requires_user_input).toBe(true);
+      expect(ev.payload.amount_unit).toBe('ml');
+      expect(ev.missing_fields).not.toContain('amount_unit');
     });
   });
 

@@ -23,7 +23,7 @@ const look = (type: string) => LOOK[type] || { sticker: 'journal', tint: C.well 
 
 /** What a missing field means, in words a caregiver uses. */
 const MISSING: Record<string, string> = {
-  amount_ml: '喝了多少', amount: '喝了多少', amount_unit: '單位（ml 或 cc）', occurred_at: '幾點', child: '是哪個寶寶',
+  amount_ml: '喝了多少', amount: '喝了多少', occurred_at: '幾點', child: '是哪個寶寶',
 };
 
 /** The HTTPS origin the stickers are served from (first https entry of FRONTEND_ORIGIN). */
@@ -78,10 +78,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     const rows = draft.items.map((item) => this.recordRow(base, item));
 
-    const note = text(
-      needsInput ? '有些地方要補，先到 App 裡填好再存。' : '還沒存成紀錄，看過沒問題再按確認。',
-      { size: 'xs', color: C.ink2, margin: 'md' },
-    );
+    const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認。', { size: 'xs', color: C.ink2, margin: 'md' })];
 
     const footer: any[] = [];
     if (!needsInput) {
@@ -104,7 +101,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     return {
       type: 'bubble', size: 'mega',
-      body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: 'lg', backgroundColor: C.paper, contents: [header, ...rows, note] },
+      body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: 'lg', backgroundColor: C.paper, contents: [header, ...rows, ...note] },
       footer: { type: 'box', layout: 'vertical', paddingAll: 'lg', paddingTop: 'none', backgroundColor: C.paper, contents: footer },
       styles: { body: { backgroundColor: C.paper }, footer: { backgroundColor: C.paper } },
     };
@@ -124,7 +121,7 @@ export class DraftFlexBuilder extends FlexFormat {
     if (details.tag) title.push(pill(details.tag, C.okSoft, C.ok));
     const middle: any[] = [{ type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: title }];
     if (details.summary) middle.push(text(details.summary, { size: 'sm', color: C.ink2, margin: 'xs' }));
-    if (missing.length) middle.push(text(`還缺：${missing.join('、')}`, { size: 'xs', color: C.alert, margin: 'xs' }));
+    if (missing.length) middle.push(text(`還缺：${missing.join('、')}（直接回覆就能補上）`, { size: 'xs', color: C.alert, margin: 'xs' }));
 
     return {
       type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', paddingAll: 'md',

@@ -160,13 +160,9 @@ export class MockCareExtractionProvider implements CareExtractionProvider {
       if (/喝|奶|配方|母乳|藥水|150ml|120ml|180ml|200ml/i.test(segTrim)) {
         const amountMatch = textWithoutTime.match(/(\d+)\s*(ml|cc|oz|瓶)?/i);
         const amount = amountMatch ? parseInt(amountMatch[1], 10) : undefined;
-        const unit = amountMatch && amountMatch[2] ? amountMatch[2].toLowerCase() : undefined;
+        // A bare number is ml: that is how caregivers in Taiwan measure milk.
+        const unit = amountMatch && amountMatch[2] ? amountMatch[2].toLowerCase() : amount ? 'ml' : undefined;
         const missing: string[] = [];
-
-        if (amount && !unit) {
-          missing.push('amount_unit');
-          requiresUserInput = true;
-        }
         if (!occurredAt && temporal === 'ACTUAL') {
           missing.push('occurred_at');
         }

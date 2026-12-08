@@ -240,6 +240,12 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       }
       return { jobId, status: 'DEAD', errorCode: 'NO_AUTHORIZED_CHILDREN' };
     }
+    // 6.5 A reply to a card that asked for something ("是哪個寶寶？" → "湯圓"): read it together with
+    // the earlier message and replace that card. Only in one-to-one chats, only soon after, and only
+    // when nothing from the earlier message was saved or is waiting as a complete card.
+    const answered = await this.findDraftToComplete(sourceMessage, payloadRefs);
+    if (answered) plaintext = `${answered.text}\n${plaintext}`;
+
     // 7. Execute AI Extraction with Sanitization
     try {
       const referenceDate = sourceMessage.received_at.toISOString().split('T')[0];
@@ -250,6 +256,17 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         messageSentAt: sourceMessage.received_at,
         forceProvider,
       });
+
+      // A drink with a number but no unit is ml; never ask the caregiver for it.
+      let unitOnly = false;
+      for (const ev of extraction.output.events) {
+        const amount = ev.payload?.amount ?? ev.payload?.amount_ml;
+        if (ev.event_type === 'FEED' && amount !== undefined && !ev.payload.amount_unit) ev.payload.amount_unit = 'ml';
+        if (ev.missing_fields.includes('amount_unit')) { ev.missing_fields = ev.missing_fields.filter((f) => f !== 'amount_unit'); unitOnly = true; }
+      }
+      if (unitOnly && !extraction.output.events.some((e) => e.missing_fields.length) && !(extraction.output.unsupported || []).length) {
+        extraction.output.requires_user_input = false;
+      }
 
       // 8. Map Pseudonymized child_ref tokens back to real Child IDs
       let targetChildId: string | null = null;
@@ -349,6 +366,9 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           },
         });
         drafts.push(draft);
+      }
+      if (answered) {
+        await this.prisma.draftBatch.updateMany({ where: { id: { in: answered.draftIds }, status: 'NEEDS_INPUT' }, data: { status: 'CANCELLED' } });
       }
       // The relationship for supply needs below: only when the message is about one baby.
       relationshipId = drafts.find((d) => d.child_id === targetChildId)?.relationship_id ?? null;
@@ -523,6 +543,40 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
 
     const d = new Date(trimmed);
     return isNaN(d.getTime()) ? trimmed : d.toISOString();
+  }
+
+  /** How long after a card asking for something a reply still counts as the answer. */
+  static readonly ANSWER_WINDOW_MS = 30 * 60 * 1000;
+
+  /** The earlier message whose card this one answers, if any. */
+  private async findDraftToComplete(sourceMessage: any, payloadRefs: any): Promise<{ text: string; draftIds: string[] } | null> {
+    if (!sourceMessage.author_user_id || payloadRefs?.groupId) return null;
+    const last = await this.prisma.draftBatch.findFirst({
+      where: {
+        created_by: sourceMessage.author_user_id,
+        status: 'NEEDS_INPUT',
+        created_at: { gt: new Date(Date.now() - ExtractionWorker.ANSWER_WINDOW_MS) },
+        AND: [{ source_message_id: { not: null } }, { source_message_id: { not: sourceMessage.id } }],
+      },
+      orderBy: { created_at: 'desc' },
+    });
+    if (!last?.source_message_id) return null;
+    // Only something a reply can fill in: not "please enter this in the app".
+    const items = (last.items as any[]) || [];
+    const askable = !last.child_id || items.some((it) => (it.missing_fields || []).some((f: string) => f !== 'requires_manual_entry'));
+    if (!askable) return null;
+    const siblings = await this.prisma.draftBatch.findMany({ where: { source_message_id: last.source_message_id }, select: { id: true, status: true } });
+    if (siblings.some((d) => d.status !== 'NEEDS_INPUT' && d.status !== 'CANCELLED')) return null;
+    const earlier = await this.prisma.sourceMessage.findUnique({ where: { id: last.source_message_id } });
+    if (!earlier?.body_ciphertext || earlier.withdrawn_at) return null;
+    // A card from a LINE group is answered in the app, not by a private message.
+    const earlierJob = await this.prisma.job.findFirst({ where: { dedupe_key: `extract:${earlier.channel_id}:${earlier.line_message_id}` } });
+    if (!earlierJob || (earlierJob.payload_refs as any)?.groupId) return null;
+    try {
+      return { text: this.encryptionService.decrypt(earlier.body_ciphertext), draftIds: siblings.filter((d) => d.status === 'NEEDS_INPUT').map((d) => d.id) };
+    } catch {
+      return null;
+    }
   }
 
   private async markJobDead(jobId: string, errorCode: string) {
