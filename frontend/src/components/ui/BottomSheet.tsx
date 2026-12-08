@@ -13,15 +13,19 @@ export const BottomSheet: React.FC<{
   children: React.ReactNode;
 }> = ({ open, onClose, title, icon, footer, children }) => {
   const panel = useRef<HTMLDivElement>(null);
+  // Callers often pass a new onClose on every render (every keystroke): keep the latest one here
+  // so focus is moved into the sheet only when it opens, never away from the field being typed in.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => panel.current?.focus());
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   // Rendered on <body>: a parent with backdrop-blur (the page header) would otherwise trap a fixed sheet inside it.
   return createPortal(
