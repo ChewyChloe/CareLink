@@ -41,7 +41,7 @@ export class SupplyFlexBuilder extends FlexFormat {
     return bubble([
       cardHeader(base, { sticker: l.sticker, tint: l.tint, kicker: `${childAlias || '寶寶'} · 用品`, title: `請家長帶${itemName}`, tag: { text: '待確認', bg: C.sunSoft } }),
       { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', contents: facts },
-      text('確認後會提醒家長帶來。', { size: 'xs', color: C.ink2 }),
+      text('確認後會提醒家長帶來', { size: 'xs', color: C.ink2 }),
     ], [
       sunButton('確認，提醒家長', { type: 'postback', data: `action=confirm_supply_draft&id=${draftId}`, displayText: '確認用品提醒' }),
       {
@@ -81,7 +81,7 @@ export class SupplyFlexBuilder extends FlexFormat {
         tag: daysWaiting ? { text: `第 ${daysWaiting} 天`, bg: C.peach } : { text: '請準備', bg: C.sunSoft },
       }),
       { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', contents: facts },
-      text(daysWaiting ? `提醒過 ${daysWaiting} 天了，保母那邊還沒收到。` : '準備好後按一下，保母就知道了。', { size: 'xs', color: C.ink2 }),
+      text(daysWaiting ? `提醒過 ${daysWaiting} 天了，保母那邊還沒收到` : '準備好後按一下，保母就知道了', { size: 'xs', color: C.ink2 }),
     ], [
       sunButton('我已準備', { type: 'postback', data: `action=supply_packed&id=${supplyTaskId}`, displayText: `${itemName}準備好了` }),
       ...(shop ? [linkButton('看購買選項', C.ink2, { type: 'uri', uri: shop })] : []),

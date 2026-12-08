@@ -47,7 +47,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     const rows = draft.items.map((item) => this.recordRow(base, item));
 
-    const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認。', { size: 'xs', color: C.ink2, margin: 'md' })];
+    const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
 
     const footer: any[] = [];
     if (!needsInput) {

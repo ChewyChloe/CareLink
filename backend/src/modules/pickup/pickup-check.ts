@@ -75,7 +75,7 @@ export interface DoneInput { child: string; time: string; overtime: number | nul
 export function pickupDoneCard(i: DoneInput) {
   const detail = i.overtime && i.cash
     ? [`延托 ${fmtSpan(i.overtime)} 已算進 ${i.month} 月帳單`, '這筆延托費今天收現金了嗎？']
-    : ['今天沒有到達紀錄，延托還算不出來。補記到達時間後會自動算進帳單。'];
+    : ['今天沒有到達紀錄，延托還算不出來。補記到達時間後會自動算進帳單'];
   const footer: any[] = [];
   if (i.overtime && i.cash) {
     footer.push(sunButton('已收現金', { type: 'postback', data: `action=pickup_cash&child=${i.cash.childId}&period=${i.cash.period}&key=${i.cash.key}`, displayText: '已收現金' }));

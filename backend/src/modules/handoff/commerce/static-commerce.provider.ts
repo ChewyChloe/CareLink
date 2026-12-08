@@ -338,13 +338,13 @@ export class StaticCommerceProvider implements CommerceProvider {
     const fastestPool = [...pool].sort((a, b) => a.deliveryHours - b.deliveryHours || a.unitPrice - b.unitPrice);
     const fastestProduct = fastestPool[0];
     const fastestReason = isUrgent
-      ? '最快到貨：明天前需要補充，因此優先推薦可最快到貨商品。'
-      : `最快到貨：預計 ${fastestProduct.estimatedDelivery}，物流最迅速。`;
+      ? '最快到貨：明天前需要補充，因此優先推薦可最快到貨商品'
+      : `最快到貨：預計 ${fastestProduct.estimatedDelivery}，物流最迅速`;
 
     // Option B: CHEAPEST_UNIT_PRICE
     const cheapestPool = [...pool].sort((a, b) => a.unitPrice - b.unitPrice || a.deliveryHours - b.deliveryHours);
     const cheapestProduct = cheapestPool[0];
-    const cheapestReason = `最省單價：每${cheapestProduct.unitPriceUnit} NT$${cheapestProduct.unitPrice}，目前三個方案最低。`;
+    const cheapestReason = `最省單價：每${cheapestProduct.unitPriceUnit} NT$${cheapestProduct.unitPrice}，目前三個方案最低`;
 
     // Option C: PREFERRED_BRAND
     let preferredProduct: CommerceProduct;
@@ -356,17 +356,17 @@ export class StaticCommerceProvider implements CommerceProvider {
       );
       if (brandMatches.length > 0) {
         preferredProduct = brandMatches.sort((a, b) => a.unitPrice - b.unitPrice)[0];
-        preferredReason = `偏好品牌：符合指定偏好品牌【${preferredProduct.brand}】，品質信賴。`;
+        preferredReason = `偏好品牌：符合指定偏好品牌【${preferredProduct.brand}】，品質信賴`;
       } else {
         // Fallback to top rated brand in pool
         preferredProduct = pool.find((p) => p.id !== fastestProduct.id && p.id !== cheapestProduct.id) || pool[0];
-        preferredReason = `偏好品牌：家長首選推薦品牌【${preferredProduct.brand}】，好評熱銷。`;
+        preferredReason = `偏好品牌：家長首選推薦品牌【${preferredProduct.brand}】，好評熱銷`;
       }
     } else {
       // Brand is chosen from diverse selection distinct from A/B if possible
       const alternate = pool.find((p) => p.id !== fastestProduct.id && p.id !== cheapestProduct.id);
       preferredProduct = alternate || pool[pool.length - 1];
-      preferredReason = `偏好品牌：家長首選推薦品牌【${preferredProduct.brand}】，品質口碑保證。`;
+      preferredReason = `偏好品牌：家長首選推薦品牌【${preferredProduct.brand}】，品質口碑保證`;
     }
 
     // Assemble options

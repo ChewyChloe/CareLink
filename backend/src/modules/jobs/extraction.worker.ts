@@ -37,9 +37,9 @@ export function eveningPickup(iso: string | null | undefined, sentAt: Date): any
   return iso;
 }
 
-export const NOTHING_FOUND_TEXT = '這則訊息沒有看到要記的照護內容。要記錄的話，可以像這樣寫：「11:40 喝奶 150」。';
-export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記。';
-export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄。';
+export const NOTHING_FOUND_TEXT = '這則訊息沒有看到要記的照護內容。要記錄的話，可以像這樣寫：「11:40 喝奶 150」';
+export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記';
+export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄';
 @Injectable()
 export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExtractionWorker.name);

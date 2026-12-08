@@ -7,10 +7,10 @@ export const LINK_CODE_MINUTES = 30;
 export const LINK_WORD = '綁定';
 
 export const GROUP_TEXT = {
-  joined: `大家好，我是 CareLink。\n請保母在 CareLink 的「LINE 群組」按「產生綁定碼」，把「${LINK_WORD} 六位數字」貼到這個群組就連好了。`,
-  linked: (names: string[]) => `已連結：${names.join('、')}。\n之後的提醒會發在這個群組；大家在這裡說的照護紀錄，CareLink 會直接記下來，不會再發一次。`,
-  badCode: '這個綁定碼不對或已過期，請在 CareLink 重新產生。',
-  notOwner: '請由產生綁定碼的保母本人貼上綁定碼。',
+  joined: `大家好，我是 CareLink。\n請保母在 CareLink 的「LINE 群組」按「產生綁定碼」，把「${LINK_WORD} 六位數字」貼到這個群組就連好了`,
+  linked: (names: string[]) => `已連結：${names.join('、')}。\n之後的提醒會發在這個群組；大家在這裡說的照護紀錄，CareLink 會直接記下來，不會再發一次`,
+  badCode: '這個綁定碼不對或已過期，請在 CareLink 重新產生',
+  notOwner: '請由產生綁定碼的保母本人貼上綁定碼',
 };
 
 const activeCaregiver = (userId: string, now = new Date()) => ({

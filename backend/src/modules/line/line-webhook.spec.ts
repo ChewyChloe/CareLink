@@ -479,7 +479,7 @@ describe('Stage 2: LINE Messaging API Webhook Tests', () => {
       expect(res[0].status).toBe('quick_record_prompt_sent');
       expect(mockMessaging.replyTextMessage).toHaveBeenCalledWith(
         'test_reply_token_qr',
-        '請輸入實際照護內容，CareLink 會先整理成草稿，確認後才正式記錄。',
+        '請輸入實際照護內容，CareLink 會先整理成草稿，確認後才正式記錄',
       );
       // Zero jobs or source messages created!
       expect(jobsTable.size).toBe(0);

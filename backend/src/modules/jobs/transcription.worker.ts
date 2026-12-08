@@ -22,11 +22,11 @@ const fetchLineContent: LineContentFetcher = async (messageId, token) => {
 };
 
 export const VOICE_REPLIES = {
-  tooLong: '語音太長了，請分成 3 分鐘以內的幾段，或直接打字。',
-  unclear: '這段語音沒聽清楚，請再說一次，或直接打字。',
-  unavailable: '目前還不能聽語音，請先用打字記錄。',
-  failed: '這段語音這次沒有轉成文字。可以過幾分鐘再傳一次，或直接打字。',
-  heard: (text: string) => `聽到的是：「${text}」\n我整理成紀錄，請確認。`,
+  tooLong: '語音太長了，請分成 3 分鐘以內的幾段，或直接打字',
+  unclear: '這段語音沒聽清楚，請再說一次，或直接打字',
+  unavailable: '目前還不能聽語音，請先用打字記錄',
+  failed: '這段語音這次沒有轉成文字。可以過幾分鐘再傳一次，或直接打字',
+  heard: (text: string) => `聽到的是：「${text}」\n我整理成紀錄，請確認`,
 };
 
 /**

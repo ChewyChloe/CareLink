@@ -440,17 +440,17 @@ export class LineWebhookService {
     if (!this.pickups) return done('postback_received');
     try {
       if (action === 'pickup_monthly') {
-        await say('好，這筆延托月底帳單一起算。');
+        await say('好，這筆延托月底帳單一起算');
         return done('confirmed');
       }
       if (action === 'pickup_later') {
         const r = await this.pickups.askLater(userId, params.get('event') || '', Number(params.get('round')) || 1);
-        await say(`好，${r.minutes} 分鐘後再問一次。${r.child}接走時也可以直接按「已接走」。`);
+        await say(`好，${r.minutes} 分鐘後再問一次。${r.child}接走時也可以直接按「已接走」`);
         return done('confirmed');
       }
       if (action === 'pickup_cash') {
         const r = await this.pickups.paidInCash(userId, params.get('child') || '', params.get('period') || '', params.get('key') || '');
-        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托收了現金，月底帳單不會再算一次。`);
+        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托收了現金，月底帳單不會再算一次`);
         return done('confirmed');
       }
       const r = await this.pickups.pickedUp(userId, params.get('event') || '');
@@ -508,7 +508,7 @@ export class LineWebhookService {
 
     // Quick Record guidance postback: reply with instructions and exit without creating drafts
     if (action === 'quick_record') {
-      const promptText = '請輸入實際照護內容，CareLink 會先整理成草稿，確認後才正式記錄。';
+      const promptText = '請輸入實際照護內容，CareLink 會先整理成草稿，確認後才正式記錄';
       if (this.lineMessagingService && event.replyToken) {
         await this.lineMessagingService.replyTextMessage(event.replyToken, promptText);
       }
@@ -584,7 +584,7 @@ export class LineWebhookService {
             const due = task.due_at ? FlexMessageBuilder.formatFriendlyDate(task.due_at) : null;
             const doneBubble = FlexMessageBuilder.buildSupplyDoneFlex({
               title: `已提醒家長帶${task.item_name}`,
-              detail: due ? `會在 ${due} 用 LINE 提醒家長，家長準備好會讓你知道。` : '會用 LINE 提醒家長，家長準備好會讓你知道。',
+              detail: due ? `會在 ${due} 用 LINE 提醒家長，家長準備好會讓你知道` : '會用 LINE 提醒家長，家長準備好會讓你知道',
               appUrl: liffId ? `https://liff.line.me/${liffId}/handoff` : null,
             });
             await this.lineMessagingService.pushFlexMessage(lineUserId, `已提醒家長帶${task.item_name}`, doneBubble);
@@ -723,7 +723,7 @@ export class LineWebhookService {
             const liffId = liffIdFromEnv();
             const doneBubble = FlexMessageBuilder.buildSupplyDoneFlex({
               title: `${packed?.item_name || '用品'}準備好了`,
-              detail: '已經跟保母說了，保母收到後會確認。',
+              detail: '已經跟保母說了，保母收到後會確認',
               appUrl: liffId ? `https://liff.line.me/${liffId}/handoff` : null,
             });
             await this.lineMessagingService.pushFlexMessage(lineUserId, `${packed?.item_name || '用品'}準備好了`, doneBubble);
