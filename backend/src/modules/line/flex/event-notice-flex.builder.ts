@@ -1,5 +1,7 @@
 import { sunButton } from './card-style';
 import { typeNumber } from './daily-summary-flex.builder';
+import { FlexFormat } from './flex-format';
+import { recordLabel } from '../../care/duplicate-check';
 
 /**
  * One small card for something the other side should know now: what happened in a line, a number
@@ -54,6 +56,14 @@ export function buildNoticeBubble(f: NoticeFace, l: NoticeLinks = {}): Record<st
   };
 }
 
+const NOTICE_LOOK: Record<string, { sticker: string; tint: string }> = {
+  FEED: { sticker: 'milk', tint: NOTICE_TINT.sky }, MEAL: { sticker: 'baby-food', tint: NOTICE_TINT.peach },
+  SLEEP_START: { sticker: 'sleep', tint: NOTICE_TINT.sky }, SLEEP_END: { sticker: 'sleep', tint: NOTICE_TINT.sky },
+  DIAPER: { sticker: 'diaper', tint: NOTICE_TINT.sky }, BOWEL_MOVEMENT: { sticker: 'diaper', tint: NOTICE_TINT.sky }, HYGIENE: { sticker: 'diaper', tint: NOTICE_TINT.sky },
+  MEDICATION: { sticker: 'medicine', tint: NOTICE_TINT.peach }, ACTIVITY: { sticker: 'activity', tint: NOTICE_TINT.okSoft },
+  NOTE: { sticker: 'message', tint: NOTICE_TINT.sun }, CHECK_IN: { sticker: 'pickup', tint: NOTICE_TINT.okSoft }, CHECK_OUT: { sticker: 'pickup', tint: NOTICE_TINT.okSoft },
+};
+
 export const HEALTH_LABEL: Record<string, string> = { COLD: '感冒', FEVER: '發燒', SICK: '生病', INJURY: '受傷' };
 
 export interface EventNoticeInput extends NoticeLinks {
@@ -80,8 +90,16 @@ export function noticeFace(i: EventNoticeInput): NoticeFace {
         sticker: p.condition === 'FEVER' ? 'temperature' : 'medicine', tint: NOTICE_TINT.peach, byline,
       };
     }
-    default:
-      return { title: `${i.childAlias}有新的紀錄`, big: i.time, detail: [], sticker: 'journal', tint: NOTICE_TINT.okSoft, byline };
+    default: {
+      // Any other kind the child's notice list asks for: what it is, the time, and its details.
+      const label = recordLabel(i.eventType);
+      const d = FlexFormat.getItemDisplayDetails({ item_index: 0, event_type: i.eventType, occurred_at: '', payload: p });
+      const look = NOTICE_LOOK[i.eventType] || { sticker: 'journal', tint: NOTICE_TINT.okSoft };
+      return {
+        title: label === '紀錄' ? `${i.childAlias}有新的紀錄` : `${i.childAlias}的${label}`, big: i.time,
+        detail: [[d.tag, d.summary].filter(Boolean).join('・'), s(p.note)], sticker: look.sticker, tint: look.tint, byline,
+      };
+    }
   }
 }
 

@@ -58,6 +58,8 @@ model Child {
   created_by    String    @db.Uuid
   created_at    DateTime  @default(now()) @db.Timestamptz
   archived_at   DateTime? @db.Timestamptz
+  /// Record kinds the other side hears about at once, e.g. ["HEALTH","TEMPERATURE"]. null = that default.
+  notice_types  Json?
 
   creator               User                  @relation("ChildCreator", fields: [created_by], references: [id])
   access_grants         AccessGrant[]

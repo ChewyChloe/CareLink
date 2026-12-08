@@ -1,3 +1,4 @@
+import { SettingsCommandService, SettingsReply } from '../settings-commands/settings-command.service';
 import { kindsText, parseSameAsYesterday, yesterdaysRecords } from '../care/same-as-yesterday';
 import { ArrangementsService } from '../arrangements/arrangements.service';
 import { afterEnd, parseArrangementAsk } from '../arrangements/arrangement-ask';
@@ -62,6 +63,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly draftService?: DraftService,
     @Optional() private readonly supplyReminderService?: SupplyReminderService,
     @Optional() private readonly arrangementsService?: ArrangementsService,
+    @Optional() private readonly settingsCommands?: SettingsCommandService,
   ) {}
 
   onModuleInit() {
@@ -253,6 +255,31 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       // Resolve care relationship if present
       if (grants.length > 0 && grants[0].relationship_id) {
         relationshipId = grants[0].relationship_id;
+      }
+    }
+
+    // 6.3 A setting said in a message (新增寶寶, 邀請家長, 休假日, 通知項目, 收費方式): done through
+    // the same services as the app and answered here. 新增寶寶 works before there is any child.
+    if (this.settingsCommands && sourceMessage.author_user_id && this.lineMessagingService) {
+      const refs = payloadRefs as any;
+      const settings = await this.settingsCommands.handle({
+        text: plaintext, userId: sourceMessage.author_user_id, children: authorizedChildren, inGroup: Boolean(refs?.groupId), now: sourceMessage.received_at,
+      }).catch((e: any) => {
+        this.logger.warn(`setting from LINE failed: ${e?.message}`);
+        return { text: '這個設定沒有做好，請打開 CareLink 再試一次' } as SettingsReply;
+      });
+      if (settings) {
+        const to = refs?.groupId || refs?.lineUserId;
+        const line = this.lineMessagingService;
+        if (settings.flex) {
+          const sent = refs?.replyToken ? await line.replyFlexMessage(refs.replyToken, settings.flex.alt, settings.flex.contents).catch(() => false) : false;
+          if (!sent && to) await line.pushFlexMessage(to, settings.flex.alt, settings.flex.contents).catch(() => false);
+        } else if (settings.text) {
+          const sent = refs?.replyToken ? await line.replyTextMessage(refs.replyToken, settings.text).catch(() => false) : false;
+          if (!sent && to) await line.pushTextMessage(to, settings.text, job.id).catch(() => false);
+        }
+        await this.prisma.job.update({ where: { id: job.id }, data: { status: 'SUCCEEDED', lease_until: null } });
+        return { jobId, status: 'SUCCEEDED' };
       }
     }
 

@@ -14,6 +14,15 @@ const LOOK: Record<string, { sticker: string; tint: string }> = {
   TEMPERATURE: { sticker: 'temperature', tint: C.peach }, MEDICATION: { sticker: 'medicine', tint: C.peach },
   ACTIVITY: { sticker: 'activity', tint: C.okSoft }, GROWTH_MEASUREMENT: { sticker: 'journal', tint: C.okSoft }, HYGIENE: { sticker: 'diaper', tint: C.sky }, HEALTH: { sticker: 'medicine', tint: C.peach }, NOTE: { sticker: 'message', tint: C.sunSoft },
 };
+/** The sections of a card with several kinds of records, in the order they are shown. */
+export const SECTIONS: Array<{ title: string; types: string[] }> = [
+  { title: '飲食', types: ['FEED', 'MEAL'] },
+  { title: '睡眠', types: ['SLEEP_START', 'SLEEP_END', 'NIGHT_STAY'] },
+  { title: '尿布・清潔', types: ['DIAPER', 'BOWEL_MOVEMENT', 'HYGIENE'] },
+  { title: '健康', types: ['TEMPERATURE', 'MEDICATION', 'HEALTH', 'GROWTH_MEASUREMENT'] },
+  { title: '接送', types: ['CHECK_IN', 'CHECK_OUT', 'PLANNED_PICKUP'] },
+  { title: '活動・叮嚀', types: ['ACTIVITY', 'NOTE'] },
+];
 const look = (type: string) => LOOK[type] || { sticker: 'journal', tint: C.well };
 
 /** What a missing field means, in words a caregiver uses. */
@@ -37,7 +46,7 @@ export class DraftFlexBuilder extends FlexFormat {
       tag: needsInput ? { text: '需補填', bg: C.peach, color: C.alert } : { text: '待確認', bg: C.sunSoft },
     });
 
-    const rows = draft.items.map((item) => this.recordRow(base, item));
+    const rows = this.sectionedRows(base, draft.items);
 
     const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
 
@@ -66,6 +75,32 @@ export class DraftFlexBuilder extends FlexFormat {
       footer: { type: 'box', layout: 'vertical', paddingAll: 'lg', paddingTop: 'none', backgroundColor: C.paper, contents: footer },
       styles: { body: { backgroundColor: C.paper }, footer: { backgroundColor: C.paper } },
     };
+  }
+
+  /**
+   * One message with several kinds of records: one section per kind, each under its own heading,
+   * in the order below. Records of a single kind need no heading.
+   */
+  private static sectionedRows(base: string | null, items: FlexDraftItem[]) {
+    const groups = SECTIONS.map((sec) => ({ ...sec, items: items.filter((it) => sec.types.includes(it.event_type)) }));
+    const other = items.filter((it) => !SECTIONS.some((sec) => sec.types.includes(it.event_type)));
+    if (other.length) groups.push({ title: '其他', types: [], items: other });
+    const used = groups.filter((g) => g.items.length);
+    if (used.length < 2) return items.map((item) => this.recordRow(base, item));
+    return used.map((g, i) => ({
+      type: 'box', layout: 'vertical', spacing: 'sm', ...(i ? { margin: 'lg' } : {}),
+      contents: [
+        {
+          type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center',
+          contents: [
+            text(g.title, { size: 'sm', weight: 'bold', color: C.ink2, flex: 0, wrap: false }),
+            { type: 'box', layout: 'vertical', flex: 1, contents: [{ type: 'separator', color: C.rule }] },
+            text(`${g.items.length} 筆`, { size: 'xs', color: C.ink2, flex: 0, wrap: false }),
+          ],
+        },
+        ...g.items.map((item) => this.recordRow(base, item)),
+      ],
+    }));
   }
 
   /** One record: sticker tile, what and how much, and the time on the right. */

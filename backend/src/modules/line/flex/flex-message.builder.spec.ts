@@ -180,3 +180,31 @@ describe('Stage 6.5.1: Flex Message Builder & Golden Path Regression Tests', () 
     });
   });
 });
+
+describe('a card with several kinds of records', () => {
+  const draft = (items: any[]): FlexDraftBatchData => ({
+    id: 'd1', child_alias: '湯圓', status: 'PENDING_CONFIRMATION', lock_version: 1, created_at: '2026-12-08T03:00:00Z', expires_at: '2026-12-09T03:00:00Z',
+    items: items.map((it, i) => ({ item_index: i, payload: {}, missing_fields: [], ...it })),
+  });
+  const headings = (card: any) => JSON.stringify(card.body.contents).match(/"text":"(飲食|睡眠|尿布・清潔|健康|接送|活動・叮嚀|其他)"/g) || [];
+
+  it('puts each kind in its own section, in a fixed order', () => {
+    const card = FlexMessageBuilder.buildDraftConfirmationFlex(draft([
+      { event_type: 'SLEEP_START', occurred_at: '2026-12-08T05:10:00Z' },
+      { event_type: 'FEED', occurred_at: '2026-12-08T03:40:00Z', payload: { amount: 150, amount_unit: 'ml' } },
+      { event_type: 'DIAPER', occurred_at: '2026-12-08T04:00:00Z', payload: { condition: 'WET' } },
+      { event_type: 'MEAL', occurred_at: '2026-12-08T04:30:00Z' },
+    ]), 'liff');
+    expect(headings(card)).toEqual(['"text":"飲食"', '"text":"睡眠"', '"text":"尿布・清潔"']);
+    expect(JSON.stringify(card)).toContain('"text":"2 筆"');
+    expect(JSON.stringify(card)).toContain('確認 4 筆記錄');
+  });
+
+  it('needs no heading when every record is the same kind', () => {
+    const card = FlexMessageBuilder.buildDraftConfirmationFlex(draft([
+      { event_type: 'FEED', occurred_at: '2026-12-08T03:40:00Z' },
+      { event_type: 'MEAL', occurred_at: '2026-12-08T04:30:00Z' },
+    ]), 'liff');
+    expect(headings(card)).toEqual([]);
+  });
+});

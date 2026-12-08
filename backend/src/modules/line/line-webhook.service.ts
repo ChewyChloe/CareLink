@@ -1,3 +1,4 @@
+import { SettingsCommandService } from '../settings-commands/settings-command.service';
 import { alreadyRecordedText } from '../care/duplicate-check';
 import { liffIdFromEnv } from '../../common/liff';
 import { ArrangementsService } from '../arrangements/arrangements.service';
@@ -62,6 +63,7 @@ export class LineWebhookService {
     @Optional() private readonly supplyReminderService?: SupplyReminderService,
     @Optional() private readonly arrangements?: ArrangementsService,
     @Optional() private readonly pickups?: PickupService,
+    @Optional() private readonly settingsCommands?: SettingsCommandService,
   ) {}
 
   /**
@@ -561,6 +563,12 @@ export class LineWebhookService {
     }
 
     if (action === 'arrangement_reply') return this.answerArrangement(event, receiptId, user.id, params);
+    if (action === 'rate_plan' || action === 'rate_plan_cancel') {
+      const reply = action === 'rate_plan_cancel' ? '好，收費方式沒有改'
+        : this.settingsCommands ? await this.settingsCommands.confirmRatePlan(user.id, params.get('c') || '', params.get('k') || '') : '現在沒辦法改，請打開 CareLink 再試一次';
+      if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, reply).catch(() => undefined);
+      return { eventId: event.webhookEventId, eventType: 'postback', status: action === 'rate_plan' && reply.startsWith('已改好') ? 'confirmed' : 'postback_received', receiptId } as any;
+    }
     if (action.startsWith('pickup_')) return this.answerPickup(event, receiptId, user.id, action, params);
 
     if (action === 'confirm_supply_draft') {

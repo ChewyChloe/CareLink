@@ -3,7 +3,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@ne
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
 import { buildEventNoticeBubble, eventNoticeAltText } from '../line/flex/event-notice-flex.builder';
-import { EVENT_NOTICE_KIND, worthNotice } from '../notifications/event-notice';
+import { EVENT_NOTICE_KIND, noticeTypesOf, worthNotice } from '../notifications/event-notice';
 import { noticeTargets, pushToTargets } from '../notifications/notice-delivery';
 import { taipeiDate, taipeiTime } from '../daily-summary/day-digest';
 import { publicAssetBase } from './daily-summary.worker';
@@ -61,13 +61,13 @@ export class EventNoticeWorker implements OnModuleInit, OnModuleDestroy {
 
     const event = refs.eventId ? await this.prisma.careEvent.findUnique({
       where: { id: refs.eventId },
-      include: { revisions: true, child: { select: { display_alias: true } } },
+      include: { revisions: true, child: { select: { display_alias: true, notice_types: true } } },
     }) : null;
     const rev = event?.revisions.find((r) => r.id === event.current_revision_id);
     if (!event || !rev) return this.finish(jobId, 'DEAD', 'EVENT_NOT_FOUND');
     // Taken back before it went out: nothing to tell.
     if (rev.action === 'VOID') return this.finish(jobId, 'SUCCEEDED', 'voided');
-    if (!worthNotice(event.event_type, rev.payload as any)) return this.finish(jobId, 'SUCCEEDED', 'not for notice');
+    if (!worthNotice(event.event_type, rev.payload as any, noticeTypesOf(event.child))) return this.finish(jobId, 'SUCCEEDED', 'not for notice');
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
     // Whoever recorded it, the other side hears about it: the group if the child has one.

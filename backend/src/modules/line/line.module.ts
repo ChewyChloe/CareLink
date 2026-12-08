@@ -10,9 +10,10 @@ import { JobsModule } from '../jobs/jobs.module';
 import { HandoffModule } from '../handoff/handoff.module';
 import { ArrangementsModule } from '../arrangements/arrangements.module';
 import { PickupModule } from '../pickup/pickup.module';
+import { SettingsCommandsModule } from '../settings-commands/settings-commands.module';
 
 @Module({
-  imports: [CareModule, ArrangementsModule, PickupModule, forwardRef(() => JobsModule), forwardRef(() => HandoffModule)],
+  imports: [CareModule, ArrangementsModule, PickupModule, SettingsCommandsModule, forwardRef(() => JobsModule), forwardRef(() => HandoffModule)],
   controllers: [LineWebhookController],
   providers: [
     LineWebhookService,
