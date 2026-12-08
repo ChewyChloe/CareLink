@@ -1,4 +1,4 @@
-import { AiService, pickTextProvider } from './ai.service';
+import { AiService, describeAiError, isPermanentAiError, pickTextProvider } from './ai.service';
 import { ClaudeCareExtractionProvider, ClaudeCareExtractionJsonSchema } from './provider/claude-care-extraction.provider';
 import { GroqTranscriptionProvider, WHISPER_PROMPT } from './provider/groq-transcription.provider';
 import { GeminiTranscriptionProvider } from './provider/gemini-transcription.provider';
@@ -99,5 +99,33 @@ describe('Groq voice notes', () => {
     expect(await p.transcribe(Buffer.from('fake'), 'audio/ogg')).toBe('好');
     const down = new GroqTranscriptionProvider(cfg({ GROQ_API_KEY: 'gsk_x' }), (async () => reply('', 401)) as any);
     await expect(down.transcribe(Buffer.from('fake'), 'audio/ogg')).rejects.toThrow('HTTP 401');
+  });
+});
+
+describe('when Claude cannot be used', () => {
+  const child = { id: '11111111-1111-1111-1111-111111111111', displayAlias: '湯圓' };
+  const failWith = (err: any) => {
+    const s = new AiService(cfg({ ANTHROPIC_API_KEY: 'sk-ant-x' }));
+    (s as any).claudeProvider.extract = async () => { throw err; };
+    return s;
+  };
+
+  it('falls back to the offline rules on a key, credit or request error, so a card still goes out', async () => {
+    for (const err of [Object.assign(new Error('invalid x-api-key'), { status: 401 }), Object.assign(new Error('credit balance is too low'), { status: 400 })]) {
+      const r = await failWith(err).extractCareEvents({ text: '11:40 喝奶 150ml，13:10 睡著', authorizedChildren: [child] });
+      expect(r.modelId).toMatch(/mock/i);
+      expect(r.output.events.map((e) => e.event_type)).toEqual(['FEED', 'SLEEP_START']);
+    }
+  });
+
+  it('leaves busy or broken servers to the job retry', async () => {
+    await expect(failWith(Object.assign(new Error('overloaded'), { status: 529 })).extractCareEvents({ text: '11:40 喝奶 150ml', authorizedChildren: [child] })).rejects.toThrow('overloaded');
+    await expect(failWith(Object.assign(new Error('rate'), { status: 429 })).extractCareEvents({ text: '11:40 喝奶 150ml', authorizedChildren: [child] })).rejects.toThrow('rate');
+  });
+
+  it('describes the error for the logs without the message', () => {
+    expect(describeAiError(Object.assign(new Error('x'), { status: 401, error: { error: { type: 'authentication_error', message: 'invalid x-api-key' } } }))).toBe('HTTP 401 authentication_error: invalid x-api-key');
+    expect(isPermanentAiError(new Error('Claude response was not valid JSON'))).toBe(true);
+    expect(isPermanentAiError(new Error('socket hang up'))).toBe(false);
   });
 });

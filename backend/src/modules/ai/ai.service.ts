@@ -77,12 +77,23 @@ export class AiService {
     provider = which === 'claude' ? this.claudeProvider : which === 'gemini' ? this.geminiProvider : this.mockProvider;
 
     // 3. Execute Extraction
-    const extractionResult = await provider.extract({
+    const input = {
       sanitizedText: sanitized.sanitizedText,
       availableChildrenTokens: sanitized.availableTokens,
       referenceDate,
       messageSentAt,
-    });
+    };
+    let extractionResult: CareExtractionResult;
+    try {
+      extractionResult = await provider.extract(input);
+    } catch (err: any) {
+      // A wrong key, an account without credit or a request the model refuses will not get better
+      // on retry: say so in the logs and fall back to the offline rules, so the caregiver still
+      // gets a card to check. Busy or broken servers are retried by the job instead.
+      if (provider === this.mockProvider || !isPermanentAiError(err)) throw err;
+      this.logger.error(`${which} extraction failed, using the offline rules instead: ${describeAiError(err)}`);
+      extractionResult = await this.mockProvider.extract(input);
+    }
 
     const unsupported = extractionResult.output.unsupported || [];
     for (const [pattern, type] of [
@@ -153,4 +164,25 @@ export function pickTextProvider(wanted: string | undefined, hasClaude: boolean,
   if (w === 'claude' && hasClaude) return 'claude';
   if (w === 'gemini' && hasGemini) return 'gemini';
   return hasClaude ? 'claude' : hasGemini ? 'gemini' : 'mock';
+}
+
+/** HTTP status of an SDK error, if any. */
+function aiErrorStatus(err: any): number | undefined {
+  const st = err?.status ?? err?.response?.status;
+  return typeof st === 'number' ? st : undefined;
+}
+
+/** Errors that a retry will not fix: bad requests, keys, billing, unknown model, or an unusable answer. */
+export function isPermanentAiError(err: any): boolean {
+  const st = aiErrorStatus(err);
+  if (st !== undefined) return st >= 400 && st < 500 && st !== 408 && st !== 409 && st !== 429;
+  return /not configured|declined|not valid JSON|schema validation|cut off/i.test(String(err?.message || ''));
+}
+
+/** A short, content-free description of an AI error for the logs (API errors never echo the message). */
+export function describeAiError(err: any): string {
+  const st = aiErrorStatus(err);
+  const type = err?.error?.error?.type || err?.error?.type || err?.name || 'Error';
+  const msg = String(err?.error?.error?.message || err?.message || '').replace(/\s+/g, ' ').slice(0, 200);
+  return `${st ? `HTTP ${st} ` : ''}${type}: ${msg}`;
 }

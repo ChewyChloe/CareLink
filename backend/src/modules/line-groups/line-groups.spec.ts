@@ -7,7 +7,7 @@ import { DraftService } from '../care/draft.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { ArrangementsService, taipeiToday } from '../arrangements/arrangements.service';
 import { GROUP_TEXT, LineGroupsService, parseLinkText } from './line-groups.service';
-import { NO_CHILDREN_TEXT } from '../jobs/extraction.worker';
+import { NO_CHILDREN_TEXT, NOT_RECORDED_TEXT } from '../jobs/extraction.worker';
 
 describe('parseLinkText', () => {
   it('reads the code in the forms people type', () => {
@@ -177,6 +177,30 @@ describe('LINE groups (live PostgreSQL)', () => {
     const amounts = Object.fromEntries(drafts.map((d) => [d.child_id, (d.items as any[])[0].payload.amount_ml]));
     expect(amounts).toEqual({ [big.id]: 150, [small.id]: 120 });
     expect(pushes).toEqual([caregiver.line_sub, caregiver.line_sub]);
+  });
+
+  it('in a private chat, says so when a message could not be turned into records', async () => {
+    const texts: string[] = [];
+    const lineSpy: any = { ...line, pushTextMessage: async (_to: string, text: string) => { texts.push(text); return true; } };
+    const broken: any = { extractCareEvents: async () => { throw Object.assign(new Error('overloaded'), { status: 529 }); } };
+    const failing = new ExtractionWorker(prisma, broken, encryption, lineSpy, config, new DraftService(prisma));
+    const [r] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text: '11:40 喝奶 150ml' } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+    let res: any;
+    for (let i = 0; i < 5 && res?.status !== 'DEAD'; i++) {
+      await prisma.job.update({ where: { id: r.jobId! }, data: { next_run_at: new Date(0) } });
+      res = await failing.processExtractJob(r.jobId!, 'mock');
+    }
+    expect(res.status).toBe('DEAD');
+    expect(texts).toEqual([NOT_RECORDED_TEXT]);
+  });
+
+  it('a card goes out even when the caregiver has several babies and the message names none', async () => {
+    pushes.length = 0;
+    const [r] = await webhook.handleWebhook({ destination: channel, events: [{ ...event('message', caregiver, { message: { id: `m${run}-${++n}`, type: 'text', text: '11:40 喝奶 150ml' } }), source: { type: 'user', userId: caregiver.line_sub } }] } as any, channel);
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    expect(res.status).toBe('SUCCEEDED');
+    expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } }))).toMatchObject({ child_id: null, status: 'NEEDS_INPUT' });
+    expect(pushes).toEqual([caregiver.line_sub]);
   });
 
   it('answers a 托育安排 from the 可以 / 這次沒辦法 buttons, in the group or in private', async () => {

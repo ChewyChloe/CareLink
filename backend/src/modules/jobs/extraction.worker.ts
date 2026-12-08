@@ -3,7 +3,7 @@ import { DraftService } from '../care/draft.service';
 import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AiService } from '../ai/ai.service';
+import { AiService, describeAiError } from '../ai/ai.service';
 import { MessageEncryptionService } from '../line/crypto/message-encryption.service';
 import { CareExtractionOutput } from '../ai/schemas/care-extraction.schema';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -19,6 +19,8 @@ export interface JobProcessingResult {
 
 
 /** The answer to a message from someone with no child in CareLink yet. */
+/** Sent when a message could not be turned into records even after retrying. */
+export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記。';
 export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄。';
 @Injectable()
 export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
@@ -473,6 +475,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       // 12. Retry or Dead Transition
       const attempts = job.attempts;
       const maxRetries = 2;
+      this.logger.warn(`message could not be turned into records (attempt ${attempts} of ${maxRetries}): ${describeAiError(aiErr)}`);
 
       if (attempts < maxRetries) {
         const backoffMs = attempts * 5000;
@@ -488,6 +491,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
         return { jobId, status: 'RETRY', errorCode: aiErr?.code || 'RETRYABLE' };
       } else {
         await this.markJobDead(job.id, 'MAX_RETRIES_EXCEEDED');
+        // Rather than leave the message read and unanswered, say so in a one-to-one chat.
+        const refs = payloadRefs as any;
+        if (this.lineMessagingService && refs?.lineUserId && !refs?.groupId) {
+          await this.lineMessagingService.pushTextMessage(refs.lineUserId, NOT_RECORDED_TEXT, job.id).catch(() => false);
+        }
         return { jobId, status: 'DEAD', errorCode: 'MAX_RETRIES_EXCEEDED' };
       }
     }
