@@ -1,3 +1,4 @@
+import { RATE_PLAN_TEMPLATES } from '../billing/rate-plan';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MessageEncryptionService } from '../line/crypto/message-encryption.service';
@@ -250,6 +251,18 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(await prisma.job.count({ where: { kind: 'ARRANGEMENT_NOTICE', dedupe_key: `arrangement:${made[0].id}:REQUESTED` } })).toBe(1);
     await prisma.job.deleteMany({ where: { dedupe_key: `arrangement:${made[0].id}:REQUESTED` } });
     await prisma.careArrangement.deleteMany({ where: { id: made[0].id } });
+
+    // Without a contract end time it cannot be worked out: asked, with where to set it.
+    await say('湯圓延托 30分鐘');
+    expect(texts.pop()).toMatch(/^湯圓的收費方式還沒填日托時間/);
+    // With the contract's 18:00, 30 minutes more is 18:30: nothing to ask.
+    await prisma.childRatePlan.create({ data: { child_id: big.id, template: 'NEW_BABY', plan: RATE_PLAN_TEMPLATES.NEW_BABY as any, updated_by: caregiver.id } });
+    await say('湯圓延托 30分鐘');
+    expect(texts.pop()).toMatch(/^已幫湯圓提出\d+\/\d+ 延托，18:30 接/);
+    const fromPlan = await prisma.careArrangement.findMany({ where: { requested_by: caregiver.id, kind: 'OVERTIME', end_time: '18:30' } });
+    await prisma.job.deleteMany({ where: { kind: 'ARRANGEMENT_NOTICE', dedupe_key: { in: fromPlan.map((a: any) => `arrangement:${a.id}:REQUESTED`) } } });
+    await prisma.careArrangement.deleteMany({ where: { id: { in: fromPlan.map((a: any) => a.id) } } });
+    await prisma.childRatePlan.delete({ where: { child_id: big.id } });
 
     await say('哈囉');
     expect(texts).toEqual([NOTHING_FOUND_TEXT]);

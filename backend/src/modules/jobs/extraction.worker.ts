@@ -332,7 +332,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           if (end) input.end_time = end;
         }
         if (ask.kind === 'OVERTIME' && !input.end_time) {
-          await reply(`${child.displayAlias}延托到幾點接？例如「今天延托到 18:30」`);
+          // With a contract end time this is worked out above; without one, say where to set it.
+          const hasEnd = Boolean(((await this.prisma.childRatePlan.findUnique({ where: { child_id: child.id } }))?.plan as any)?.monthly?.end);
+          await reply(hasEnd || !ask.extra_minutes
+            ? `${child.displayAlias}延托到幾點接？例如「今天延托到 18:30」`
+            : `${child.displayAlias}的收費方式還沒填日托時間，算不出延托到幾點。請回覆幾點接，例如「今天延托到 18:30」\n填好日托時間後（例如傳「${child.displayAlias}日托 8:00-18:00」），之後說「延托 30 分鐘」就會自動算`);
         } else {
           try {
             const a = await this.arrangementsService.create(sourceMessage.author_user_id, child.id, input);
