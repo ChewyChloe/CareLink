@@ -94,4 +94,17 @@ describe('TranscriptionWorker (live PostgreSQL)', () => {
     const after = await prisma.job.findUniqueOrThrow({ where: { id: job.id } });
     expect(after.next_run_at.getTime()).toBeGreaterThan(Date.now());
   });
+
+  it('says so when the voice note still could not be turned into text after the last try', async () => {
+    ai.transcriber = { isConfigured: () => true, transcribe: async () => { throw Object.assign(new Error('invalid key'), { status: 401 }); } };
+    const { job } = await voiceNote();
+    pushed.length = 0;
+    let res: any;
+    for (let i = 0; i < 6 && res?.status !== 'DEAD'; i++) {
+      await prisma.job.update({ where: { id: job.id }, data: { status: 'READY', next_run_at: new Date(0) } });
+      res = await worker.processJob(job.id);
+    }
+    expect(res).toEqual({ status: 'DEAD', reason: 'TRANSCRIPTION_FAILED' });
+    expect(pushed).toEqual([VOICE_REPLIES.failed]);
+  });
 });

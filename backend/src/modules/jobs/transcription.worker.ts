@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AiService, TranscriptionUnavailableError } from '../ai/ai.service';
+import { AiService, TranscriptionUnavailableError, describeAiError } from '../ai/ai.service';
 import { MAX_AUDIO_BYTES } from '../ai/provider/gemini-transcription.provider';
 import { MessageEncryptionService } from '../line/crypto/message-encryption.service';
 import { LineMessagingService } from '../line/line-messaging.service';
@@ -25,6 +25,7 @@ export const VOICE_REPLIES = {
   tooLong: '語音太長了，請分成 3 分鐘以內的幾段，或直接打字。',
   unclear: '這段語音沒聽清楚，請再說一次，或直接打字。',
   unavailable: '目前還不能聽語音，請先用打字記錄。',
+  failed: '這段語音這次沒有轉成文字。可以過幾分鐘再傳一次，或直接打字。',
   heard: (text: string) => `聽到的是：「${text}」\n我整理成紀錄，請確認。`,
 };
 
@@ -101,7 +102,8 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
       if (!content.ok) {
         // LINE keeps message content only for a while: a 404 will not come back.
         if (content.status === 404 || content.status === 410) return this.finish(jobId, 'DEAD', `LINE_CONTENT_${content.status}`);
-        return this.retry(job, `LINE_CONTENT_${content.status}`);
+        this.logger.warn(`voice note could not be downloaded from LINE (HTTP ${content.status}, attempt ${job.attempts})`);
+        return this.retry(job, `LINE_CONTENT_${content.status}`, tell);
       }
       if (content.body.length > MAX_AUDIO_BYTES) {
         await tell(VOICE_REPLIES.tooLong);
@@ -113,7 +115,9 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
         await tell(VOICE_REPLIES.unavailable);
         return this.finish(jobId, 'DEAD', 'TRANSCRIPTION_UNAVAILABLE');
       }
-      return this.retry(job, 'TRANSCRIPTION_FAILED');
+      // Never the audio or its words: only what kind of error it was.
+      this.logger.warn(`voice note could not be turned into text (attempt ${job.attempts}): ${describeAiError(e)}`);
+      return this.retry(job, 'TRANSCRIPTION_FAILED', tell);
     }
 
     if (!text) {
@@ -140,8 +144,12 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
     return { status: 'SUCCEEDED', extractJobId: extract?.id };
   }
 
-  private async retry(job: { id: string; attempts: number }, code: string) {
-    if (job.attempts >= MAX_ATTEMPTS) return this.finish(job.id, 'DEAD', code);
+  private async retry(job: { id: string; attempts: number }, code: string, tell?: (text: string) => Promise<boolean>) {
+    if (job.attempts >= MAX_ATTEMPTS) {
+      // Out of tries: say so rather than leave the voice note read and unanswered.
+      await tell?.(VOICE_REPLIES.failed);
+      return this.finish(job.id, 'DEAD', code);
+    }
     await this.prisma.job.update({
       where: { id: job.id },
       data: { status: 'RETRY', lease_until: null, last_error_code: code, next_run_at: new Date(Date.now() + 2 ** job.attempts * 5_000) },
