@@ -15,24 +15,44 @@ export const CARE_REMINDER_KIND = 'CARE_REMINDER';
 export const LATE_AFTER_MIN = 20;
 /** After this long a late-pickup reminder is old news and is not sent. */
 const LATE_GIVE_UP_MIN = 180;
-/** Holiday temp care is announced the evening before, from this Taipei time. */
-export const EVE_FROM = '20:00';
+/**
+ * 夜托 and holiday 臨托 are announced three times (Taipei time): the evening before from 18:00,
+ * at midnight, and on the day from 06:00. Each round is sent at most once and is dropped once
+ * the next round's time comes (or, for the morning one, once the care has begun).
+ */
+export const EVE_FROM = '18:00';
+export const MORNING_FROM = '06:00';
+/** With no start time, the morning reminder is dropped after this. */
+const MORNING_UNTIL = '12:00';
 const MAX_ATTEMPTS = 4;
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
-type ReminderType = 'LATE_PICKUP' | 'HOLIDAY_EVE' | 'PICKUP_CHECK';
+/** HOLIDAY_EVE is the older name of CARE_EVE; jobs queued under it still run. */
+type CareRound = 'CARE_EVE' | 'CARE_MIDNIGHT' | 'CARE_MORNING' | 'HOLIDAY_EVE';
+type ReminderType = 'LATE_PICKUP' | 'PICKUP_CHECK' | CareRound;
 const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 const dateOf = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => dateOf(new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5));
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
+/** Whether `now` still falls in that round for care on `careDay`. */
+export function inRound(round: CareRound, careDay: string, start: string | null, now: Date): boolean {
+  const today = taipeiDate(now);
+  const hm = taipeiTime(now);
+  if (round === 'CARE_EVE' || round === 'HOLIDAY_EVE') return today === addDays(careDay, -1) && hm >= EVE_FROM;
+  if (today !== careDay) return false;
+  if (round === 'CARE_MIDNIGHT') return hm < MORNING_FROM;
+  return hm >= MORNING_FROM && hm < (start && start > MORNING_FROM ? start : MORNING_UNTIL);
+}
+
 /**
  * Reminders that come from the clock rather than from a record:
  * - LATE_PICKUP: a 臨托 or 延托 whose agreed pickup time passed LATE_AFTER_MIN minutes ago, and the
  *   child has not been checked out. Goes to the parents.
- * - HOLIDAY_EVE: the evening before a 臨托 on a day off: weekends, national holidays, a typhoon
- *   closure in the caregiver's city, or a day the caregiver marked. Goes to both sides.
+ * - CARE_EVE / CARE_MIDNIGHT / CARE_MORNING: a 夜托, or a 臨托 on a day off (weekends, national
+ *   holidays, a typhoon closure in the caregiver's city, or a day the caregiver marked), at 18:00
+ *   the day before, at 00:00 and at 06:00 on the day. Goes to both sides.
  * Both go to the child's LINE group when it has one.
  * - PICKUP_CHECK: the parents said they would come later than the regular day ends ("7 點半才到").
  *   At that time the caregiver alone is asked, privately, whether the child has gone.
@@ -75,21 +95,28 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       const past = minutes(hm) - minutes(a.end_time!);
       if (past >= LATE_AFTER_MIN && past < LATE_GIVE_UP_MIN) data.push(this.job('LATE_PICKUP', a.id));
     }
-    const tomorrow = addDays(today, 1);
-    if (hm >= EVE_FROM) {
-      const eve = await this.prisma.careArrangement.findMany({
-        where: { status: 'ACCEPTED', kind: 'TEMP', care_date: new Date(`${tomorrow}T00:00:00Z`) }, select: { id: true, child_id: true },
-      });
-      // Typhoon closures come out 19:00–22:00, so this is asked again on every scan until midnight.
-      for (const a of eve) {
-        if (await this.calendar.isHoliday(await this.calendar.caregiverOf(a.child_id), tomorrow)) data.push(this.job('HOLIDAY_EVE', a.id));
-      }
+    // Typhoon closures come out 19:00–22:00, so the holiday check is asked again on every scan.
+    const round: CareRound | null = hm >= EVE_FROM ? 'CARE_EVE' : hm < MORNING_FROM ? 'CARE_MIDNIGHT' : 'CARE_MORNING';
+    const careDay = round === 'CARE_EVE' ? addDays(today, 1) : today;
+    const coming = await this.prisma.careArrangement.findMany({
+      where: { status: 'ACCEPTED', kind: { in: ['TEMP', 'NIGHT'] }, care_date: new Date(`${careDay}T00:00:00Z`) },
+      select: { id: true, child_id: true, kind: true, start_time: true },
+    });
+    for (const a of coming) {
+      if (!inRound(round, careDay, a.start_time, now)) continue;
+      if (await this.remindable(a.kind, a.child_id, careDay)) data.push(this.job(round, a.id));
     }
     for (const p of (await this.pickups?.dueNow(now)) || []) {
       data.push({ kind: CARE_REMINDER_KIND, dedupe_key: `PICKUP_CHECK:${p.eventId}:1`, status: 'READY', attempts: 0, payload_refs: { type: 'PICKUP_CHECK', eventId: p.eventId, round: 1 } });
     }
     if (!data.length) return 0;
     return (await this.prisma.job.createMany({ data, skipDuplicates: true })).count;
+  }
+
+  /** 夜托 always; 臨托 only on the caregiver's day off. */
+  private async remindable(kind: string, childId: string, date: string) {
+    if (kind === 'NIGHT') return true;
+    return kind === 'TEMP' && this.calendar.isHoliday(await this.calendar.caregiverOf(childId), date);
   }
 
   private job(type: ReminderType, arrangementId: string) {
@@ -138,10 +165,13 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       audience = 'PARENTS';
       appUrl = liffId ? `https://liff.line.me/${liffId}/timeline?child_id=${a.child_id}&date=${careDate}` : null;
     } else {
-      if (careDate <= taipeiDate(now)) return this.finish(jobId, 'SUCCEEDED', 'already the day');
+      const r: CareRound = refs.type === 'HOLIDAY_EVE' ? 'CARE_EVE' : refs.type as CareRound;
+      if (!inRound(r, careDate, a.start_time, now)) return this.finish(jobId, 'SUCCEEDED', 'round over');
+      if (!(await this.remindable(a.kind, a.child_id, careDate))) return this.finish(jobId, 'SUCCEEDED', 'no longer a day off');
       const span = [a.start_time, a.end_time].filter(Boolean).join('–');
+      const when = r === 'CARE_EVE' ? '明天' : '今天';
       face = {
-        title: `明天 ${md(careDate)}（${WEEKDAY[weekday(careDate)]}）${child}臨托`, big: span || md(careDate),
+        title: `${when} ${md(careDate)}（${WEEKDAY[weekday(careDate)]}）${child}${a.kind === 'NIGHT' ? '夜托' : '臨托'}`, big: span || md(careDate),
         detail: [a.note || ''], sticker: 'calendar', tint: NOTICE_TINT.sun,
       };
       audience = 'BOTH';

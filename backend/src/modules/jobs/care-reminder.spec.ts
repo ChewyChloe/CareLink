@@ -46,7 +46,7 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   afterAll(async () => {
     await prisma.disasterClosure.deleteMany({ where: { date: { gte: new Date(`${friday}T00:00:00Z`), lte: new Date(`${addDays(friday, 14)}T00:00:00Z`) } } });
     await prisma.holidayOverride.deleteMany({ where: { caregiver_user_id: caregiver.id } });
-    await prisma.job.deleteMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { in: arrangements.flatMap((id) => [`LATE_PICKUP:${id}`, `HOLIDAY_EVE:${id}`]) } } });
+    await prisma.job.deleteMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { in: arrangements.flatMap((id) => [`LATE_PICKUP:${id}`, `CARE_EVE:${id}`, `CARE_MIDNIGHT:${id}`, `CARE_MORNING:${id}`]) } } });
     const ev = await prisma.careEvent.findMany({ where: { child_id: child.id }, select: { id: true } });
     await prisma.careEventRevision.deleteMany({ where: { care_event_id: { in: ev.map((e) => e.id) } } });
     await prisma.careEvent.deleteMany({ where: { child_id: child.id } });
@@ -90,22 +90,74 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   it('the evening before a holiday 臨托, both sides are reminded', async () => {
     const a = await arrange(saturday, 'TEMP', '09:00', '18:00');
     const cancelled = await arrange(saturday, 'TEMP', '10:00', '12:00', 'CANCELLED');
-    await worker.scan(at(friday, '19:30'));
-    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull();
+    await worker.scan(at(friday, '17:55'));
+    expect(await jobFor('CARE_EVE', a.id)).toBeNull();
     await worker.scan(at(friday, '20:05'));
-    expect(await jobFor('HOLIDAY_EVE', cancelled.id)).toBeNull();
-    const res = await worker.processJob((await jobFor('HOLIDAY_EVE', a.id))!.id, at(friday, '20:05'));
+    expect(await jobFor('CARE_EVE', cancelled.id)).toBeNull();
+    const res = await worker.processJob((await jobFor('CARE_EVE', a.id))!.id, at(friday, '20:05'));
     expect(res.status).toBe('SUCCEEDED');
     expect(pushed.map((p) => p.to).sort()).toEqual([caregiver.line_sub, mom.line_sub].sort());
     expect(pushed[0].alt).toContain('臨托');
     expect(pushed[0].alt).toContain('09:00–18:00');
   });
 
+  it('a 夜托 is reminded at 18:00 the day before, at midnight and at 06:00, once each', async () => {
+    const wednesday = addDays(friday, -2);
+    const thursday = addDays(friday, -1);
+    const a = await arrange(thursday, 'NIGHT', '19:00', '07:00');
+    await worker.scan(at(wednesday, '17:59'));
+    expect(await jobFor('CARE_EVE', a.id)).toBeNull();
+    await worker.scan(at(wednesday, '18:00'));
+    await worker.scan(at(wednesday, '18:01'));
+    const eve = await worker.processJob((await jobFor('CARE_EVE', a.id))!.id, at(wednesday, '18:01'));
+    expect(eve.status).toBe('SUCCEEDED');
+    expect(pushed).toHaveLength(2);
+    expect(pushed[0].alt).toContain('明天');
+    expect(pushed[0].alt).toContain('夜托');
+    expect(pushed[0].alt).toContain('19:00–07:00');
+    pushed.length = 0;
+
+    await worker.scan(at(thursday, '00:00'));
+    await worker.processJob((await jobFor('CARE_MIDNIGHT', a.id))!.id, at(thursday, '00:01'));
+    expect(pushed[0].alt).toContain('今天');
+    expect(await jobFor('CARE_MORNING', a.id)).toBeNull();
+    pushed.length = 0;
+
+    await worker.scan(at(thursday, '06:00'));
+    await worker.processJob((await jobFor('CARE_MORNING', a.id))!.id, at(thursday, '06:02'));
+    expect(pushed.map((p) => p.to).sort()).toEqual([caregiver.line_sub, mom.line_sub].sort());
+    expect(pushed[0].alt).toContain('今天');
+    // every round queued once only
+    const jobs = await prisma.job.count({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { endsWith: a.id } } });
+    expect(jobs).toBe(3);
+  });
+
+  it('a round that was missed is not sent late', async () => {
+    const sunday = addDays(saturday, 1);
+    const a = await arrange(sunday, 'TEMP', '08:00', '12:00');
+    await worker.scan(at(saturday, '23:50'));
+    // the server was down: the evening one is picked up only after midnight
+    expect(await worker.processJob((await jobFor('CARE_EVE', a.id))!.id, at(sunday, '00:10'))).toEqual({ status: 'SUCCEEDED', reason: 'round over' });
+    // after the care has begun there is no morning reminder
+    await worker.scan(at(sunday, '08:05'));
+    expect(await jobFor('CARE_MORNING', a.id)).toBeNull();
+    expect(pushed).toEqual([]);
+  });
+
+  it('a weekday 臨托 gets no reminder', async () => {
+    const thursday = addDays(friday, -1);
+    const a = await arrange(friday, 'TEMP', '09:00', '12:00');
+    await worker.scan(at(thursday, '18:30'));
+    await worker.scan(at(friday, '00:30'));
+    await worker.scan(at(friday, '06:30'));
+    expect(await prisma.job.count({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { endsWith: a.id } } })).toBe(0);
+  });
+
   it('a request taken back before the evening is not sent', async () => {
     const a = await arrange(saturday, 'TEMP', '13:00', '17:00');
     await worker.scan(at(friday, '20:30'));
     await prisma.careArrangement.update({ where: { id: a.id }, data: { status: 'CANCELLED' } });
-    expect(await worker.processJob((await jobFor('HOLIDAY_EVE', a.id))!.id, at(friday, '20:31'))).toEqual({ status: 'SUCCEEDED', reason: 'now CANCELLED' });
+    expect(await worker.processJob((await jobFor('CARE_EVE', a.id))!.id, at(friday, '20:31'))).toEqual({ status: 'SUCCEEDED', reason: 'now CANCELLED' });
     expect(pushed).toEqual([]);
   });
 
@@ -114,15 +166,15 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
     const nextFriday = addDays(friday, 7);
     const a = await arrange(nextFriday, 'TEMP', '08:00', '17:00');
     await worker.scan(at(thursday, '20:30'));
-    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull(); // an ordinary Friday
+    expect(await jobFor('CARE_EVE', a.id)).toBeNull(); // an ordinary Friday
     await prisma.user.update({ where: { id: caregiver.id }, data: { city: '新北市' } });
     // another city's closure does not count
     await prisma.disasterClosure.create({ data: { city: '臺北市', date: new Date(`${nextFriday}T00:00:00Z`), scope: 'FULL', text: '明天停止上班、停止上課。' } });
     await worker.scan(at(thursday, '21:10'));
-    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull();
+    expect(await jobFor('CARE_EVE', a.id)).toBeNull();
     await prisma.disasterClosure.create({ data: { city: '新北市', date: new Date(`${nextFriday}T00:00:00Z`), scope: 'FULL', text: '明天停止上班、停止上課。' } });
     await worker.scan(at(thursday, '21:40'));
-    expect(await jobFor('HOLIDAY_EVE', a.id)).not.toBeNull();
+    expect(await jobFor('CARE_EVE', a.id)).not.toBeNull();
     const info = (await calendar.days(caregiver.id, nextFriday, nextFriday))[0];
     expect(info).toMatchObject({ holiday: true, source: 'CLOSURE' });
   });
@@ -132,7 +184,7 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
     await calendar.setOverride(caregiver.id, nextSaturday, false, '照常收托');
     const a = await arrange(nextSaturday, 'TEMP', '09:00', '12:00');
     await worker.scan(at(addDays(friday, 7), '20:10'));
-    expect(await jobFor('HOLIDAY_EVE', a.id)).toBeNull();
+    expect(await jobFor('CARE_EVE', a.id)).toBeNull();
     expect((await calendar.days(caregiver.id, nextSaturday, nextSaturday))[0]).toMatchObject({ holiday: false, source: 'OVERRIDE', name: '照常收托' });
     await calendar.setOverride(caregiver.id, nextSaturday, null);
     expect((await calendar.days(caregiver.id, nextSaturday, nextSaturday))[0].source).toBe('WEEKEND');
