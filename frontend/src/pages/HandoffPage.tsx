@@ -155,7 +155,8 @@ export function HandoffPage() {
           const items = tasks.map((t) => (
             <TaskCard key={t.id} task={t} role={role} primary={t.id === primaryId} onShop={setShopTask}
               onPack={(id) => act('task', id, `/api/supply-reminders/${id}/pack`, `已通知保母${nameOf(id)}準備好了`)}
-              onReceive={(id) => act('task', id, `/api/supply-reminders/${id}/receive`, `已確認收到${nameOf(id)}，移到交接紀錄`)} />
+              onReceive={(id) => act('task', id, `/api/supply-reminders/${id}/receive`, `已確認收到${nameOf(id)}，移到交接紀錄`)}
+              onCancel={(id) => act('task', id, `/api/supply-reminders/${id}/cancel`, `已取消${nameOf(id)}的提醒，不會再通知家長`)} />
           ));
           return (
             <section key={g.status} aria-labelledby={`g-${g.status}`} className="flex flex-col gap-2">

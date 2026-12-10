@@ -36,6 +36,26 @@ describe('handoff: one next action per role', () => {
     expect(document.body.textContent).toMatch(/口水巾/);
   });
 
+  it('the caregiver can take a reminder back after saying yes twice; parents cannot', async () => {
+    const calls: string[] = [];
+    mockFetch((url, init) => { if (init?.method === 'POST') calls.push(url); return json(url.includes('/drafts?') ? [] : url.includes('?child_id=') ? tasks : {}); });
+    renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('CAREGIVER') });
+    await settleAll();
+    fireEvent.click(screen.getAllByRole('button', { name: '取消提醒' })[0]);
+    expect(screen.getByRole('group', { name: /確定取消/ })).toBeTruthy();
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole('group', { name: /確定取消/ }).querySelector('button')!);
+    await settleAll();
+    expect(calls.some((u) => /\/api\/supply-reminders\/t-(pending|packed)\/cancel$/.test(u))).toBe(true);
+  });
+
+  it('parents see no 取消提醒', async () => {
+    mockFetch((url) => json(url.includes('/drafts?') ? [] : url.includes('?child_id=') ? tasks : {}));
+    renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('GUARDIAN') });
+    await settleAll();
+    expect(screen.queryByRole('button', { name: '取消提醒' })).toBeNull();
+  });
+
   it('recommendation failure is shown as a failure', async () => {
     mockFetch((url) => (url.includes('/recommendations') ? json({}, 500) : json(url.includes('/drafts?') ? [] : url.includes('?child_id=') ? tasks : {})));
     renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('GUARDIAN') });

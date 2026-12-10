@@ -28,6 +28,20 @@ const TaskText: React.FC<{ task: SupplyReminder; role: Role; aside?: React.React
   );
 };
 
+/** 取消提醒, asked twice so a slip does not cancel it. */
+const CancelLink: React.FC<{ onCancel: () => Promise<void> }> = ({ onCancel }) => {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) return <button type="button" className={cx(textLink, 'shrink-0 text-ink-2')} onClick={() => setAsking(true)}>取消提醒</button>;
+  return (
+    <span className="inline-flex items-center gap-3 shrink-0" role="group" aria-label="確定取消這個提醒？">
+      <span className="text-[15px] text-ink">確定取消？</span>
+      <button type="button" className={cx(textLink)} disabled={busy} onClick={async () => { setBusy(true); try { await onCancel(); } finally { setBusy(false); setAsking(false); } }}>取消提醒</button>
+      <button type="button" className={cx(textLink, 'text-ink-2')} onClick={() => setAsking(false)}>保留</button>
+    </span>
+  );
+};
+
 /**
  * A supply task. When the viewer has to act on it, it is a card with that one action;
  * otherwise it is a plain line for a ruled list (render it inside a <ul>).
@@ -39,7 +53,9 @@ export const TaskCard: React.FC<{
   onPack: (id: string) => Promise<void>;
   onReceive: (id: string) => Promise<void>;
   onShop: (task: SupplyReminder) => void;
-}> = ({ task, role, primary, onPack, onReceive, onShop }) => {
+  /** The caregiver takes back a reminder made by mistake; the parents are not asked again. */
+  onCancel?: (id: string) => Promise<void>;
+}> = ({ task, role, primary, onPack, onReceive, onShop, onCancel }) => {
   const [pending, setPending] = useState(false);
   const run = async (fn: (id: string) => Promise<void>) => {
     setPending(true);
@@ -47,6 +63,8 @@ export const TaskCard: React.FC<{
   };
   const canPack = task.status === 'PENDING' && role === 'GUARDIAN';
   const canReceive = task.status === 'PACKED' && role === 'CAREGIVER';
+  const cancel = onCancel && role === 'CAREGIVER' && (task.status === 'PENDING' || task.status === 'PACKED')
+    ? <CancelLink onCancel={() => onCancel(task.id)} /> : null;
 
   if (!canPack && !canReceive) {
     return (
@@ -54,6 +72,7 @@ export const TaskCard: React.FC<{
         <TaskText task={task} role={role} aside={task.status === 'PENDING' && (
           <button type="button" className={cx(textLink, 'shrink-0 -my-2.5')} onClick={() => onShop(task)}>看購買選項</button>
         )} />
+        {cancel && <div className="flex justify-end">{cancel}</div>}
       </li>
     );
   }
@@ -69,6 +88,7 @@ export const TaskCard: React.FC<{
         {canPack && <Button variant={primary ? 'primary' : 'tonal'} className="flex-1" loading={pending} onClick={() => run(onPack)}>我已準備</Button>}
         {canReceive && <Button variant={primary ? 'primary' : 'tonal'} className="flex-1" loading={pending} onClick={() => run(onReceive)}>確認收到</Button>}
         {canPack && <button type="button" className={cx(textLink, 'shrink-0')} onClick={() => onShop(task)}>購買選項</button>}
+        {cancel}
       </div>
     </Card>
   );
