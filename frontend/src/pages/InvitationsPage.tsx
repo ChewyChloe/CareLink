@@ -8,6 +8,7 @@ import { InvitationItem } from '../features/home/InvitationItem';
 import { InviteLinkCard } from '../features/home/InviteLinkCard';
 import type { Invitation } from '../features/home/invitations';
 
+interface Parent { id: string; code: string; role: string; since: string }
 interface Created { inviteUrl: string; invitationId: string; targetRole: string; expiresAt: string }
 
 const STEPS = ['建立連結，用 LINE 傳給家長', '家長打開連結，按下接受', '你和家長確認核對碼一致後啟用，家長才看得到孩子的日誌'];
@@ -23,6 +24,9 @@ export function InvitationsPage() {
   const childName = current?.childAlias || '孩子';
 
   const list = useApi<Invitation[]>(childId ? `/api/children/${childId}/invitations` : null);
+  const parents = useApi<Parent[]>(childId ? `/api/children/${childId}/parents` : null);
+  const [removing, setRemoving] = useState<Parent | null>(null);
+  const [cancelling, setCancelling] = useState<Invitation | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [url, setUrl] = useState('');
@@ -30,6 +34,26 @@ export function InvitationsPage() {
 
   useEffect(() => { setUrl(''); setActionError(''); }, [childId]);
   const closeConfirm = useCallback(() => { if (!busy) setConfirming(null); }, [busy]);
+
+  async function removeParent(p: Parent) {
+    setBusy(true); setActionError('');
+    try {
+      await api(`/api/children/${childId}/parents/${p.id}/remove`, { method: 'POST', body: {} });
+      toast(`已移除，這位家長看不到${childName}的日誌了`);
+      parents.reload(); list.reload();
+    } catch (e) { setActionError(`移除失敗：${(e as Error).message}`); }
+    finally { setBusy(false); setRemoving(null); }
+  }
+
+  async function cancelInvite(inv: Invitation) {
+    setBusy(true); setActionError('');
+    try {
+      await api(`/api/invitations/${inv.id}/cancel`, { method: 'POST', body: {} });
+      toast('已作廢，這個連結不能再用了');
+      list.reload();
+    } catch (e) { setActionError(`作廢失敗：${(e as Error).message}`); }
+    finally { setBusy(false); setCancelling(null); }
+  }
 
   // Switching child is ignored while a request is in flight, so its result lands on the right child.
   const selectChild = (id: string) => {
@@ -89,6 +113,23 @@ export function InvitationsPage() {
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
         {url && <InviteLinkCard url={url} childName={childName} />}
 
+        {(parents.data?.length || 0) > 0 && (
+          <section aria-labelledby="inv-parents" className="flex flex-col gap-3 border-t border-rule pt-5">
+            <h2 id="inv-parents" className="text-[22px] text-ink font-heavy">看得到{childName}的家長</h2>
+            <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
+              {parents.data!.map((p, i) => (
+                <li key={p.id} className={'flex items-center gap-3 py-3 min-h-[64px] ' + (i ? 'dash-rule bg-top' : '')}>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[17px] text-ink">家長・核對碼 <span className="font-heavy tabular-nums tracking-wider">{p.code}</span></span>
+                    <span className="block text-[14px] text-ink-2">{new Date(p.since).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })} 起</span>
+                  </span>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => setRemoving(p)}>移除</Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section aria-labelledby="inv-list" className="flex flex-col gap-3 border-t border-rule pt-5">
           <h2 id="inv-list" className="text-[22px] text-ink font-heavy">邀請紀錄</h2>
           {list.error ? <ErrorState message={`邀請載入失敗：${list.error.message}`} onRetry={list.reload} />
@@ -96,7 +137,7 @@ export function InvitationsPage() {
             : items.length === 0 ? <p className="text-[15px] text-ink-2">還沒有建立過邀請</p>
             : (
               <ul className="flex flex-col gap-3">
-                {items.map((i) => <InvitationItem key={i.id} inv={i} busy={busy} onActivate={() => setConfirming(i)} />)}
+                {items.map((i) => <InvitationItem key={i.id} inv={i} busy={busy} onActivate={() => setConfirming(i)} onCancel={() => setCancelling(i)} />)}
               </ul>
             )}
         </section>
@@ -113,6 +154,22 @@ export function InvitationsPage() {
       headerExtra={caring.length > 1 ? <ChildTabs items={caring.map((g) => ({ id: g.childId, name: g.childAlias || '孩子' }))} value={childId} onChange={selectChild} /> : undefined}
     >
       {body()}
+      <BottomSheet
+        open={Boolean(removing)}
+        onClose={() => { if (!busy) setRemoving(null); }}
+        title="移除這位家長？"
+        footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setRemoving(null)} disabled={busy}>先不要</Button><Button variant="danger" onClick={() => removing && removeParent(removing)} loading={busy}>移除</Button></div>}
+      >
+        <p className="text-[15px] leading-6 text-ink">核對碼 {removing?.code} 的家長移除後，就看不到{childName}的日誌，也不會再收到每日摘要和通知。之前的紀錄會留著。之後需要的話，可以再邀請一次</p>
+      </BottomSheet>
+      <BottomSheet
+        open={Boolean(cancelling)}
+        onClose={() => { if (!busy) setCancelling(null); }}
+        title="作廢這個邀請連結？"
+        footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setCancelling(null)} disabled={busy}>先不要</Button><Button variant="danger" onClick={() => cancelling && cancelInvite(cancelling)} loading={busy}>作廢</Button></div>}
+      >
+        <p className="text-[15px] leading-6 text-ink">作廢後，就算有人拿到這個連結也不能用了。傳錯人或不需要時可以作廢</p>
+      </BottomSheet>
       <BottomSheet
         open={Boolean(confirming)}
         onClose={closeConfirm}

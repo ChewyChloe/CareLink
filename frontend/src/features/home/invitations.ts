@@ -22,7 +22,8 @@ export function invitationStatus(inv: Invitation, now = new Date()): { label: st
     case 'EXPIRED':
       return { label: '已過期', hint: '連結已失效' };
     case 'REVOKED':
-      return { label: '已撤銷', hint: '這個邀請已被撤銷' };
+    case 'CANCELLED':
+      return { label: '已作廢', hint: '這個連結已經不能用了' };
     default:
       return { label: '狀態不明', hint: '請重新整理確認最新狀態' };
   }

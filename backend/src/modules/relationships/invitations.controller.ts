@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { InvitationsService, CreateInvitationDto } from './invitations.service';
 import { AuthGuard, AuthenticatedUser } from '../auth/guards/auth.guard';
@@ -45,6 +46,23 @@ export class InvitationsController {
     @Body() body: AcceptInvitationDto,
   ) {
     return this.invitationsService.acceptInvitation(user.id, token, body?.consent === true);
+  }
+
+  @Post(['invitations/:id/cancel', 'api/invitations/:id/cancel'])
+  @HttpCode(HttpStatus.OK)
+  cancelInvitation(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invitationsService.cancelInvitation(user.id, id);
+  }
+
+  @Get(['children/:childId/parents', 'api/children/:childId/parents'])
+  listParents(@CurrentUser() user: AuthenticatedUser, @Param('childId', ParseUUIDPipe) childId: string) {
+    return this.invitationsService.listParents(user.id, childId);
+  }
+
+  @Post(['children/:childId/parents/:grantId/remove', 'api/children/:childId/parents/:grantId/remove'])
+  @HttpCode(HttpStatus.OK)
+  removeParent(@CurrentUser() user: AuthenticatedUser, @Param('childId', ParseUUIDPipe) childId: string, @Param('grantId', ParseUUIDPipe) grantId: string) {
+    return this.invitationsService.removeParent(user.id, childId, grantId);
   }
 
   @Post(['invitations/:id/activate', 'api/invitations/:id/activate'])

@@ -188,6 +188,35 @@ export class InvitationsService {
       (invitation.status !== 'PENDING' && invitation.accepted_by !== inviteeUserId)) throw new NotFoundException('Invitation unavailable');
     return { childAlias: invitation.child.display_alias, inviter: '照顧孩子的保母', targetRole: invitation.target_role, status: invitation.status };
   }
+  /** The caregiver takes back a link nobody has been let in with yet. */
+  async cancelInvitation(caregiverUserId: string, invitationId: string) {
+    const invitation = await this.prisma.invitation.findUnique({ where: { id: invitationId } });
+    if (!invitation || !(await this.caregiverGrant(caregiverUserId, invitation.child_id))) throw new NotFoundException('Invitation not found');
+    const res = await this.prisma.invitation.updateMany({ where: { id: invitationId, status: { in: ['PENDING', 'ACCEPTED'] } }, data: { status: 'REVOKED' } });
+    if (res.count !== 1) throw new BadRequestException('這個邀請已經啟用或失效了');
+    return { status: 'REVOKED' };
+  }
+
+  /** Parents who can see the child now, for the caregiver. Each is known by the same 6-character code as on the invitation. */
+  async listParents(caregiverUserId: string, childId: string) {
+    if (!(await this.caregiverGrant(caregiverUserId, childId))) throw new NotFoundException('Caregiver access required');
+    const now = new Date();
+    const grants = await this.prisma.accessGrant.findMany({
+      where: { child_id: childId, role: { in: ['GUARDIAN', 'CO_PARENT'] }, revoked_at: null, OR: [{ ends_at: null }, { ends_at: { gt: now } }] },
+      select: { id: true, user_id: true, role: true, starts_at: true }, orderBy: { starts_at: 'asc' },
+    });
+    return grants.map((g) => ({ id: g.id, code: g.user_id.slice(-6), role: g.role, since: g.starts_at }));
+  }
+
+  /** The caregiver stops a parent seeing the child: no more log, summaries or notices. Their past records stay. */
+  async removeParent(caregiverUserId: string, childId: string, grantId: string) {
+    if (!(await this.caregiverGrant(caregiverUserId, childId))) throw new NotFoundException('Caregiver access required');
+    const g = await this.prisma.accessGrant.findFirst({ where: { id: grantId, child_id: childId, role: { in: ['GUARDIAN', 'CO_PARENT'] }, revoked_at: null } });
+    if (!g) throw new NotFoundException('這位家長已經不在名單上');
+    await this.prisma.accessGrant.update({ where: { id: g.id }, data: { revoked_at: new Date() } });
+    return { removed: true };
+  }
+
   async listInvitations(caregiverUserId: string, childId: string) {
     if (!(await this.caregiverGrant(caregiverUserId, childId))) throw new NotFoundException('Caregiver access required');
     return this.prisma.invitation.findMany({ where: { child_id: childId }, select: { id: true, status: true, target_role: true, accepted_by: true, expires_at: true }, orderBy: { created_at: 'desc' } });

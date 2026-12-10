@@ -4,8 +4,9 @@ import { cx } from '../../lib/cx';
 import { Invitation, formatDateTime, invitationStatus, roleLabel } from './invitations';
 
 /** One invitation as a white card: who it was for, its state as a pill, and the activate action when due. */
-export const InvitationItem: React.FC<{ inv: Invitation; busy: boolean; onActivate?: () => void }> = ({ inv, busy, onActivate }) => {
+export const InvitationItem: React.FC<{ inv: Invitation; busy: boolean; onActivate?: () => void; onCancel?: () => void }> = ({ inv, busy, onActivate, onCancel }) => {
   const st = invitationStatus(inv);
+  const live = (inv.status === 'PENDING' || inv.status === 'ACCEPTED') && new Date(inv.expires_at).getTime() > Date.now();
   const canActivate = inv.status === 'ACCEPTED' && st.label === '待你啟用' && onActivate;
   const code = inv.accepted_by ? inv.accepted_by.slice(-6) : '';
   return (
@@ -37,6 +38,12 @@ export const InvitationItem: React.FC<{ inv: Invitation; busy: boolean; onActiva
             <Button onClick={onActivate} disabled={busy} className="shrink-0">核對後啟用</Button>
           </div>
         </div>
+      )}
+      {live && onCancel && (
+        <button type="button" onClick={onCancel} disabled={busy}
+          className="self-end min-h-[44px] px-2 text-[15px] text-ink-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-control">
+          作廢這個連結
+        </button>
       )}
     </li>
   );

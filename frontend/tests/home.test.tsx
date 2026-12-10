@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { json, mockFetch, renderPage } from './utils';
 import { ChildrenPage } from '../src/pages/ChildrenPage';
 import { InvitationsPage } from '../src/pages/InvitationsPage';
@@ -61,6 +61,24 @@ describe('invitations', () => {
     await settleAll();
     expect(text()).toMatch(/邀請載入失敗/);
     expect(text()).not.toMatch(/還沒有建立過邀請/);
+  });
+
+  it('the caregiver can remove a parent and void an unused link, each after a second yes', async () => {
+    const calls = mockFetch((url) => url.endsWith('/parents')
+      ? json([{ id: 'g1', code: 'abc123', role: 'GUARDIAN', since: '2026-11-01T00:00:00Z' }])
+      : url.endsWith('/invitations') ? json([{ id: 'i1', status: 'PENDING', target_role: 'GUARDIAN', accepted_by: null, expires_at: '2999-01-01T00:00:00Z' }]) : json({}));
+    renderPage(<InvitationsPage />, { path: '/invitations', user: { id: 'u', grants: [{ childId: 'B', childAlias: '合成 B', role: 'CAREGIVER' }] } });
+    await settleAll();
+    expect(text()).toMatch(/看得到合成 B的家長/);
+    fireEvent.click(screen.getByRole('button', { name: '移除' }));
+    expect(calls.some((c) => c.url.includes('/remove'))).toBe(false);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '移除' }));
+    await settleAll();
+    expect(calls.some((c) => c.url === '/api/children/B/parents/g1/remove')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '作廢這個連結' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '作廢' }));
+    await settleAll();
+    expect(calls.some((c) => c.url === '/api/invitations/i1/cancel')).toBe(true);
   });
 
   it('the caregiver sees an accepted parent invitation with the activation action', async () => {
