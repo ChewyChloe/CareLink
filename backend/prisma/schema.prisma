@@ -656,6 +656,9 @@ model ChildBill {
   confirmed_at   DateTime? @db.Timestamptz
   paid_at        DateTime? @db.Timestamptz
   paid_method    String? // CASH, TRANSFER
+  /// A parent said they paid; the caregiver still records the payment itself.
+  paid_claimed_at     DateTime? @db.Timestamptz
+  paid_claimed_method String? // CASH, TRANSFER
   lock_version   Int       @default(1)
   created_at     DateTime  @default(now()) @db.Timestamptz
   updated_at     DateTime  @updatedAt @db.Timestamptz

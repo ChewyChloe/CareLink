@@ -149,7 +149,7 @@ export function parseBill(text: string, now: Date): BillCommand | null {
   const extra = /(?:帳單)?\s*(?:加|加上|多加)\s*(.{1,20}?)\s*(\d{2,7})\s*元?$/.exec(t);
   if (extra && /帳單/.test(t)) return { op: 'extra', ...p, label: extra[1].trim(), amount: Number(extra[2]) };
   if (/寄出|送出|發出|寄給|傳給家長|^寄/.test(t)) return { op: 'send', ...p };
-  if (/收到|收款|已付|付了|付款|繳了|繳費|匯了|轉了|已匯/.test(t)) {
+  if (/收到|收款|已付|付了|付款|繳了|繳費|匯了|轉了|已匯|已轉|轉帳了|匯款了|轉給|匯給|轉過去|匯過去/.test(t)) {
     const method = /現金/.test(t) ? 'CASH' : /轉帳|匯/.test(t) ? 'TRANSFER' : undefined;
     return { op: 'paid', ...p, ...(method ? { method } : {}) };
   }

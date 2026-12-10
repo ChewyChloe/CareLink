@@ -205,6 +205,8 @@ export class BillsService {
       confirmed_at: row?.confirmed_at || null,
       paid_at: row?.paid_at || null,
       paid_method: row?.paid_method || null,
+      paid_claimed_at: row?.paid_claimed_at || null,
+      paid_claimed_method: row?.paid_claimed_method || null,
       lock_version: row?.lock_version || 0,
       plan: planRow ? { name: (planRow.plan as any).name as string, parent_checked_at: planRow.parent_checked_at } : null,
     };
@@ -304,7 +306,32 @@ export class BillsService {
     if (method !== null && method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選現金或轉帳');
     const row = await this.row(childId, period);
     if (method && row.status === 'DRAFT') throw new ConflictException('帳單送出後才能記收款');
-    await this.prisma.childBill.update({ where: { id: row.id }, data: { paid_at: method ? new Date() : null, paid_method: method, lock_version: { increment: 1 } } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.childBill.update({ where: { id: row.id }, data: { paid_at: method ? new Date() : null, paid_method: method, lock_version: { increment: 1 } } });
+      // The parents hear that the money arrived.
+      if (method && !row.paid_at) await tx.job.createMany({
+        data: [{ kind: BILL_NOTICE_KIND, dedupe_key: `bill:${row.id}:paid:${(row.sent_hash || '').slice(0, 16)}`, payload_refs: { billId: row.id, event: 'PAID', actorUserId: userId }, status: 'READY', attempts: 0, next_run_at: new Date() }],
+        skipDuplicates: true,
+      });
+    });
+    return this.month(userId, childId, period);
+  }
+
+  /** A parent says they paid. The caregiver is told and records the payment once it arrives. */
+  async claimPaid(userId: string, childId: string, period: string, method: 'CASH' | 'TRANSFER') {
+    const { side } = await this.sideOf(userId, childId);
+    if (side !== 'PARENT') throw new ForbiddenException('由家長告訴保母已付款');
+    if (method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選現金或轉帳');
+    const row = await this.prisma.childBill.findUnique({ where: { child_id_period: { child_id: childId, period } } });
+    if (!row || row.status === 'DRAFT') throw new ConflictException('保母還沒送出這個月的帳單');
+    if (row.paid_at) return this.month(userId, childId, period);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.childBill.update({ where: { id: row.id }, data: { paid_claimed_at: new Date(), paid_claimed_method: method } });
+      await tx.job.createMany({
+        data: [{ kind: BILL_NOTICE_KIND, dedupe_key: `bill:${row.id}:claimed:${(row.sent_hash || '').slice(0, 16)}:${method}`, payload_refs: { billId: row.id, event: 'PAID_CLAIMED', actorUserId: userId, method }, status: 'READY', attempts: 0, next_run_at: new Date() }],
+        skipDuplicates: true,
+      });
+    });
     return this.month(userId, childId, period);
   }
 

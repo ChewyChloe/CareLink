@@ -244,6 +244,13 @@ export class LineActionsService {
         await this.bills!.confirm(i.userId, child.id, row.period);
         return { text: `已確認${name} ${Number(row.period.slice(5))} 月的帳單` };
       }
+      if (b.op === 'paid' && PARENT.includes((await this.roleOf(i.userId, child.id)) || '')) {
+        // A parent saying they paid: the caregiver is told and records it.
+        const row = b.period ? { period: b.period } : await this.prisma.childBill.findFirst({ where: { child_id: child.id, status: { in: ['SENT', 'CONFIRMED'] }, paid_at: null }, orderBy: { period: 'desc' }, select: { period: true } });
+        if (!row) return { text: '目前沒有要付款的帳單' };
+        await this.bills!.claimPaid(i.userId, child.id, row.period, b.method || 'TRANSFER');
+        return { text: `已告訴保母${name} ${Number(row.period.slice(5))} 月的費用已付款（${b.method === 'CASH' ? '現金' : '轉帳'}），保母確認收到後你會收到通知` };
+      }
       if (b.op === 'paid') {
         const row = b.period ? { period: b.period } : await this.prisma.childBill.findFirst({ where: { child_id: child.id, status: { in: ['SENT', 'CONFIRMED'] }, paid_at: null }, orderBy: { period: 'desc' }, select: { period: true } });
         if (!row) return { text: '沒有等著收款的帳單' };

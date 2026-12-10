@@ -21,6 +21,7 @@ export class CashBody {
   @IsString() @MaxLength(60) key: string;
   @IsBoolean() paid: boolean;
 }
+export class ClaimBody { @IsIn(['CASH', 'TRANSFER']) method: 'CASH' | 'TRANSFER'; }
 export class PaidBody { @IsOptional() @IsIn(['CASH', 'TRANSFER']) method: 'CASH' | 'TRANSFER' | null; }
 
 @Controller()
@@ -70,6 +71,12 @@ export class BillsController {
   @Put('children/:childId/bills/:period/paid')
   paid(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Body() b: PaidBody) {
     return this.bills.setPaid(u.id, childId, period, b.method ?? null);
+  }
+
+  @Post('children/:childId/bills/:period/paid-claim')
+  @HttpCode(HttpStatus.OK)
+  claimPaid(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Body() b: ClaimBody) {
+    return this.bills.claimPaid(u.id, childId, period, b.method);
   }
 
   @Get('children/:childId/bills/:period/pdf')

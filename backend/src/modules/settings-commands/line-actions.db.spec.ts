@@ -154,9 +154,16 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     expect(JSON.stringify(card)).toContain(`要寄出 ${m} 月帳單嗎？`);
     expect(await actions.postback(caregiver.id, button(card, 'la_bill_send'))).toContain('已寄出');
     expect((await say(mom, '帳單沒問題'))!.text).toBe(`已確認湯圓 ${m} 月的帳單`);
+    // the parent says they paid: the caregiver is told, nothing is marked paid yet
+    expect((await say(mom, '帳單已轉帳'))!.text).toContain('已告訴保母');
+    const claimed = await prisma.childBill.findFirstOrThrow({ where: { child_id: kid.id } });
+    expect([claimed.paid_claimed_method, claimed.paid_at]).toEqual(['TRANSFER', null]);
+    expect(await prisma.job.count({ where: { kind: 'BILL_NOTICE', dedupe_key: { startsWith: `bill:${claimed.id}:claimed:` } } })).toBe(1);
     expect((await say(caregiver, `${m}月帳單收到了，轉帳`))!.text).toContain('收到轉帳');
     const bill = await prisma.childBill.findFirstOrThrow({ where: { child_id: kid.id } });
     expect([bill.status, bill.paid_method]).toEqual(['CONFIRMED', 'TRANSFER']);
+    // and the parents hear that the money arrived
+    expect(await prisma.job.count({ where: { kind: 'BILL_NOTICE', dedupe_key: { startsWith: `bill:${bill.id}:paid:` } } })).toBe(1);
   });
 
   it('6 says when there is no 延托 that day to mark as cash', async () => {

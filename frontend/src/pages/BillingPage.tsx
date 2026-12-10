@@ -23,6 +23,7 @@ const CASHABLE = new Set(['OVERTIME', 'TEMP', 'NIGHT']);
 
 function statusPill(m: MonthResponse): { text: string; className: string } {
   if (m.paid_at) return { text: `已收款・${m.paid_method === 'TRANSFER' ? '轉帳' : '現金'}`, className: 'bg-ok-soft text-ok' };
+  if (m.paid_claimed_at) return { text: m.side === 'PARENT' ? '已告訴保母付款' : '家長說已付款', className: 'bg-accent-soft text-accent' };
   if (m.status === 'CONFIRMED') return { text: '家長已確認', className: 'bg-ok-soft text-ok' };
   if (m.status === 'SENT') return { text: '待家長確認', className: 'bg-accent-soft text-accent' };
   return { text: m.side === 'PARENT' ? '試算・保母還沒送出' : '還沒送出', className: 'bg-sun-mid text-ink' };
@@ -49,7 +50,7 @@ export function BillingPage() {
   const contract = useApi<ContractPhotosResponse>(childId ? `/api/children/${childId}/contract-photos` : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [sheet, setSheet] = useState<'extra' | 'paid' | null>(null);
+  const [sheet, setSheet] = useState<'extra' | 'paid' | 'claim' | null>(null);
   const [day, setDay] = useState<string | null>(null);
 
   useEffect(() => { setError(''); setSheet(null); setDay(null); }, [childId, period]);
@@ -184,12 +185,20 @@ export function BillingPage() {
               {d.status === 'DRAFT' ? '送出給家長' : '重新送出'}
             </Button>
           )}
+          {caregiver && d.paid_claimed_at && !d.paid_at && (
+            <InlineAlert tone="info">家長 {shortDay(d.paid_claimed_at)} 說已用{d.paid_claimed_method === 'CASH' ? '現金' : '轉帳'}付款，確認收到後按「記錄收款」</InlineAlert>
+          )}
           {caregiver && d.status !== 'DRAFT' && !d.paid_at && <Button block size="lg" variant={canSend ? 'tonal' : 'primary'} onClick={() => setSheet('paid')}>記錄收款</Button>}
           {caregiver && d.paid_at && <Button block variant="ghost" loading={busy === 'unpaid'} onClick={() => act('unpaid', `${base}/paid`, 'PUT', { method: null }, '已取消收款紀錄')}>取消收款紀錄</Button>}
           {!caregiver && d.status === 'SENT' && (
             <Button block size="lg" loading={busy === 'confirm'} onClick={() => act('confirm', `${base}/confirm`, 'POST', undefined, '已確認，保母會收到通知')}>確認帳單</Button>
           )}
           {!caregiver && d.status === 'CONFIRMED' && <InlineAlert tone="success">你已確認這個月的帳單{d.paid_at ? '，保母也記了收款' : ''}</InlineAlert>}
+          {!caregiver && d.status !== 'DRAFT' && !d.paid_at && (
+            d.paid_claimed_at
+              ? <InlineAlert tone="info">已告訴保母你付款了，保母確認收到後你會收到 LINE</InlineAlert>
+              : <Button block size="lg" variant="tonal" onClick={() => setSheet('claim')}>我已付款</Button>
+          )}
           <a href={`${base}/pdf`} target="_blank" rel="noreferrer"
             className="h-12 rounded-full bg-well-2 text-ink text-[16px] inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
             <CareIcon name="download" size={28} />下載 PDF
@@ -219,6 +228,15 @@ export function BillingPage() {
             if (ok) setDay(null);
           }} />
 
+        {!caregiver && (
+          <BottomSheet open={sheet === 'claim'} onClose={() => setSheet(null)} title="告訴保母已付款">
+            <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，怎麼付的？保母確認收到後會記下來</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="lg" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'TRANSFER' }, '已告訴保母')) setSheet(null); }}>轉帳</Button>
+              <Button size="lg" variant="tonal" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'CASH' }, '已告訴保母')) setSheet(null); }}>現金</Button>
+            </div>
+          </BottomSheet>
+        )}
         {caregiver && (
           <>
             <ExtraSheet open={sheet === 'extra'} bonuses={d.bonuses} onClose={() => setSheet(null)}

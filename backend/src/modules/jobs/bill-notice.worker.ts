@@ -48,28 +48,37 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
-    const refs = (job.payload_refs || {}) as { billId?: string; event?: 'SENT' | 'CONFIRMED'; actorUserId?: string; sent?: string[] };
+    const refs = (job.payload_refs || {}) as { billId?: string; event?: 'SENT' | 'CONFIRMED' | 'PAID' | 'PAID_CLAIMED'; actorUserId?: string; method?: string; sent?: string[] };
     const bill = refs.billId ? await this.prisma.childBill.findUnique({ where: { id: refs.billId }, include: { child: { select: { display_alias: true } } } }) : null;
     if (!bill || !refs.event) return this.finish(jobId, 'DEAD', 'BILL_MISSING');
     // Sent again since, or no longer waiting: an older "please check" is not needed.
     if (refs.event === 'SENT' && bill.status !== 'SENT') return this.finish(jobId, 'SUCCEEDED', `now ${bill.status}`);
+    // Recorded as paid in between: no need to ask the caregiver to check.
+    if (refs.event === 'PAID_CLAIMED' && bill.paid_at) return this.finish(jobId, 'SUCCEEDED', 'already paid');
+    if (refs.event === 'PAID' && !bill.paid_at) return this.finish(jobId, 'SUCCEEDED', 'no longer paid');
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
     const child = bill.child?.display_alias || '寶寶';
     const month = Number(bill.period.slice(5, 7));
-    const face: NoticeFace = refs.event === 'SENT'
-      ? { title: `${child} ${month} 月的帳單好了`, big: String(month), unit: '月帳單', detail: ['請打開 CareLink 核對，沒問題按「確認帳單」'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '保母送出' }
-      : { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' };
+    const how = (m?: string | null) => (m === 'CASH' ? '現金' : '轉帳');
+    const faces: Record<string, NoticeFace> = {
+      SENT: { title: `${child} ${month} 月的帳單好了`, big: String(month), unit: '月帳單', detail: ['請打開 CareLink 核對，沒問題按「確認帳單」'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '保母送出' },
+      CONFIRMED: { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' },
+      PAID_CLAIMED: { title: `家長說${child} ${month} 月的費用已付款`, big: how(refs.method), detail: ['確認收到後，在帳單上記「已收款」，家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長告知' },
+      PAID: { title: `保母已收到${child} ${month} 月的費用`, big: how(bill.paid_method), detail: ['謝謝'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母記錄' },
+    };
+    const face = faces[refs.event];
+    const toParents = refs.event === 'SENT' || refs.event === 'PAID';
     const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/billing?child_id=${bill.child_id}&period=${bill.period}` : null;
     const targets = await noticeTargets(this.prisma, bill.child_id, {
-      audience: refs.event === 'SENT' ? 'PARENTS' : 'CAREGIVERS',
+      audience: toParents ? 'PARENTS' : 'CAREGIVERS',
       excludeUserId: refs.actorUserId,
       preferGroup: job.attempts < MAX_ATTEMPTS,
       now,
     });
     const sent = new Set(refs.sent || []);
-    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : '打開 CareLink' });
+    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : refs.event === 'PAID_CLAIMED' ? '記收款' : '打開 CareLink' });
     const failed = await pushToTargets(this.line, targets, noticeAltText(face), flex, sent, `bill:${bill.id}:${refs.event}:${job.dedupe_key}`);
     const status = !failed ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
     await this.prisma.job.update({

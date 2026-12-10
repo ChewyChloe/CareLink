@@ -53,6 +53,9 @@ export interface MonthResponse {
   confirmed_at: string | null;
   paid_at: string | null;
   paid_method: 'CASH' | 'TRANSFER' | null;
+  /** A parent said they paid; the caregiver has not recorded it yet. */
+  paid_claimed_at?: string | null;
+  paid_claimed_method?: 'CASH' | 'TRANSFER' | null;
   lock_version: number;
   plan: { name: string; parent_checked_at: string | null } | null;
   bill: MonthBill | null;
