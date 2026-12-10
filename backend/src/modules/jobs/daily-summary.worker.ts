@@ -9,6 +9,8 @@ const KIND = 'DAILY_SUMMARY';
 const MAX_ATTEMPTS = 3;
 /** Taipei time the evening summary goes out. DAILY_SUMMARY_AT=HH:MM overrides it. */
 export const DEFAULT_SEND_AT = '20:00';
+/** A child still at the caregiver's (checked in, not out) waits for 離開 until this time. */
+export const LAST_CALL = '23:30';
 const PARENT_ROLES = ['GUARDIAN', 'CO_PARENT'];
 
 /** The first HTTPS origin in FRONTEND_ORIGIN, where the stickers in public/line are served. */
@@ -64,7 +66,12 @@ export class DailySummaryWorker implements OnModuleInit, OnModuleDestroy {
       select: { care_event: { select: { child_id: true } } },
       distinct: ['care_event_id'],
     });
-    const childIds = [...new Set(revs.map((r) => r.care_event.child_id))];
+    let childIds = [...new Set(revs.map((r) => r.care_event.child_id))];
+    // 延托 or 夜托: the summary waits until the child has gone home, so the evening is in it.
+    if (taipeiTime(now) < LAST_CALL) {
+      const there = await this.stillThere(childIds, from, to);
+      childIds = childIds.filter((id) => !there.has(id));
+    }
     if (!childIds.length) return 0;
 
     const current = new Date();
@@ -86,6 +93,22 @@ export class DailySummaryWorker implements OnModuleInit, OnModuleDestroy {
       skipDuplicates: true,
     });
     return res.count;
+  }
+
+  /** Children whose last 到/離 record that day is a 到. */
+  private async stillThere(childIds: string[], from: Date, to: Date): Promise<Set<string>> {
+    const events = await this.prisma.careEvent.findMany({
+      where: { child_id: { in: childIds }, event_type: { in: ['CHECK_IN', 'CHECK_OUT'] }, revisions: { some: { occurred_at: { gte: from, lte: to } } } },
+      select: { child_id: true, event_type: true, current_revision_id: true, revisions: { select: { id: true, occurred_at: true, action: true } } },
+    });
+    const last = new Map<string, { type: string; at: number }>();
+    for (const e of events) {
+      const r = e.revisions.find((x) => x.id === e.current_revision_id);
+      if (!r || r.action === 'VOID' || r.occurred_at < from || r.occurred_at > to) continue;
+      const prev = last.get(e.child_id);
+      if (!prev || r.occurred_at.getTime() >= prev.at) last.set(e.child_id, { type: e.event_type, at: r.occurred_at.getTime() });
+    }
+    return new Set([...last].filter(([, v]) => v.type === 'CHECK_IN').map(([id]) => id));
   }
 
   async pollAndProcess() {

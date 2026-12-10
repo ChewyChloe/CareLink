@@ -159,4 +159,28 @@ describe('DailySummaryWorker (live PostgreSQL)', () => {
     for (const j of (await jobs()).filter((j) => (j.payload_refs as any).date === other)) await worker.processJob(j.id);
     expect(pushes.map((p) => p.to)).toEqual([`daily-${run}-mom`]);
   });
+
+  it('a child still at the caregiver at 20:00 is summed up after 離開, or at 23:30 at the latest', async () => {
+    const rel = await prisma.careRelationship.findFirstOrThrow({ where: { child_id: ids.child } });
+    const put = async (type: string, d: string, hhmm: string) => {
+      const e = await prisma.careEvent.create({ data: { child_id: ids.child, relationship_id: rel.id, event_type: type, created_by: ids.caregiver } });
+      const r = await prisma.careEventRevision.create({ data: { care_event_id: e.id, revision_no: 1, occurred_at: at(d, hhmm), payload: {}, action: 'RECORD', confirmed_by: ids.caregiver } });
+      await prisma.careEvent.update({ where: { id: e.id }, data: { current_revision_id: r.id } });
+    };
+    const queued = async (d: string) => (await jobs()).filter((j) => (j.payload_refs as any).date === d).length;
+    const late = '2026-03-09';
+    await put('CHECK_IN', late, '08:00');
+    await worker.scheduleDue(at(late, '20:00'));
+    expect(await queued(late)).toBe(0);
+    await put('CHECK_OUT', late, '20:35');
+    await worker.scheduleDue(at(late, '20:36'));
+    expect(await queued(late)).toBe(1);
+
+    const night = '2026-03-10';
+    await put('CHECK_IN', night, '18:00');
+    await worker.scheduleDue(at(night, '23:29'));
+    expect(await queued(night)).toBe(0);
+    await worker.scheduleDue(at(night, '23:30'));
+    expect(await queued(night)).toBe(1);
+  });
 });
