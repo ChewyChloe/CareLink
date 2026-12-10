@@ -28,6 +28,13 @@ export class PrivacyController {
     return this.privacy.withdrawChildConsent(user.id, childId);
   }
 
+  @Post(['children/:childId/restore', 'api/children/:childId/restore'])
+  @UseGuards(CsrfOriginGuard)
+  @HttpCode(HttpStatus.OK)
+  restore(@CurrentUser() user: AuthenticatedUser, @Param('childId', ParseUUIDPipe) childId: string) {
+    return this.privacy.restoreChild(user.id, childId);
+  }
+
   @Delete(['children/:childId', 'api/children/:childId'])
   @UseGuards(CsrfOriginGuard)
   @HttpCode(HttpStatus.OK)

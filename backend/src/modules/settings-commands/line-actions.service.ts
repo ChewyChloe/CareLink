@@ -440,7 +440,7 @@ export class LineActionsService {
     if (i.inGroup) return { text: '封存寶寶請私訊我' };
     const contents = bubble([
       cardHeader(assetBase(), { sticker: 'mascot', tint: C.sunSoft, kicker: '封存寶寶', title: `確定封存${name}？` }),
-      text(`封存後，${name}不會再出現在 CareLink，也不會再收到提醒。之前的紀錄會留著`, { size: 'sm', color: C.ink2 }),
+      text(`封存後，${name}不會再出現在 CareLink，也不會再收到提醒。之前的紀錄會留著，要恢復或刪除可以到 App 的「隱私與資料」`, { size: 'sm', color: C.ink2 }),
     ], [yes('確認封存', `action=la_archive&c=${child.id}`), no()]);
     return { flex: { alt: `確定封存${name}？`, contents } };
   }
@@ -556,7 +556,7 @@ export class LineActionsService {
         case 'la_archive': {
           if ((await this.roleOf(userId, c)) !== 'CAREGIVER') return '只有保母可以封存寶寶';
           const child = await this.prisma.child.update({ where: { id: c }, data: { archived_at: new Date() } });
-          return `已封存${child.display_alias}`;
+          return `已封存${child.display_alias}。要恢復或刪除，可以到 App 的「隱私與資料」`;
         }
         case 'la_photo':
           return this.attachPhotos(userId, params.get('j') || '', params.get('e') || '');

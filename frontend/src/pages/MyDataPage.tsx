@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { clearApiCache, useApi } from '../lib/useApi';
 import { OPERATOR } from '../legal/operator';
 
-interface ChildRow { id: string; alias: string; role: string; canDelete: boolean; consentedAt: string | null }
+interface ChildRow { id: string; alias: string; role: string; canDelete: boolean; archivedAt?: string | null; consentedAt: string | null }
 interface Summary { noticeVersion: string; agreedAt: string | null; children: ChildRow[] }
 type Pending = { kind: 'withdraw' | 'child'; child: ChildRow } | { kind: 'account' };
 
@@ -21,6 +21,17 @@ export function MyDataPage() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [restoring, setRestoring] = useState<string | null>(null);
+
+  async function restore(c: ChildRow) {
+    setRestoring(c.id);
+    try {
+      await api(`/api/children/${c.id}/restore`, { method: 'POST' });
+      toast(`${c.alias}回來了`);
+      clearApiCache(); res.reload(); await refreshMe();
+    } catch { toast('沒有完成，請確認網路後再試一次'); }
+    finally { setRestoring(null); }
+  }
 
   const confirmWord = pending?.kind === 'account' ? '刪除帳號' : pending?.kind === 'child' ? pending.child.alias : '';
   const open = (p: Pending) => { setPending(p); setTyped(''); setError(''); };
@@ -94,8 +105,9 @@ export function MyDataPage() {
               <div key={c.id} className={'flex items-center gap-3 py-3 ' + (i ? 'border-t border-rule' : '')}>
                 <div className="flex-1">
                   <p className="text-[17px] text-ink">{c.alias}</p>
-                  <p className="text-[14px] text-ink-3">{c.canDelete ? '你新增的寶寶' : c.consentedAt ? `${day(c.consentedAt)} 同意` : '家長'}</p>
+                  <p className="text-[14px] text-ink-3">{c.archivedAt ? `${day(c.archivedAt)} 封存` : c.canDelete ? '你新增的寶寶' : c.consentedAt ? `${day(c.consentedAt)} 同意` : '家長'}</p>
                 </div>
+                {c.archivedAt && c.canDelete && <Button size="sm" loading={restoring === c.id} onClick={() => restore(c)}>恢復</Button>}
                 {c.canDelete
                   ? <Button size="sm" variant="outline" onClick={() => open({ kind: 'child', child: c })}>刪除</Button>
                   : c.role !== 'CAREGIVER' && <Button size="sm" variant="outline" onClick={() => open({ kind: 'withdraw', child: c })}>撤回同意</Button>}

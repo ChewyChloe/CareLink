@@ -77,6 +77,17 @@ describe('Privacy: agreeing, taking consent back, deleting a child or an account
     expect(await prisma.sourceMessage.findUnique({ where: { id: b.msg.id } })).not.toBeNull();
   });
 
+  it('an archived child stays on the caregiver page to bring back or delete; parents no longer see it', async () => {
+    const care = await user('arc-care'); const mom = await user('arc-mom');
+    const { child } = await childWithRecords(care.id, mom.id, `封存${run}`);
+    await prisma.child.update({ where: { id: child.id }, data: { archived_at: new Date() } });
+    expect((await privacy.summary(care.id)).children).toEqual([expect.objectContaining({ id: child.id, canDelete: true, archivedAt: expect.any(Date) })]);
+    expect((await privacy.summary(mom.id)).children).toEqual([]);
+    await expect(privacy.restoreChild(mom.id, child.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await privacy.restoreChild(care.id, child.id);
+    expect((await prisma.child.findUniqueOrThrow({ where: { id: child.id } })).archived_at).toBeNull();
+  });
+
   it('a parent who takes consent back stops seeing the child; the caregiver keeps the records', async () => {
     const care = await user('care2'); const dad = await user('dad');
     const { child } = await childWithRecords(care.id, dad.id, '芋圓');

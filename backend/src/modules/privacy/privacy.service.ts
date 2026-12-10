@@ -39,11 +39,12 @@ export class PrivacyService {
       select: { purpose: true, child_id: true, notice_version: true, accepted_at: true },
     });
     const children = grants
-      .filter((g) => g.child && !g.child.archived_at)
+      // An archived child is still shown to the caregiver who added it, to bring back or delete.
+      .filter((g) => g.child && (!g.child.archived_at || (g.role === 'CAREGIVER' && g.child.created_by === userId)))
       .map((g) => {
         const own = g.role === 'CAREGIVER' && g.child.created_by === userId;
         const consent = consents.find((c) => c.child_id === g.child.id && c.purpose === CONSENT_PURPOSE_CHILD_RECORDS);
-        return { id: g.child.id, alias: g.child.display_alias, role: g.role, canDelete: own, consentedAt: consent?.accepted_at ?? null };
+        return { id: g.child.id, alias: g.child.display_alias, role: g.role, canDelete: own, archivedAt: g.child.archived_at, consentedAt: consent?.accepted_at ?? null };
       });
     const terms = consents.find((c) => c.purpose === CONSENT_PURPOSE_TERMS && c.notice_version === NOTICE_VERSION);
     return { noticeVersion: NOTICE_VERSION, agreedAt: terms?.accepted_at ?? null, children };
@@ -63,6 +64,16 @@ export class PrivacyService {
       this.prisma.accessGrant.updateMany({ where: { id: { in: grants.map((g) => g.id) } }, data: { revoked_at: now } }),
     ]);
     return { withdrawn: true };
+  }
+
+  /** The caregiver who added an archived child brings it back. */
+  async restoreChild(userId: string, childId: string) {
+    const child = await this.prisma.child.findUnique({ where: { id: childId }, select: { created_by: true } });
+    if (!child) throw new NotFoundException('Child not found');
+    const owns = await this.prisma.accessGrant.findFirst({ where: { user_id: userId, child_id: childId, role: 'CAREGIVER', ...activeGrant() }, select: { id: true } });
+    if (child.created_by !== userId || !owns) throw new ForbiddenException('Only the caregiver who added this child can bring it back');
+    await this.prisma.child.update({ where: { id: childId }, data: { archived_at: null } });
+    return { restored: true };
   }
 
   /** The caregiver who added the child deletes it and everything recorded about it, photos included. */

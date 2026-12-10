@@ -218,7 +218,7 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     expect((await say(caregiver, '綁定群組'))!.text).toMatch(/綁定 \d{6}/);
     const card = await say(caregiver, '封存湯圓');
     expect(JSON.stringify(card)).toContain('確定封存湯圓？');
-    expect(await actions.postback(caregiver.id, button(card, 'la_archive'))).toBe('已封存湯圓');
+    expect(await actions.postback(caregiver.id, button(card, 'la_archive'))).toMatch(/^已封存湯圓。要恢復或刪除/);
     expect((await prisma.child.findUniqueOrThrow({ where: { id: kid.id } })).archived_at).not.toBeNull();
     await prisma.child.update({ where: { id: kid.id }, data: { archived_at: null } });
     expect((await say(caregiver, '湯圓改名叫小湯圓'))!.text).toBe('已把「湯圓」改名為「小湯圓」');
