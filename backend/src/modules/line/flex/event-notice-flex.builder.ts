@@ -74,9 +74,22 @@ export interface EventNoticeInput extends NoticeLinks {
   payload: Record<string, any>;
   /** 保母 or 家長: who recorded it. */
   recordedBy: string;
+  /** A follow-up to a notice: the record was changed, or deleted. */
+  change?: 'CORRECTED' | 'WITHDRAWN';
 }
 
 export function noticeFace(i: EventNoticeInput): NoticeFace {
+  if (i.change === 'WITHDRAWN') {
+    const label = i.eventType === 'HEALTH' ? HEALTH_LABEL[i.payload?.condition] || '身體狀況' : recordLabel(i.eventType);
+    return {
+      title: `${i.childAlias}這筆${label}紀錄已刪除`, big: i.time, detail: ['之前通知的這筆紀錄不算了'],
+      sticker: 'journal', tint: NOTICE_TINT.okSoft, byline: `${i.recordedBy}刪除`,
+    };
+  }
+  if (i.change === 'CORRECTED') {
+    const f = noticeFace({ ...i, change: undefined });
+    return { ...f, title: `更正：${f.title}`, byline: `${i.recordedBy}更正` };
+  }
   const p = i.payload || {};
   const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
   const byline = `${i.recordedBy}記錄`;

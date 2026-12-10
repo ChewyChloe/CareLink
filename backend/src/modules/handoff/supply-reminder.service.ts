@@ -315,6 +315,13 @@ export class SupplyReminderService {
     if (!draft) {
       throw new NotFoundException('Supply draft not found');
     }
+    // Only its writer, or someone who can see the child, may take it back.
+    if (draft.created_by !== userId) {
+      const grant = draft.child_id ? await this.prisma.accessGrant.findFirst({
+        where: { user_id: userId, child_id: draft.child_id, revoked_at: null, OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }] },
+      }) : null;
+      if (!grant) throw new NotFoundException('Supply draft not found');
+    }
 
     if (draft.status !== 'PENDING_CONFIRMATION') {
       throw new BadRequestException(`Cannot cancel draft in state: ${draft.status}`);

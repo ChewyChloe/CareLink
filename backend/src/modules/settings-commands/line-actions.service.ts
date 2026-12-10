@@ -427,7 +427,7 @@ export class LineActionsService {
     if (c.op === 'birthday') {
       const wrong = birthDateProblem(c.birthDate!, i.now);
       if (wrong) return { text: `${wrong}，請再確認` };
-      await this.prisma.child.update({ where: { id: child.id }, data: { birth_date: new Date(`${c.birthDate}T00:00:00+08:00`) } });
+      await this.prisma.child.update({ where: { id: child.id }, data: { birth_date: new Date(`${c.birthDate}T00:00:00Z`) } });
       return { text: `已把${name}的生日改成 ${c.birthDate!.replace(/-/g, '/')}` };
     }
     if (i.inGroup) return { text: '封存寶寶請私訊我' };

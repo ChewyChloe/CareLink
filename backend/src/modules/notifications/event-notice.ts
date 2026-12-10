@@ -38,3 +38,22 @@ export async function queueEventNotices(db: any, events: Array<{ id: string; eve
   if (data.length) await db.job.createMany({ data, skipDuplicates: true });
   return data.length;
 }
+
+/**
+ * A record was changed (CORRECTED) or deleted (WITHDRAWN). Queues a follow-up for that revision;
+ * the worker sends it if the new values are worth a notice, or if the other side was already told.
+ * Notices for the same record that have not gone out yet are dropped: this one carries the latest.
+ */
+export async function queueEventChangeNotice(db: any, event: { id: string; event_type: string; child_id: string }, revisionNo: number, change: 'CORRECTED' | 'WITHDRAWN') {
+  const child = db.child?.findUnique ? await db.child.findUnique({ where: { id: event.child_id }, select: { notice_types: true } }).catch(() => null) : null;
+  if (!mayNotify(event.event_type, noticeTypesOf(child))) return 0;
+  await db.job.updateMany({
+    where: { kind: EVENT_NOTICE_KIND, dedupe_key: { startsWith: `notice:${event.id}` }, status: { in: ['READY', 'RETRY'] } },
+    data: { status: 'SUCCEEDED', last_error_code: null },
+  });
+  await db.job.createMany({
+    data: [{ kind: EVENT_NOTICE_KIND, dedupe_key: `notice:${event.id}:r${revisionNo}`, status: 'READY', attempts: 0, payload_refs: { eventId: event.id, rev: revisionNo, change } }],
+    skipDuplicates: true,
+  });
+  return 1;
+}

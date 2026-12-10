@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EventNoticeWorker } from './event-notice.worker';
-import { EVENT_NOTICE_KIND, queueEventNotices, worthNotice } from '../notifications/event-notice';
+import { EVENT_NOTICE_KIND, queueEventChangeNotice, queueEventNotices, worthNotice } from '../notifications/event-notice';
 import { buildEventNoticeBubble, eventNoticeAltText } from '../line/flex/event-notice-flex.builder';
 
 describe('event notice card', () => {
@@ -70,7 +70,7 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
 
   afterAll(async () => {
     const events = await prisma.careEvent.findMany({ where: { child_id: child.id }, select: { id: true } });
-    await prisma.job.deleteMany({ where: { kind: EVENT_NOTICE_KIND, dedupe_key: { in: events.map((e) => `notice:${e.id}`) } } });
+    await prisma.job.deleteMany({ where: { kind: EVENT_NOTICE_KIND, dedupe_key: { in: events.flatMap((e) => [`notice:${e.id}`, `notice:${e.id}:r2`, `notice:${e.id}:r3`]) } } });
     await prisma.careEventRevision.deleteMany({ where: { care_event_id: { in: events.map((e) => e.id) } } });
     await prisma.careEvent.deleteMany({ where: { child_id: child.id } });
     await prisma.accessGrant.deleteMany({ where: { child_id: child.id } });
@@ -120,6 +120,53 @@ describe('EventNoticeWorker (live PostgreSQL)', () => {
     await queueEventNotices(prisma, [e]);
     expect(await worker.processJob((await jobFor(e.id)).id)).toEqual({ status: 'SUCCEEDED', reason: 'voided' });
     expect(pushed).toEqual([]);
+  });
+
+  async function revise(e: any, no: number, payload: Record<string, any>, action: 'CORRECT' | 'VOID') {
+    const prev = await prisma.careEventRevision.findFirstOrThrow({ where: { care_event_id: e.id, revision_no: no - 1 } });
+    const r = await prisma.careEventRevision.create({ data: {
+      care_event_id: e.id, revision_no: no, occurred_at: prev.occurred_at, payload, action, reason: '打錯', supersedes_revision_id: prev.id, confirmed_by: caregiver.id } });
+    await prisma.careEvent.update({ where: { id: e.id }, data: { current_revision_id: r.id } });
+    await queueEventChangeNotice(prisma, { id: e.id, event_type: e.event_type, child_id: child.id }, no, action === 'VOID' ? 'WITHDRAWN' : 'CORRECTED');
+    return prisma.job.findUniqueOrThrow({ where: { kind_dedupe_key: { kind: EVENT_NOTICE_KIND, dedupe_key: `notice:${e.id}:r${no}` } } });
+  }
+
+  it('a temperature changed up to a fever is told, marked as a correction', async () => {
+    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 37.0 });
+    await queueEventNotices(prisma, [{ ...e, child_id: child.id }]);
+    expect((await worker.processJob((await jobFor(e.id)).id)).reason).toBe('not for notice');
+    const job = await revise(e, 2, { value_celsius: 38.5 }, 'CORRECT');
+    expect((await worker.processJob(job.id)).status).toBe('SUCCEEDED');
+    expect(pushed.map((p) => p.to).sort()).toEqual([mom.line_sub, dad.line_sub].sort());
+    expect(pushed[0].alt).toMatch(/^更正：湯圓的體溫，38.5°C/);
+  });
+
+  it('a fever that was told and then deleted is taken back; one never told is not', async () => {
+    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 38.8 });
+    await queueEventNotices(prisma, [{ ...e, child_id: child.id }]);
+    await worker.processJob((await jobFor(e.id)).id);
+    pushed.length = 0;
+    const job = await revise(e, 2, { value_celsius: 38.8 }, 'VOID');
+    expect((await worker.processJob(job.id)).status).toBe('SUCCEEDED');
+    expect(pushed).toHaveLength(2);
+    expect(pushed[0].alt).toContain('湯圓這筆體溫紀錄已刪除');
+
+    pushed.length = 0;
+    const quiet = await record('TEMPERATURE', caregiver.id, { value_celsius: 36.9 });
+    await queueEventNotices(prisma, [{ ...quiet, child_id: child.id }]);
+    await worker.processJob((await jobFor(quiet.id)).id);
+    expect((await worker.processJob((await revise(quiet, 2, { value_celsius: 36.9 }, 'VOID')).id)).reason).toBe('nobody was told');
+    expect(pushed).toEqual([]);
+  });
+
+  it('a fever corrected before its notice went out is sent once, with the latest value', async () => {
+    const e = await record('TEMPERATURE', caregiver.id, { value_celsius: 38.0 });
+    await queueEventNotices(prisma, [{ ...e, child_id: child.id }]);
+    const job = await revise(e, 2, { value_celsius: 39.0 }, 'CORRECT');
+    expect((await worker.processJob((await jobFor(e.id)).id)).status).toBe('SKIPPED');
+    await worker.processJob(job.id);
+    expect(pushed).toHaveLength(2);
+    expect(pushed[0].alt).toContain('39');
   });
 
   it('a failed push is tried again for that parent only', async () => {

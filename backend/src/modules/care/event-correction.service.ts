@@ -3,6 +3,7 @@ import { TimelineItemDto, EventRevisionHistoryDto, CreateEventCorrectionDto } fr
 import { validateEventPayload } from './event-payload.schemas';
 import { CareAccessBase } from './care-access.base';
 import { formatProvenanceText } from './timeline-helpers';
+import { queueEventChangeNotice } from '../notifications/event-notice';
 
 @Injectable()
 export class EventCorrectionService extends CareAccessBase {
@@ -238,6 +239,9 @@ export class EventCorrectionService extends CareAccessBase {
 
     this.logger.log(
       `Created revision ${newRev.revision_no} (${newRev.action}) for CareEvent ${careEvent.id}`,
+    );
+    await queueEventChangeNotice(this.prisma, careEvent, newRev.revision_no, newRev.action === 'VOID' ? 'WITHDRAWN' : 'CORRECTED').catch((e) =>
+      this.logger.warn(`change notice not queued for ${careEvent.id}: ${e.message}`),
     );
 
     const temporalStatus =

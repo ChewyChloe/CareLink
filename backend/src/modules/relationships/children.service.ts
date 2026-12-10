@@ -92,7 +92,7 @@ export class ChildrenService {
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
-      const parsedBirthDate = birthDate ? new Date(`${birthDate}T00:00:00+08:00`) : undefined;
+      const parsedBirthDate = birthDate ? new Date(`${birthDate}T00:00:00Z`) : undefined;
 
       const child = await tx.child.create({
         data: {
