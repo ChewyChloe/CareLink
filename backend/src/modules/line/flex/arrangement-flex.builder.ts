@@ -9,10 +9,11 @@ const TITLE: Record<string, (who: string, kind: string) => string> = {
   ACCEPTED: (who, kind) => `${who}答應了${kind}`,
   DECLINED: (who, kind) => `${who}這次沒辦法${kind}`,
   CANCELLED: (who, kind) => `${who}取消了${kind}`,
+  CHANGED: (who, kind) => `${who}想改${kind}的時間`,
 };
 
 export function buildArrangementFlex(p: {
-  event: 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  event: 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'CHANGED';
   childAlias: string;
   kindLabel: string;
   whoLabel: string;
@@ -23,8 +24,8 @@ export function buildArrangementFlex(p: {
   /** On a request: buttons to answer right in LINE. */
   reply?: { id: string; version: number } | null;
 }): Record<string, any> {
-  const tag = p.event === 'REQUESTED' ? '待回覆' : p.event === 'ACCEPTED' ? '已收到' : p.event === 'DECLINED' ? '沒辦法' : '已取消';
-  const tagBg = p.event === 'ACCEPTED' ? C.okSoft : p.event === 'REQUESTED' ? C.sunSoft : C.peach;
+  const tag = p.event === 'REQUESTED' || p.event === 'CHANGED' ? '待回覆' : p.event === 'ACCEPTED' ? '已收到' : p.event === 'DECLINED' ? '沒辦法' : '已取消';
+  const tagBg = p.event === 'ACCEPTED' ? C.okSoft : p.event === 'REQUESTED' || p.event === 'CHANGED' ? C.sunSoft : C.peach;
   const body: any[] = [
     cardHeader(assetBase(), { sticker: 'calendar', tint: C.sunSoft, kicker: `${p.childAlias} · 托育安排`, title: TITLE[p.event](p.whoLabel, p.kindLabel), tag: { text: tag, bg: tagBg } }),
     {

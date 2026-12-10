@@ -25,6 +25,7 @@ export interface Arrangement {
   summary: string;
   can_respond: boolean;
   can_cancel: boolean;
+  can_change?: boolean;
   lock_version: number;
 }
 interface Day { date: string; holiday: boolean; source: string; name: string | null }
@@ -81,6 +82,7 @@ export function ArrangementsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
+  const [changing, setChanging] = useState<Arrangement | null>(null);
 
   useEffect(() => { setAsking(false); setDeclining(null); setError(''); setConfirmCancel(null); }, [childId]);
   const selectChild = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
@@ -95,6 +97,18 @@ export function ArrangementsPage() {
       toast(decision === 'ACCEPT' ? `已回覆可以，${other}會收到通知` : `已回覆這次沒辦法，${other}會收到通知`);
     } catch (e) {
       setError(`回覆失敗：${(e as Error).message}`);
+      list.reload();
+    } finally { setBusy(null); }
+  }
+
+  async function change(a: Arrangement, start: string, end: string) {
+    setBusy(a.id); setError('');
+    try {
+      replace(await api<Arrangement>(`/api/arrangements/${a.id}/change`, { method: 'POST', body: { start_time: start || null, end_time: end || null, lock_version: a.lock_version } }));
+      setChanging(null);
+      toast(`已送出新的時間，等${other}回覆`);
+    } catch (e) {
+      setError(`修改失敗：${(e as Error).message}`);
       list.reload();
     } finally { setBusy(null); }
   }
@@ -181,14 +195,20 @@ export function ArrangementsPage() {
                               <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(null)}>不要</Button>
                             </div>
                           ) : (
-                            <Button size="sm" variant="tonal" className="self-start" onClick={() => setConfirmCancel(a.id)}>取消這個安排</Button>
+                            <div className="flex gap-2">
+                              {a.can_change && <Button size="sm" variant="tonal" onClick={() => setChanging(a)}>改時間</Button>}
+                              <Button size="sm" variant="tonal" onClick={() => setConfirmCancel(a.id)}>取消這個安排</Button>
+                            </div>
                           ))}
+                          {!a.can_cancel && a.can_change && <Button size="sm" variant="tonal" className="self-start" onClick={() => setChanging(a)}>改時間</Button>}
                         </li>
                       );
                     })}
                   </ul>
                 )}
               </section>
+
+              {changing && <ChangeSheet a={changing} busy={busy === changing.id} other={other} onClose={() => setChanging(null)} onSave={(st, en) => change(changing, st, en)} />}
 
               {cancelled.length > 0 && (
                 <p className="text-[14px] text-ink-2">已取消：{cancelled.map((a) => `${dayLabel(a.care_date)} ${KIND[a.kind].label}`).join('、')}</p>
@@ -350,3 +370,22 @@ const DeclineSheet: React.FC<{ arrangement: Arrangement | null; busy: boolean; o
     </BottomSheet>
   );
 };
+
+/** Change the times of an arrangement; it goes back to the other side to answer. */
+function ChangeSheet({ a, busy, other, onClose, onSave }: { a: Arrangement; busy: boolean; other: string; onClose: () => void; onSave: (start: string, end: string) => void }) {
+  const [start, setStart] = useState(a.start_time || '');
+  const [end, setEnd] = useState(a.end_time || '');
+  const same = start === (a.start_time || '') && end === (a.end_time || '');
+  return (
+    <BottomSheet open onClose={() => { if (!busy) onClose(); }} title={`改${dayLabel(a.care_date)}${KIND[a.kind].label}的時間`}
+      footer={<Button size="lg" block loading={busy} disabled={same || (a.kind === 'OVERTIME' && !end)} onClick={() => onSave(start, end)}>送出新的時間</Button>}>
+      <div className="flex flex-col gap-4">
+        {a.kind !== 'OVERTIME' && <Field label={a.kind === 'NIGHT' ? '晚上幾點開始' : '幾點送來'}>{(id) => <TextInput id={id} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>}
+        <Field label={a.kind === 'NIGHT' ? '隔天早上幾點接' : a.kind === 'OVERTIME' ? '預計幾點接' : '幾點接'}>
+          {(id) => <TextInput id={id} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />}
+        </Field>
+        <p className="text-[15px] text-ink-2">送出後會等{other}再回覆一次，{other}會收到 LINE</p>
+      </div>
+    </BottomSheet>
+  );
+}

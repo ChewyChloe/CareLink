@@ -66,12 +66,13 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
-    const refs = (job.payload_refs || {}) as { arrangementId?: string; event?: any; recipientUserId?: string; actorUserId?: string; sent?: string[] };
+    const refs = (job.payload_refs || {}) as { arrangementId?: string; event?: any; recipientUserId?: string; actorUserId?: string; actorRole?: string; sent?: string[] };
 
     const a = refs.arrangementId ? await this.prisma.careArrangement.findUnique({ where: { id: refs.arrangementId }, include: { child: { select: { display_alias: true } } } }) : null;
     if (!a) return this.finish(jobId, 'DEAD', 'ARRANGEMENT_MISSING');
     // A request that was already answered or withdrawn needs no "please answer" push any more.
-    if (refs.event === 'REQUESTED' && a.status !== 'PENDING') return this.finish(jobId, 'SUCCEEDED', `already ${a.status}`);
+    const asking = refs.event === 'REQUESTED' || refs.event === 'CHANGED';
+    if (asking && a.status !== 'PENDING') return this.finish(jobId, 'SUCCEEDED', `already ${a.status}`);
 
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
@@ -85,7 +86,8 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
       targets = u?.line_sub && u.status === 'ACTIVE' ? [{ key: refs.recipientUserId, to: u.line_sub }] : [];
     } else {
       targets = await noticeTargets(this.prisma, a.child_id, {
-        audience: isAnswer ? asked : other,
+        // A cancel can come from either side; it goes to the side that did not make it.
+        audience: refs.actorRole ? (refs.actorRole === 'GUARDIAN' ? 'CAREGIVERS' : 'PARENTS') : isAnswer ? asked : other,
         excludeUserId: refs.actorUserId,
         preferGroup: job.attempts < MAX_ATTEMPTS,
       });
@@ -97,7 +99,7 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
     const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/arrangements?child_id=${a.child_id}` : null;
     const summary = describeArrangement({ ...a, care_date: careDate });
-    const actorRole = isAnswer ? (a.requested_role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN') : a.requested_role;
+    const actorRole = refs.actorRole || (isAnswer ? (a.requested_role === 'GUARDIAN' ? 'CAREGIVER' : 'GUARDIAN') : a.requested_role);
     const flex = buildArrangementFlex({
       event: refs.event,
       childAlias: a.child?.display_alias || '寶寶',
@@ -107,7 +109,7 @@ export class ArrangementNoticeWorker implements OnModuleInit, OnModuleDestroy {
       note: a.note,
       responseNote: isAnswer ? a.response_note : null,
       appUrl,
-      reply: refs.event === 'REQUESTED' ? { id: a.id, version: a.lock_version } : null,
+      reply: asking ? { id: a.id, version: a.lock_version } : null,
     });
     const sent = new Set<string>(refs.sent || []);
     const failed = await pushToTargets(this.line, targets, `${a.child?.display_alias || '寶寶'}・${kindLabel}：${summary}`, flex, sent, `arrangement:${a.id}:${refs.event}`);

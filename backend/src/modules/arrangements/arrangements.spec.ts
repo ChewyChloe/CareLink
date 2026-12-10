@@ -110,7 +110,7 @@ describe('ArrangementsService (live PostgreSQL)', () => {
     const a = await service.create(ids.caregiver, ids.child, { care_date: shift(today, 1), kind: 'TEMP', start_time: '09:00', end_time: '15:00' });
     const req = (await jobsFor(a.id)).filter((j) => (j.payload_refs as any).event === 'REQUESTED');
     expect(req).toHaveLength(1);
-    await expect(service.cancel(ids.guardian, a.id)).rejects.toThrow('只有提出的人可以取消');
+    await expect(service.cancel(ids.guardian, a.id)).rejects.toThrow('還沒回覆的安排');
     const c = await service.cancel(ids.caregiver, a.id);
     expect(c.status).toBe('CANCELLED');
     // the pending "please answer" pushes are dropped once the request is withdrawn
@@ -118,6 +118,29 @@ describe('ArrangementsService (live PostgreSQL)', () => {
     for (const j of req) expect((await worker.processJob(j.id)).status).toBe('SUCCEEDED');
     expect(pushes.filter((p) => p.alt.includes('臨托'))).toHaveLength(0);
     expect(await deliver(a.id, 'CANCELLED')).toEqual([sub('guardian'), sub('guardian2')].sort());
+  });
+
+  it('once agreed, the side that said yes can cancel too; the asker is told', async () => {
+    const a = await service.create(ids.guardian, ids.child, { care_date: shift(today, 2), kind: 'TEMP', start_time: '09:00', end_time: '12:00' });
+    await service.respond(ids.caregiver, a.id, 'ACCEPT', undefined);
+    expect((await service.list(ids.caregiver, ids.child)).find((x) => x.id === a.id)).toMatchObject({ can_cancel: true, can_change: true });
+    expect((await service.cancel(ids.caregiver, a.id)).status).toBe('CANCELLED');
+    const told = await deliver(a.id, 'CANCELLED');
+    expect(told).toEqual([sub('guardian'), sub('guardian2')].sort());
+    expect(pushes[0].alt).toContain('臨托');
+  });
+
+  it('either side changes the time of an agreed one; it waits for the other side again', async () => {
+    const a = await service.create(ids.guardian, ids.child, { care_date: shift(today, 3), kind: 'OVERTIME', end_time: '19:00' });
+    await service.respond(ids.caregiver, a.id, 'ACCEPT', undefined);
+    await expect(service.change(ids.outsider, a.id, { end_time: '19:30' })).rejects.toThrow();
+    const c = await service.change(ids.caregiver, a.id, { end_time: '18:30' });
+    expect(c).toMatchObject({ status: 'PENDING', end_time: '18:30', requested_role: 'CAREGIVER', requested_by_me: true });
+    expect(await deliver(a.id, 'CHANGED')).toEqual([sub('guardian'), sub('guardian2')].sort());
+    // the parent answers the new time
+    expect((await service.list(ids.guardian, ids.child)).find((x) => x.id === a.id)).toMatchObject({ can_respond: true });
+    expect((await service.respond(ids.guardian, a.id, 'ACCEPT', undefined)).status).toBe('ACCEPTED');
+    await expect(service.change(ids.guardian, a.id, { end_time: '17:00', start_time: null })).resolves.toMatchObject({ end_time: '17:00' });
   });
 
   it('with a LINE group, each change is one card in the group; the last try goes to people instead', async () => {

@@ -11,7 +11,7 @@ export interface CreateArrangementInput {
   note?: string;
 }
 
-export type NoticeEvent = 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+export type NoticeEvent = 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'CHANGED';
 const SIDES = ['GUARDIAN', 'CAREGIVER'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -39,12 +39,12 @@ export class ArrangementsService {
    * One notice job per change. The worker decides where it goes: the child's LINE group if there is
    * one, otherwise each person on the receiving side (not the one who made the change).
    */
-  private async queueNotice(tx: Prisma.TransactionClient, arrangementId: string, event: NoticeEvent, actorUserId: string) {
+  private async queueNotice(tx: Prisma.TransactionClient, arrangementId: string, event: NoticeEvent, actorUserId: string, extra: { actorRole?: string; version?: number } = {}) {
     await tx.job.createMany({
       data: [{
         kind: 'ARRANGEMENT_NOTICE',
-        dedupe_key: `arrangement:${arrangementId}:${event}`,
-        payload_refs: { arrangementId, event, actorUserId },
+        dedupe_key: `arrangement:${arrangementId}:${event}${extra.version ? `:${extra.version}` : ''}`,
+        payload_refs: { arrangementId, event, actorUserId, ...(extra.actorRole ? { actorRole: extra.actorRole } : {}) },
         status: 'READY',
         attempts: 0,
         next_run_at: new Date(),
@@ -70,7 +70,9 @@ export class ArrangementsService {
       responded_at: a.responded_at,
       summary: describeArrangement({ ...a, care_date }),
       can_respond: a.status === 'PENDING' && a.requested_role !== myRole,
-      can_cancel: a.requested_by === userId && (a.status === 'PENDING' || a.status === 'ACCEPTED'),
+      // The one who asked can take it back; once agreed, either side can, or change the time.
+      can_cancel: (a.requested_by === userId && a.status === 'PENDING') || a.status === 'ACCEPTED',
+      can_change: (a.requested_by === userId && a.status === 'PENDING') || a.status === 'ACCEPTED',
       lock_version: a.lock_version,
     };
   }
@@ -144,13 +146,55 @@ export class ArrangementsService {
     const a = await this.prisma.careArrangement.findUnique({ where: { id } });
     if (!a) throw new NotFoundException('找不到這筆托育安排');
     const grant = await this.grantFor(userId, a.child_id);
-    if (a.requested_by !== userId) throw new ForbiddenException('只有提出的人可以取消');
     if (a.status !== 'PENDING' && a.status !== 'ACCEPTED') throw new ConflictException('這筆安排已經不能取消');
+    if (a.status === 'PENDING' && a.requested_by !== userId) throw new ForbiddenException('還沒回覆的安排，請按「沒辦法」');
     const updated = await this.prisma.$transaction(async (tx) => {
       const res = await tx.careArrangement.updateMany({ where: { id, status: a.status }, data: { status: 'CANCELLED', lock_version: { increment: 1 } } });
       if (res.count !== 1) throw new ConflictException('這筆安排剛被更新，請重新整理');
-      await this.queueNotice(tx, id, 'CANCELLED', userId);
+      await this.queueNotice(tx, id, 'CANCELLED', userId, { actorRole: grant.role });
       return tx.careArrangement.findUniqueOrThrow({ where: { id } });
+    });
+    return this.view(updated, userId, grant.role);
+  }
+
+  /**
+   * Either side changes the time of an agreed arrangement (or the asker, of one not answered yet).
+   * It goes back to waiting, asked by whoever changed it, and the other side answers again.
+   */
+  async change(userId: string, id: string, input: { start_time?: string | null; end_time?: string | null; note?: string | null }, lockVersion?: number) {
+    const a = await this.prisma.careArrangement.findUnique({ where: { id } });
+    if (!a) throw new NotFoundException('找不到這筆托育安排');
+    const grant = await this.grantFor(userId, a.child_id);
+    if (a.status !== 'PENDING' && a.status !== 'ACCEPTED') throw new ConflictException('這筆安排已經不能改');
+    if (a.status === 'PENDING' && a.requested_by !== userId) throw new ForbiddenException('還沒回覆的安排，請先回覆');
+    const next = {
+      care_date: dateKey(a.care_date), kind: a.kind,
+      start_time: input.start_time === undefined ? a.start_time || undefined : input.start_time || undefined,
+      end_time: input.end_time === undefined ? a.end_time || undefined : input.end_time || undefined,
+      note: input.note === undefined ? a.note || undefined : input.note || undefined,
+    };
+    this.validate(next);
+    if (next.start_time === (a.start_time || undefined) && next.end_time === (a.end_time || undefined) && next.note === (a.note || undefined)) {
+      return this.view(a, userId, grant.role);
+    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.careArrangement.updateMany({
+        where: { id, status: a.status, lock_version: lockVersion || a.lock_version },
+        data: {
+          start_time: next.start_time || null, end_time: next.end_time || null, note: next.note?.trim() || null,
+          status: 'PENDING', requested_by: userId, requested_role: grant.role,
+          responded_by: null, responded_at: null, response_note: null, lock_version: { increment: 1 },
+        },
+      });
+      if (res.count !== 1) throw new ConflictException('這筆安排剛被更新，請重新整理');
+      // An older "please answer" that has not gone out yet would show the old time: drop it.
+      await tx.job.updateMany({
+        where: { kind: 'ARRANGEMENT_NOTICE', dedupe_key: { startsWith: `arrangement:${id}:` }, status: { in: ['READY', 'RETRY'] } },
+        data: { status: 'SUCCEEDED', last_error_code: null },
+      });
+      const fresh = await tx.careArrangement.findUniqueOrThrow({ where: { id } });
+      await this.queueNotice(tx, id, 'CHANGED', userId, { version: fresh.lock_version });
+      return fresh;
     });
     return this.view(updated, userId, grant.role);
   }

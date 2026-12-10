@@ -332,12 +332,13 @@ export class LineActionsService {
     const today = new Date(`${dayKey(i.now)}T00:00:00Z`);
     const mine = await this.prisma.careArrangement.findMany({
       where: {
-        requested_by: i.userId, status: { in: ['PENDING', 'ACCEPTED'] }, child_id: { in: this.pick(i).map((c) => c.id) },
+        // Their own requests, or any agreed one: once agreed, either side may cancel.
+        OR: [{ requested_by: i.userId, status: 'PENDING' }, { status: 'ACCEPTED' }], child_id: { in: this.pick(i).map((c) => c.id) },
         ...(date ? { care_date: new Date(`${date}T00:00:00Z`) } : { care_date: { gte: today } }), ...(kind ? { kind } : {}),
       },
       orderBy: { care_date: 'asc' },
     });
-    if (!mine.length) return { text: '找不到你提出、還沒結束的這筆托育安排。對方提出的，請按卡片上的「這次沒辦法」' };
+    if (!mine.length) return { text: '找不到還沒結束的這筆托育安排。對方提出、還沒回覆的，請按卡片上的「這次沒辦法」' };
     if (mine.length > 1) return { text: `有 ${mine.length} 筆符合，請寫日期，例如「取消 ${md(dayKey(mine[0].care_date)).replace(/（.）/, '')} 的${kind === 'TEMP' ? '臨托' : kind === 'NIGHT' ? '夜托' : '延托'}」` };
     try {
       await this.arrangements!.cancel(i.userId, mine[0].id);

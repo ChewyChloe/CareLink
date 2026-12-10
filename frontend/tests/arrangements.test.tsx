@@ -82,6 +82,24 @@ describe('托育安排', () => {
     expect(text()).toMatch(/已取消：/);
   });
 
+  it('an agreed one can have its time changed; it goes back to the other side', async () => {
+    const calls = mockFetch((url) => url === '/api/children/A/arrangements'
+      ? json([row({ kind: 'OVERTIME', start_time: null, end_time: '19:00', status: 'ACCEPTED', can_cancel: true, can_change: true })])
+      : url === '/api/arrangements/a1/change' ? json(row({ kind: 'OVERTIME', start_time: null, end_time: '18:30', status: 'PENDING', requested_by_me: true, can_cancel: true, can_change: true }))
+      : json([]));
+    renderPage(<ArrangementsPage />, { path: '/arrangements?child_id=A', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'CAREGIVER' }] } });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: '改時間' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: '送出新的時間' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('預計幾點接'), { target: { value: '18:30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '送出新的時間' }));
+    await settleAll();
+    const sent = calls.find((c) => c.url === '/api/arrangements/a1/change');
+    expect(JSON.parse(String(sent?.init.body))).toEqual({ start_time: null, end_time: '18:30', lock_version: 1 });
+    expect(text()).toMatch(/18:30/);
+  });
+
   it('switches between children', async () => {
     const calls = mockFetch(() => json([]));
     renderPage(<ArrangementsPage />, { path: '/arrangements?child_id=B', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'CAREGIVER' }, { childId: 'B', childAlias: '湯包', role: 'CAREGIVER' }] } });
