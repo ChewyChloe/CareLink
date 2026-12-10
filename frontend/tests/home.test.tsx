@@ -27,6 +27,23 @@ describe('home', () => {
     expect(text()).toMatch(/新增寶寶/);
   });
 
+  it('the caregiver changes the name and clears the birthday', async () => {
+    const calls = mockFetch((url, init) => url === '/api/children/B' ? json(init.method === 'PATCH' ? {} : { id: 'B', displayAlias: '合成 B', birthDate: '2025-03-01T00:00:00.000Z' })
+      : url.endsWith('/summary') ? json({ total_records: 0 }) : json({ children: [child], reminders: { supplyTasks: [], plannedPickups: [] } }));
+    renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'CAREGIVER' }] } });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: /寶寶資料/ }));
+    await settleAll();
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText(/生日/) as HTMLInputElement).value).toBe('2025-03-01');
+    fireEvent.change(within(dialog).getByLabelText(/稱呼/), { target: { value: '小湯圓' } });
+    fireEvent.change(within(dialog).getByLabelText(/生日/), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
+    await settleAll();
+    const patch = calls.find((c) => c.init.method === 'PATCH');
+    expect(JSON.parse(String(patch?.init.body))).toEqual({ displayAlias: '小湯圓', birthDate: null });
+  });
+
   it('parents see supply reminders, but neither invitations nor adding a child', async () => {
     mockFetch(() => json({ children: [{ ...child, role: 'GUARDIAN', scopes: ['CARE_READ'] }], reminders: { supplyTasks: [{ id: 't', childId: 'B', childName: '合成 B', itemName: '尿布', status: 'PENDING' }], plannedPickups: [] } }));
     renderPage(<ChildrenPage />, { path: '/children', user: { id: 'u', grants: [{ childId: 'B', role: 'GUARDIAN' }] } });

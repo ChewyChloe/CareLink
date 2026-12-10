@@ -1,8 +1,10 @@
-import { IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import {
   Controller,
   Post,
   Get,
+  Patch,
+  ParseUUIDPipe,
   Param,
   Body,
   UseGuards,
@@ -22,6 +24,14 @@ export class CreateChildDto {
   birthDate?: string;
 }
 
+export class UpdateChildDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(20)
+  displayAlias?: string;
+  /** null clears the birthday. */
+  @IsOptional() @ValidateIf((o) => o.birthDate !== null) @IsISO8601()
+  birthDate?: string | null;
+}
+
 @Controller()
 @UseGuards(AuthGuard)
 export class ChildrenController {
@@ -35,6 +45,12 @@ export class ChildrenController {
     @Body() body: CreateChildDto,
   ) {
     return this.childrenService.createChild(user.id, body.displayAlias, body.birthDate);
+  }
+
+  @Patch(['children/:id', 'api/children/:id'])
+  @UseGuards(CsrfOriginGuard)
+  updateChild(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) childId: string, @Body() body: UpdateChildDto) {
+    return this.childrenService.updateChild(user.id, childId, body);
   }
 
   @Get(['children/overview', 'api/children/overview'])

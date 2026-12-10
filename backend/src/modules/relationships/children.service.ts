@@ -369,6 +369,32 @@ export class ChildrenService {
     };
   }
 
+  /** The caregiver changes the child's name or birthday. */
+  async updateChild(userId: string, childId: string, body: { displayAlias?: string; birthDate?: string | null }) {
+    const now = new Date();
+    const grant = await this.prisma.accessGrant.findFirst({
+      where: { user_id: userId, child_id: childId, role: 'CAREGIVER', revoked_at: null, OR: [{ ends_at: null }, { ends_at: { gt: now } }], child: { archived_at: null } },
+    });
+    if (!grant) throw new NotFoundException('Resource not found');
+    const data: { display_alias?: string; birth_date?: Date | null } = {};
+    if (body.displayAlias !== undefined) {
+      const name = body.displayAlias.trim();
+      if (!name || name.length > 20) throw new BadRequestException('名字要 1 到 20 個字');
+      data.display_alias = name;
+    }
+    if (body.birthDate !== undefined) {
+      if (body.birthDate === null) data.birth_date = null;
+      else {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(body.birthDate) || Number.isNaN(Date.parse(body.birthDate))) throw new BadRequestException('生日格式不對');
+        const wrong = birthDateProblem(body.birthDate, now);
+        if (wrong) throw new BadRequestException(`${wrong}，請再確認`);
+        data.birth_date = new Date(`${body.birthDate}T00:00:00Z`);
+      }
+    }
+    if (Object.keys(data).length) await this.prisma.child.update({ where: { id: childId }, data });
+    return this.getChildById(userId, childId);
+  }
+
   /**
    * Returns child details if user has active AccessGrant; otherwise 404.
    */

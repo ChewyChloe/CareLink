@@ -7,6 +7,7 @@ import { useApi } from '../lib/useApi';
 import { ChildToday } from '../features/home/ChildToday';
 import { MoreLinks } from '../features/home/MoreLinks';
 import { AddChildSheet } from '../features/home/AddChildSheet';
+import { EditChildSheet } from '../features/home/EditChildSheet';
 import { DEMO_OVERVIEW, OverviewResponse } from '../features/home/types';
 
 const EMPTY_REMINDERS = { supplyTasks: [], plannedPickups: [] };
@@ -16,6 +17,7 @@ export const ChildrenPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const { user, refreshMe } = useAuth();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const isPreview = !user && (params.get('preview') === 'true' || params.get('demo') === 'true');
   const overview = useApi<OverviewResponse>(isPreview ? null : '/api/children/overview');
 
@@ -65,7 +67,8 @@ export const ChildrenPage: React.FC = () => {
             ? <ChildTabs items={children.map((c) => ({ id: c.id, name: c.nickname }))} value={child.id} onChange={pick} onAdd={isCaregiver ? startAdding : undefined} />
             : undefined}
         />
-        <MoreLinks showInvitations={isCaregiver} childQuery={`?child_id=${encodeURIComponent(child.id)}`} onAddChild={isCaregiver ? startAdding : undefined} />
+        <MoreLinks showInvitations={isCaregiver} childQuery={`?child_id=${encodeURIComponent(child.id)}`} onAddChild={isCaregiver ? startAdding : undefined}
+          onEditChild={child.role === 'CAREGIVER' && !isPreview ? () => setEditing(child.id) : undefined} />
       </>
     );
   };
@@ -74,6 +77,7 @@ export const ChildrenPage: React.FC = () => {
     <div className="min-h-screen pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+28px)] md:pb-12">
       <main className="max-w-2xl mx-auto px-4 pt-[calc(env(safe-area-inset-top)+20px)] flex flex-col gap-6">{body()}</main>
       <AddChildSheet open={adding} onClose={() => setAdding(false)} onAdded={added} />
+      <EditChildSheet childId={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); overview.reload(); await refreshMe?.(); }} />
     </div>
   );
 };
