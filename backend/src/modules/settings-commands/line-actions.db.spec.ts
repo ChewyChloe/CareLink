@@ -212,6 +212,7 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     expect((await say(caregiver, '縣市 新北'))!.text).toBe('已設定縣市：新北市。這裡宣布颱風假時，會算成假日');
     expect((await say(mom, '縣市 新北市'))!.text).toBe('縣市由保母設定喔');
     expect((await say(caregiver, '尿布還剩 20 片'))!.text).toContain('還剩 20 片');
+    expect((await say(caregiver, '尿布還剩 18 片'))!.text).not.toContain('提醒'); // the forecast is not switched on
     expect((await prisma.supplyStock.findFirstOrThrow({ where: { child_id: kid.id } })).count).toBe(20);
     expect((await say(caregiver, '湯圓生日 2025/3/2'))!.text).toBe('已把湯圓的生日改成 2025/03/02');
     expect((await say(mom, '湯圓改名叫小湯圓'))!.text).toBe('寶寶的資料由保母修改喔');

@@ -1,3 +1,4 @@
+import { forecastOn } from '../handoff/supply-forecast.service';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TimelineService } from '../care/timeline.service';
@@ -414,7 +415,8 @@ export class LineActionsService {
     const { child, reply } = this.one(i, '數尿布的是', `尿布還剩 ${count} 片`);
     if (!child) return reply!;
     await this.prisma.supplyStock.create({ data: { child_id: child.id, item_name: '尿布', kind: 'COUNT', count, recorded_at: i.now, recorded_by: i.userId, source: 'LINE' } });
-    return { text: `已記下：${child.displayAlias}的尿布還剩 ${count} 片。快用完時會提醒家長` };
+    // Only promise a reminder when the forecast is switched on.
+    return { text: `已記下：${child.displayAlias}的尿布還剩 ${count} 片${forecastOn() ? '。快用完時會提醒家長' : ''}` };
   }
 
   // 13 ----------------------------------------------------------- name, birthday, archive
