@@ -18,6 +18,13 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const asDate = (d: string) => new Date(`${d}T00:00:00Z`);
 const dateOf = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => dateOf(new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5));
+const taipeiToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(now);
+/** Jobs of this kind are sent by CareReminderWorker (jobs/care-reminder.worker.ts). */
+const CARE_REMINDER_KIND = 'CARE_REMINDER';
+/** Parents hear about a changed day this long after the last change, so a quick change of mind sends one. */
+export const DAY_OFF_SETTLE_MS = 2 * 60_000;
+/** Changes further ahead than this are left to the calendar page. */
+export const DAY_OFF_NOTICE_DAYS = 60;
 
 /**
  * Whether a date is a day off for a caregiver, in this order:
@@ -110,6 +117,15 @@ export class CalendarService {
       create: { caregiver_user_id: userId, date: asDate(date), is_holiday: isHoliday, note: note?.trim().slice(0, 40) || null },
       update: { is_holiday: isHoliday, note: note?.trim().slice(0, 40) || null },
     });
+    // The parents are told, once the caregiver has settled on it.
+    const today = taipeiToday();
+    if (date >= today && date <= addDays(today, DAY_OFF_NOTICE_DAYS)) {
+      const now = Date.now();
+      await this.prisma.job.create({ data: {
+        kind: CARE_REMINDER_KIND, dedupe_key: `DAY_OFF:${userId}:${date}:${now}`, status: 'READY', attempts: 0, next_run_at: new Date(now + DAY_OFF_SETTLE_MS),
+        payload_refs: { type: 'DAY_OFF', caregiverId: userId, date, state: isHoliday },
+      } });
+    }
     return (await this.days(userId, date, date))[0];
   }
 }

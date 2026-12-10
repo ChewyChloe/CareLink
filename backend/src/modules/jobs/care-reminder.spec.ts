@@ -46,6 +46,7 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
   afterAll(async () => {
     await prisma.disasterClosure.deleteMany({ where: { date: { gte: new Date(`${friday}T00:00:00Z`), lte: new Date(`${addDays(friday, 14)}T00:00:00Z`) } } });
     await prisma.holidayOverride.deleteMany({ where: { caregiver_user_id: caregiver.id } });
+    await prisma.job.deleteMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { startsWith: `DAY_OFF:${caregiver.id}:` } } });
     await prisma.job.deleteMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { in: arrangements.flatMap((id) => [`LATE_PICKUP:${id}`, `CARE_EVE:${id}`, `CARE_LATE_EVE:${id}`, `CARE_MORNING:${id}`]) } } });
     const ev = await prisma.careEvent.findMany({ where: { child_id: child.id }, select: { id: true } });
     await prisma.careEventRevision.deleteMany({ where: { care_event_id: { in: ev.map((e) => e.id) } } });
@@ -178,6 +179,47 @@ describe('CareReminderWorker (live PostgreSQL)', () => {
     expect(await jobFor('CARE_EVE', a.id)).not.toBeNull();
     const info = (await calendar.days(caregiver.id, nextFriday, nextFriday))[0];
     expect(info).toMatchObject({ holiday: true, source: 'CLOSURE' });
+  });
+
+  it('parents hear about a day the caregiver changed, once they settle on it', async () => {
+    const soon = addDays(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()), 10);
+    const dayJobs = () => prisma.job.findMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { startsWith: `DAY_OFF:${caregiver.id}:${soon}:` } }, orderBy: { created_at: 'asc' } });
+    await calendar.setOverride(caregiver.id, soon, true, '家裡有事');
+    await new Promise((r) => setTimeout(r, 5));
+    await calendar.setOverride(caregiver.id, soon, false);
+    const [first, second] = await dayJobs();
+    expect(second.next_run_at.getTime()).toBeGreaterThan(Date.now() + 60_000);
+    expect(await worker.processJob(first.id)).toEqual({ status: 'SUCCEEDED', reason: 'superseded' });
+    expect((await worker.processJob(second.id)).status).toBe('SUCCEEDED');
+    expect(pushed.map((p) => p.to)).toEqual([mom.line_sub]);
+    expect(pushed[0].alt).toMatch(/^保母.+照常收托/);
+    pushed.length = 0;
+    // back to the calendar: said, because the parents heard about the change
+    await new Promise((r) => setTimeout(r, 5));
+    await calendar.setOverride(caregiver.id, soon, null);
+    const third = (await dayJobs())[2];
+    expect((await worker.processJob(third.id)).status).toBe('SUCCEEDED');
+    expect(pushed[0].alt).toContain('改回照行事曆');
+    // a date nobody heard about: going back says nothing
+    pushed.length = 0;
+    const other = addDays(soon, 1);
+    await calendar.setOverride(caregiver.id, other, null);
+    const quiet = await prisma.job.findFirstOrThrow({ where: { dedupe_key: { startsWith: `DAY_OFF:${caregiver.id}:${other}:` } } });
+    expect(await worker.processJob(quiet.id)).toEqual({ status: 'SUCCEEDED', reason: 'nobody was told' });
+    expect(pushed).toEqual([]);
+  });
+
+  it('a typhoon closure in the caregiver city tells the parents, once', async () => {
+    await prisma.user.update({ where: { id: caregiver.id }, data: { city: '新北市' } });
+    const eve = addDays(friday, 13);
+    const date = addDays(friday, 14);
+    await prisma.disasterClosure.create({ data: { city: '新北市', date: new Date(`${date}T00:00:00Z`), scope: 'FULL', text: '明天停止上班、停止上課。' } });
+    await worker.scan(at(eve, '20:10'));
+    await worker.scan(at(eve, '20:11'));
+    const job = await prisma.job.findUniqueOrThrow({ where: { kind_dedupe_key: { kind: CARE_REMINDER_KIND, dedupe_key: `DAY_OFF:${caregiver.id}:${date}:CLOSURE` } } });
+    expect((await worker.processJob(job.id, at(eve, '20:11'))).status).toBe('SUCCEEDED');
+    expect(pushed.map((p) => p.to)).toEqual([mom.line_sub]);
+    expect(pushed[0].alt).toMatch(/新北市停班停課，.*保母這天放假/);
   });
 
   it("the caregiver's own setting wins over the calendar", async () => {

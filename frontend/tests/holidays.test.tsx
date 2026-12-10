@@ -36,11 +36,16 @@ describe('holidays and city', () => {
     expect(JSON.parse(String(o?.init?.body))).toEqual({ isHoliday: false });
   });
 
-  it('parents are told the caregiver sets this', async () => {
-    const calls = mockFetch(() => json({}));
-    renderPage(<HolidaysPage />, { path: '/holidays', user: { id: 'u', grants: [{ childId: 'A', role: 'GUARDIAN' }] } });
+  it("parents see the caregiver's days off for their child, and cannot change them", async () => {
+    const calls = mockFetch((url) => url.startsWith('/api/calendar/days') ? json([
+      { date: '2026-12-25', holiday: true, source: 'CALENDAR', name: '行憲紀念日' },
+      { date: '2026-12-30', holiday: true, source: 'OVERRIDE', name: '家裡有事' },
+    ]) : json({}, 404));
+    renderPage(<HolidaysPage />, { path: '/holidays', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'GUARDIAN' }] } });
     await settleAll();
-    expect(text()).toMatch(/假日由保母設定/);
-    expect(calls).toHaveLength(0);
+    expect(calls.map((c) => c.url)).toEqual([expect.stringMatching(/^\/api\/calendar\/days\?.*child_id=A$/)]);
+    expect(text()).toMatch(/湯圓的保母接下來的假日/);
+    expect(text()).toMatch(/12\/30（三） 放假保母設定・家裡有事/);
+    expect(screen.queryByRole('button', { name: /改成|恢復/ })).toBeNull();
   });
 });

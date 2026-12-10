@@ -19,6 +19,39 @@ function reason(d: Day) {
   return d.name || (d.holiday ? '週末' : '補班日');
 }
 
+const weekend = (d: string) => [0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay());
+/** Plain weekends are left out: named holidays, make-up working Saturdays, closures and the caregiver's own days. */
+const worthShowing = (d: Day) => d.source === 'OVERRIDE' || d.source === 'CLOSURE' || Boolean(d.partialClosure)
+  || (d.source === 'CALENDAR' && (d.holiday ? Boolean(d.name) : weekend(d.date)));
+
+/** For parents: the caregiver's days off coming up, to read only. */
+function ParentDays({ childId, alias }: { childId: string; alias: string }) {
+  const from = today();
+  const days = useApi<Day[]>(`/api/calendar/days?from=${from}&to=${plus(from, 90)}&child_id=${childId}`);
+  if (days.error) return <ErrorState message={`載入失敗：${days.error.message}`} onRetry={days.reload} />;
+  if (!days.data) return <LoadingState label="載入假日" rows={2} />;
+  const shown = days.data.filter(worthShowing);
+  return (
+    <section aria-labelledby="hd-parent" className="flex flex-col gap-3">
+      <h2 id="hd-parent" className="text-[20px] text-ink font-heavy">{alias}的保母接下來的假日</h2>
+      <p className="text-[15px] text-ink-2 -mt-1">保母改了放假日，或遇到颱風停班，你會收到 LINE</p>
+      {shown.length === 0 ? <p className="text-[15px] text-ink-2">接下來三個月沒有國定假日，週末照常放假</p> : (
+        <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
+          {shown.map((d, i) => (
+            <li key={d.date} className={'flex items-center gap-3 py-3 min-h-[64px] ' + (i ? 'dash-rule bg-top' : '')}>
+              <span className={'w-2.5 h-2.5 rounded-full shrink-0 ' + (d.holiday ? 'bg-dot-orange' : 'bg-dot-green')} aria-hidden />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[17px] text-ink">{label(d.date)} {d.holiday ? '放假' : '照常收托'}</span>
+                <span className="block text-[14px] text-ink-2">{[d.source === 'OVERRIDE' ? `保母設定${d.name ? `・${d.name}` : ''}` : reason(d), d.partialClosure ? `部分停班：${d.partialClosure}` : ''].filter(Boolean).join('・')}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /**
  * The caregiver's city (typhoon closures are per city) and the days off coming up: national
  * holidays from the government calendar, typhoon closures, and their own changes.
@@ -53,13 +86,14 @@ export function HolidaysPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能設定假日" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!isCaregiver) return <EmptyState icon="calendar_month" title="假日由保母設定" description="國定假日照政府行事曆，颱風假照保母所在縣市的公告" />;
+    if (!isCaregiver) {
+      const kids = user.grants.filter((g, i, all) => all.findIndex((x) => x.childId === g.childId) === i);
+      if (!kids.length) return <EmptyState icon="calendar_month" title="假日由保母設定" description="國定假日照政府行事曆，颱風假照保母所在縣市的公告" />;
+      return <>{kids.map((g) => <ParentDays key={g.childId} childId={g.childId} alias={g.childAlias || '寶寶'} />)}</>;
+    }
     if (settings.error) return <ErrorState message={`載入失敗：${settings.error.message}`} onRetry={settings.reload} />;
     if (!settings.data) return <LoadingState label="載入設定" rows={2} />;
-    // Plain weekends are left out: named holidays, make-up working Saturdays, closures and the caregiver's own days.
-    const weekend = (d: string) => [0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay());
-    const shown = (days.data || []).filter((d) => d.source === 'OVERRIDE' || d.source === 'CLOSURE' || Boolean(d.partialClosure)
-      || (d.source === 'CALENDAR' && (d.holiday ? Boolean(d.name) : weekend(d.date))));
+    const shown = (days.data || []).filter(worthShowing);
     return (
       <>
         <section aria-labelledby="hd-city" className="flex flex-col gap-3">

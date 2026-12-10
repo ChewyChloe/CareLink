@@ -30,7 +30,8 @@ const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 /** HOLIDAY_EVE is the older name of CARE_EVE; jobs queued under it still run. */
 type CareRound = 'CARE_EVE' | 'CARE_LATE_EVE' | 'CARE_MORNING' | 'HOLIDAY_EVE';
-type ReminderType = 'LATE_PICKUP' | 'PICKUP_CHECK' | CareRound;
+type ReminderType = 'LATE_PICKUP' | 'PICKUP_CHECK' | 'DAY_OFF' | CareRound;
+interface DayOffRefs { caregiverId?: string; date?: string; state?: boolean | null; source?: 'CLOSURE'; city?: string; sent?: string[] }
 const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 const dateOf = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => dateOf(new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e5));
@@ -55,6 +56,8 @@ export function inRound(round: CareRound, careDay: string, start: string | null,
  *   holidays, a typhoon closure in the caregiver's city, or a day the caregiver marked), at 18:00
  *   and 22:00 the day before, and at 06:00 on the day. Goes to both sides.
  * Both go to the child's LINE group when it has one.
+ * - DAY_OFF: the caregiver changed a day to 放假 or 收托 (sent once they have settled on it), or a
+ *   typhoon closure was announced in the caregiver's city for today or tomorrow. Goes to the parents.
  * - PICKUP_CHECK: the parents said they would come later than the regular day ends ("7 點半才到").
  *   At that time the caregiver alone is asked, privately, whether the child has gone.
  */
@@ -107,6 +110,20 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       if (!round || !inRound(round, careDay, a.start_time, now)) continue;
       if (await this.remindable(a.kind, a.child_id, careDay)) data.push(this.job(round, a.id));
     }
+    // A whole-day closure in a caregiver's city, today or tomorrow: their children's parents hear it.
+    const closures = await this.prisma.disasterClosure.findMany({
+      where: { scope: 'FULL', date: { in: [new Date(`${today}T00:00:00Z`), new Date(`${addDays(today, 1)}T00:00:00Z`)] } }, select: { city: true, date: true },
+    });
+    for (const c of closures) {
+      const caregivers = await this.prisma.user.findMany({
+        where: { city: c.city, status: 'ACTIVE', access_grants: { some: { role: 'CAREGIVER', revoked_at: null } } }, select: { id: true },
+      });
+      const date = dateOf(c.date);
+      for (const cg of caregivers) data.push({
+        kind: CARE_REMINDER_KIND, dedupe_key: `DAY_OFF:${cg.id}:${date}:CLOSURE`, status: 'READY', attempts: 0,
+        payload_refs: { type: 'DAY_OFF', caregiverId: cg.id, date, source: 'CLOSURE', city: c.city },
+      });
+    }
     for (const p of (await this.pickups?.dueNow(now)) || []) {
       data.push({ kind: CARE_REMINDER_KIND, dedupe_key: `PICKUP_CHECK:${p.eventId}:1`, status: 'READY', attempts: 0, payload_refs: { type: 'PICKUP_CHECK', eventId: p.eventId, round: 1 } });
     }
@@ -142,6 +159,7 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
     const refs = (job.payload_refs || {}) as { type?: ReminderType; arrangementId?: string; eventId?: string; round?: number; sent?: string[] };
     if (refs.type === 'PICKUP_CHECK') return this.askCaregiver(jobId, job.attempts, refs, now);
+    if (refs.type === 'DAY_OFF') return this.dayOff(job, refs as DayOffRefs, now);
     const a = refs.arrangementId ? await this.prisma.careArrangement.findUnique({
       where: { id: refs.arrangementId }, include: { child: { select: { display_alias: true } } },
     }) : null;
@@ -215,6 +233,53 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       data: {
         status, lease_until: null, last_error_code: failed ? 'LINE_PUSH_FAILED' : null, payload_refs: { type: 'PICKUP_CHECK', eventId: p.eventId, round, sent: [...sent] },
         ...(status === 'RETRY' ? { next_run_at: new Date(Date.now() + 2 ** attempts * 10_000) } : {}),
+      },
+    });
+    return { status, ...(failed ? { reason: 'LINE_PUSH_FAILED' } : {}), sentTo: [...sent] };
+  }
+
+  /** Tells the parents of the caregiver's children that a day is now off, or on. */
+  private async dayOff(job: { id: string; attempts: number; created_at: Date }, refs: DayOffRefs, now: Date) {
+    const { caregiverId: cg, date } = refs;
+    if (!cg || !date) return this.finish(job.id, 'DEAD', 'PAYLOAD_INCOMPLETE');
+    if (date < taipeiDate(now)) return this.finish(job.id, 'SUCCEEDED', 'past');
+    const prefix = `DAY_OFF:${cg}:${date}:`;
+    const newer = await this.prisma.job.count({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { startsWith: prefix }, created_at: { gt: job.created_at } } });
+    if (newer) return this.finish(job.id, 'SUCCEEDED', 'superseded');
+    const info = (await this.calendar.days(cg, date, date))[0];
+    if (refs.source === 'CLOSURE') {
+      if (!(info.holiday && info.source === 'CLOSURE')) return this.finish(job.id, 'SUCCEEDED', 'not off for the closure');
+    } else if (refs.state === null || refs.state === undefined) {
+      // Back to the calendar: only worth saying if the parents heard about the change.
+      const earlier = await this.prisma.job.findMany({ where: { kind: CARE_REMINDER_KIND, dedupe_key: { startsWith: prefix }, id: { not: job.id } }, select: { payload_refs: true } });
+      if (!earlier.some((j) => ((j.payload_refs as any)?.sent || []).length)) return this.finish(job.id, 'SUCCEEDED', 'nobody was told');
+    } else if (info.source !== 'OVERRIDE' || info.holiday !== refs.state) {
+      return this.finish(job.id, 'SUCCEEDED', 'changed back');
+    }
+    if (!this.line) return this.finish(job.id, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
+
+    const kids = await this.prisma.accessGrant.findMany({
+      where: { user_id: cg, role: 'CAREGIVER', revoked_at: null, child: { archived_at: null } }, select: { child_id: true }, distinct: ['child_id'],
+    });
+    const day = `${md(date)}（${WEEKDAY[weekday(date)]}）`;
+    const face: NoticeFace = refs.source === 'CLOSURE'
+      ? { title: `${day}${refs.city || ''}停班停課`, big: md(date), detail: ['保母這天放假', info.name || ''], sticker: 'calendar', tint: NOTICE_TINT.sun, byline: '政府公告' }
+      : { title: `保母${day}${info.holiday ? '放假' : '照常收托'}`, big: md(date),
+        detail: [refs.state === null || refs.state === undefined ? '改回照行事曆' : info.name || ''], sticker: 'calendar', tint: NOTICE_TINT.sun, byline: '保母設定' };
+    const liffId = liffIdFromEnv();
+    const flex = buildNoticeBubble(face, { appUrl: liffId ? `https://liff.line.me/${liffId}/holidays` : null, assetBase: publicAssetBase(), buttonLabel: '看假日' });
+    const sent = new Set(refs.sent || []);
+    let failed = false;
+    for (const k of kids) {
+      const targets = await noticeTargets(this.prisma, k.child_id, { audience: 'PARENTS', preferGroup: job.attempts < MAX_ATTEMPTS, now });
+      if (await pushToTargets(this.line, targets, noticeAltText(face), flex, sent, `DAY_OFF:${job.id}`)) failed = true;
+    }
+    const status = !failed ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
+    await this.prisma.job.update({
+      where: { id: job.id },
+      data: {
+        status, lease_until: null, last_error_code: failed ? 'LINE_PUSH_FAILED' : null, payload_refs: { type: 'DAY_OFF', ...refs, sent: [...sent] },
+        ...(status === 'RETRY' ? { next_run_at: new Date(Date.now() + 2 ** job.attempts * 10_000) } : {}),
       },
     });
     return { status, ...(failed ? { reason: 'LINE_PUSH_FAILED' } : {}), sentTo: [...sent] };
