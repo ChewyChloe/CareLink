@@ -1,7 +1,8 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PHOTO_STORAGE, PhotoStorage } from './photo-storage';
+import { ContractRedactor } from './contract-redactor';
 
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const MAX_CONTRACT_PHOTOS = 12;
@@ -25,7 +26,13 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as
  */
 @Injectable()
 export class PhotosService {
-  constructor(private readonly prisma: PrismaService, @Inject(PHOTO_STORAGE) private readonly storage: PhotoStorage) {}
+  private readonly logger = new Logger(PhotosService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(PHOTO_STORAGE) private readonly storage: PhotoStorage,
+    @Optional() private readonly redactor?: ContractRedactor,
+  ) {}
 
   get enabled() { return this.storage.kind !== 'none'; }
 
@@ -60,13 +67,22 @@ export class PhotosService {
 
   async addContract(userId: string, childId: string, file: { buffer: Buffer } | undefined) {
     if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以放契約照片');
-    const mime = this.check(file);
+    this.check(file);
     if ((await this.prisma.childContractPhoto.count({ where: { child_id: childId } })) >= MAX_CONTRACT_PHOTOS) throw new BadRequestException(`契約照片最多 ${MAX_CONTRACT_PHOTOS} 張`);
+    // Personal data is covered before anything is kept; without that, nothing is kept.
+    if (!this.redactor?.ready) throw new ServiceUnavailableException('自動遮個資還沒設定好，暫時不能放契約照片');
+    let covered: Buffer;
+    try {
+      covered = (await this.redactor.redact(file!.buffer)).buffer;
+    } catch (e: any) {
+      this.logger.warn(`contract photo not covered: ${e?.message}`);
+      throw new ServiceUnavailableException('這張照片沒辦法自動遮個資，所以沒有存。請稍後再試，或拍清楚一點再傳');
+    }
     const id = randomUUID();
-    const key = `children/${childId}/contract/${id}.${EXT[mime]}`;
-    await this.storage.put(key, file!.buffer, mime);
+    const key = `children/${childId}/contract/${id}.jpg`;
+    await this.storage.put(key, covered, 'image/jpeg');
     await this.prisma.$transaction([
-      this.prisma.childContractPhoto.create({ data: { id, child_id: childId, object_key: key, mime_type: mime, size: file!.buffer.length, uploaded_by: userId } }),
+      this.prisma.childContractPhoto.create({ data: { id, child_id: childId, object_key: key, mime_type: 'image/jpeg', size: covered.length, uploaded_by: userId } }),
       // The parent checked the plan against the paper; new pages mean checking again.
       this.prisma.childRatePlan.updateMany({ where: { child_id: childId }, data: { parent_checked_by: null, parent_checked_at: null } }),
     ]);

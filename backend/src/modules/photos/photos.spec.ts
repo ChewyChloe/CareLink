@@ -8,13 +8,15 @@ import { DiskPhotoStorage, NoPhotoStorage, photoStorageFromEnv } from './photo-s
 import { PhotosService, sniffImage } from './photos.service';
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]);
+const COVERED = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(120, 9)]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 1)]);
 
 describe('照片 (live PostgreSQL)', () => {
   jest.setTimeout(60000);
   const prisma = new PrismaService();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'carelink-photos-'));
-  const photos = new PhotosService(prisma, new DiskPhotoStorage(dir));
+  const redactor = { ready: true, redact: jest.fn(async (_: Buffer) => ({ buffer: COVERED, regions: 2 })) };
+  const photos = new PhotosService(prisma, new DiskPhotoStorage(dir), redactor as any);
   const run = crypto.randomUUID().slice(0, 8);
   const ids = { caregiver: crypto.randomUUID(), mom: crypto.randomUUID(), stranger: crypto.randomUUID(), child: crypto.randomUUID(), rel: crypto.randomUUID(), event: crypto.randomUUID() };
 
@@ -64,7 +66,9 @@ describe('照片 (live PostgreSQL)', () => {
     expect(seen.can_edit).toBe(false);
     const got = await photos.read(ids.mom, added.photos[0].id);
     expect(got.mimeType).toBe('image/jpeg');
-    expect(got.data.equals(JPEG)).toBe(true);
+    // only the covered copy is kept, never the original
+    expect(got.data.equals(COVERED)).toBe(true);
+    expect(redactor.redact).toHaveBeenCalledWith(JPEG);
 
     await expect(photos.listContract(ids.stranger, ids.child)).rejects.toThrow('找不到');
     await expect(photos.read(ids.stranger, added.photos[0].id)).rejects.toThrow('找不到');
@@ -88,6 +92,17 @@ describe('照片 (live PostgreSQL)', () => {
   it('a record holds at most 6 photos', async () => {
     for (let i = 0; i < 6; i++) await photos.addToEvent(ids.caregiver, ids.event, { buffer: JPEG });
     await expect(photos.addToEvent(ids.caregiver, ids.event, { buffer: JPEG })).rejects.toThrow('最多 6 張');
+  });
+
+  it('a contract photo that could not be covered is not kept', async () => {
+    const files = () => (fs.existsSync(path.join(dir, 'children', ids.child, 'contract')) ? fs.readdirSync(path.join(dir, 'children', ids.child, 'contract')) : []);
+    const before = files().length;
+    const none = new PhotosService(prisma, new DiskPhotoStorage(dir));
+    await expect(none.addContract(ids.caregiver, ids.child, { buffer: JPEG })).rejects.toThrow('自動遮個資還沒設定好');
+    const broken = new PhotosService(prisma, new DiskPhotoStorage(dir), { ready: true, redact: async () => { throw new Error('AI down'); } } as any);
+    await expect(broken.addContract(ids.caregiver, ids.child, { buffer: JPEG })).rejects.toThrow('沒辦法自動遮個資');
+    expect(files()).toHaveLength(before);
+    expect(await prisma.childContractPhoto.count({ where: { child_id: ids.child } })).toBe(0);
   });
 
   it('in production without R2 photos are off, not kept on a disk a redeploy would wipe', async () => {
