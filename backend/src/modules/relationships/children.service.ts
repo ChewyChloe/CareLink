@@ -1,5 +1,6 @@
 import { birthDateProblem } from '../settings-commands/settings-command';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { PartnersService } from './partners.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { queueRichMenuLink } from '../line/rich-menu';
 
@@ -42,7 +43,7 @@ export interface RemindersPanelDto {
 
 @Injectable()
 export class ChildrenService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly partners?: PartnersService) {}
 
   /**
    * Helper to format a Date into HH:mm in Asia/Taipei.
@@ -116,6 +117,8 @@ export class ChildrenService {
           starts_at: new Date(),
         },
       });
+      // A caregiver with a partner shares every child with them, new ones too.
+      await this.partners?.shareNewChild(tx, userId, grant);
 
       return {
         id: child.id,

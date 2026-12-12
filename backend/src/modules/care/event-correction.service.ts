@@ -101,7 +101,8 @@ export class EventCorrectionService extends CareAccessBase {
     }
 
     if (careEvent.relationship) {
-      if (careEvent.relationship.caregiver_user_id !== userId) {
+      // The caregiver of the relationship, or their partner who works under it.
+      if (careEvent.relationship.caregiver_user_id !== userId && grant.relationship_id !== careEvent.relationship_id) {
         throw new ForbiddenException(
           'Only the assigned caregiver for this relationship can modify this care event.',
         );

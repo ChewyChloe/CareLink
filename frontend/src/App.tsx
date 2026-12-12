@@ -1,5 +1,7 @@
 import React from 'react';
 import { AcceptInvitePage } from './pages/AcceptInvitePage';
+import { PartnerInvitePage } from './pages/PartnerInvitePage';
+import { PartnersPage } from './pages/PartnersPage';
 import { InvitationsPage } from './pages/InvitationsPage';
 import { LineGroupPage } from './pages/LineGroupPage';
 import { ArrangementsPage } from './pages/ArrangementsPage';
@@ -44,7 +46,7 @@ export const AppRoutes: React.FC = () => {
   }
 
   const preview = new URLSearchParams(window.location.search).get('preview') === 'true' || new URLSearchParams(window.location.search).get('demo') === 'true';
-  if (!user && !preview && window.location.pathname !== '/accept-invite') {
+  if (!user && !preview && !['/accept-invite', '/partner-invite'].includes(window.location.pathname)) {
     return (
       <Splash>
         <p role="alert">{error || '請以 LINE 帳號登入，查看寶寶今天的紀錄'}</p>
@@ -72,6 +74,8 @@ export const AppRoutes: React.FC = () => {
         {preview && !user && <p role="status" className="sticky top-0 z-[35] bg-well text-ink-2 border-b border-rule text-[14px] text-center py-1.5">展示模式，以下都是合成資料</p>}
         <Routes>
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
+          <Route path="/partner-invite" element={<PartnerInvitePage />} />
+          <Route path="/partners" element={<PartnersPage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
           <Route path="/line-group" element={<LineGroupPage />} />
           <Route path="/holidays" element={<HolidaysPage />} />

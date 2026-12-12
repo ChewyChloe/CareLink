@@ -259,7 +259,8 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
     if (!this.line) return this.finish(job.id, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
     const kids = await this.prisma.accessGrant.findMany({
-      where: { user_id: cg, role: 'CAREGIVER', revoked_at: null, child: { archived_at: null } }, select: { child_id: true }, distinct: ['child_id'],
+      // Own children only: a partner caregiver gets the same notice for theirs, so nobody hears it twice.
+      where: { user_id: cg, role: 'CAREGIVER', revoked_at: null, partnership_id: null, child: { archived_at: null } }, select: { child_id: true }, distinct: ['child_id'],
     });
     const day = `${md(date)}（${WEEKDAY[weekday(date)]}）`;
     const face: NoticeFace = refs.source === 'CLOSURE'

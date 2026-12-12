@@ -11,6 +11,7 @@ export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string
     { to: `/arrangements${childQuery}`, label: '臨托・延托・夜托', hint: '先跟對方說好，對方在 LINE 上就能回覆', icon: 'calendar' },
     { to: `/calendar${childQuery}`, label: '月曆與月報', hint: '每天記了什麼、這個月的成長', icon: 'calendar' },
     ...(showInvitations ? [{ to: '/invitations', label: '照護邀請', hint: '傳連結給家長，核對後啟用', icon: 'profile' as CareIconName }] : []),
+    ...(showInvitations ? [{ to: '/partners', label: '夥伴保母', hint: '和另一位保母一起照顧，寶寶全部共用', icon: 'profile' as CareIconName }] : []),
     ...(showInvitations ? [{ to: '/line-group', label: 'LINE 群組', hint: '提醒發到家長和保母的群組', icon: 'message' as CareIconName }] : []),
     { to: `/notices${childQuery}`, label: '通知項目', hint: '哪些紀錄要馬上用 LINE 通知', icon: 'message' },
     ...(showInvitations ? [{ to: '/holidays', label: '假日與縣市', hint: '國定假日、颱風假、你自己的休假', icon: 'calendar' as CareIconName }] : []),

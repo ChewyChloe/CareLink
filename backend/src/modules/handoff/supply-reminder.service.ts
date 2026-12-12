@@ -116,7 +116,8 @@ export class SupplyReminderService {
     const relationship = await this.prisma.careRelationship.findFirst({
       where: {
         child_id: childId,
-        caregiver_user_id: caregiverId,
+        // a partner caregiver works under the other caregiver's relationship
+        OR: [{ caregiver_user_id: caregiverId }, ...(caregiverGrant.relationship_id ? [{ id: caregiverGrant.relationship_id }] : [])],
         status: 'ACTIVE',
       },
     });
@@ -205,7 +206,7 @@ export class SupplyReminderService {
     const relationship = await this.prisma.careRelationship.findFirst({
       where: {
         child_id: childId,
-        caregiver_user_id: caregiverId,
+        OR: [{ caregiver_user_id: caregiverId }, ...(grant.relationship_id ? [{ id: grant.relationship_id }] : [])],
         status: 'ACTIVE',
       },
     });

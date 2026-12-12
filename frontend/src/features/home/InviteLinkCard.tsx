@@ -10,7 +10,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** The freshly created invitation link. The server shows it only once. */
-export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ url, childName }) => {
+export const InviteLinkCard: React.FC<{ url: string; childName: string; who?: string; shareText?: string }> = ({ url, childName, who = '家長', shareText }) => {
   const toast = useToast();
   const [sharing, setSharing] = useState(false);
 
@@ -21,7 +21,7 @@ export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ u
   const share = async () => {
     setSharing(true);
     try {
-      const r = await liffService.shareInvitation(url, childName);
+      const r = await liffService.shareInvitation(url, childName, shareText);
       if (r.shared) toast('已在 LINE 傳送邀請');
       else if (r.fallbackToCopy) {
         if (await copyText(url)) toast('這裡無法直接分享，已改為複製連結', 'info');
@@ -34,7 +34,7 @@ export const InviteLinkCard: React.FC<{ url: string; childName: string }> = ({ u
     <Card as="section" tone="ok" aria-label="新的邀請連結" className="flex flex-col gap-3">
       <div>
         <h2 className="text-[20px] text-ink font-heavy">邀請連結已建立</h2>
-        <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的家長</p>
+        <p className="text-[14px] text-ink-2">連結只會顯示這一次，請直接傳給你要邀請的{who}</p>
       </div>
       <a href={url} className="block rounded-2xl bg-paper-raised px-3 py-2.5 text-[14px] text-ink-2 break-all select-all">{url}</a>
       <div className="flex flex-wrap gap-2">

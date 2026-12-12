@@ -87,6 +87,8 @@ model AccessGrant {
   user_id         String    @db.Uuid
   child_id        String    @db.Uuid
   relationship_id String?   @db.Uuid
+  /// Set when the grant comes from a caregiver partnership: ending it takes these back.
+  partnership_id  String?   @db.Uuid
   role            String // GUARDIAN, CAREGIVER, CO_PARENT
   scopes          String[] // CARE_READ, CARE_WRITE, HANDOFF_WRITE, CONTRACT_READ, BILLING_READ
   starts_at       DateTime  @default(now()) @db.Timestamptz
@@ -100,7 +102,27 @@ model AccessGrant {
   relationship CareRelationship? @relation(fields: [relationship_id], references: [id], onDelete: SetNull)
 
   @@index([user_id, child_id, revoked_at])
+  @@index([partnership_id])
   @@map("access_grants")
+}
+
+/// Two caregivers who work together: each sees and looks after all of the other's children.
+model CaregiverPartnership {
+  id          String    @id @default(uuid()) @db.Uuid
+  inviter_id  String    @db.Uuid
+  partner_id  String?   @db.Uuid
+  token_hash  String    @unique
+  status      String    @default("PENDING") // PENDING, ACCEPTED, ACTIVE, ENDED, REVOKED
+  expires_at  DateTime  @db.Timestamptz
+  started_at  DateTime? @db.Timestamptz
+  ended_at    DateTime? @db.Timestamptz
+  ended_by    String?   @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz
+  updated_at  DateTime  @updatedAt @db.Timestamptz
+
+  @@index([inviter_id, status])
+  @@index([partner_id, status])
+  @@map("caregiver_partnerships")
 }
 
 model CareRelationship {

@@ -88,7 +88,7 @@ class LiffService {
   /**
    * Shares invitation URL using shareTargetPicker if available; otherwise requests fallback to Copy Link.
    */
-  async shareInvitation(inviteUrl: string, childAlias: string): Promise<ShareResult> {
+  async shareInvitation(inviteUrl: string, childAlias: string, message?: string): Promise<ShareResult> {
     if (!this.initialized || !liff.isLoggedIn()) {
       return { shared: false, fallbackToCopy: true };
     }
@@ -106,7 +106,7 @@ class LiffService {
       const res = await liff.shareTargetPicker([
         {
           type: 'text',
-          text: `【CareLink 托育邀請】您好！請點擊以下連結接受「${childAlias}」的照護邀請：\n${fullUrl}`,
+          text: message ? `${message}\n${fullUrl}` : `【CareLink 托育邀請】您好！請點擊以下連結接受「${childAlias}」的照護邀請：\n${fullUrl}`,
         },
       ]);
 
