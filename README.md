@@ -4,21 +4,6 @@ CareLink 是一套用 LINE 操作的托育管理系統，給居家托育人員�
 
 很多保母白天顧孩子連喘口氣的時間都沒有，晚上還得花時間整理寶寶日誌、對帳算托育費，甚至在 LINE 訊息海裡提醒家長補齊用品。CareLink 透過 LINE 官方帳號串聯網頁介面，把紀錄、算錢跟備品提醒收進同一個地方，照顧當下隨手記，下班就真正下班。
 
-## LINE 操作介面
-
-<table>
-  <tr>
-    <th>保母版圖文選單</th>
-    <th>家長版圖文選單</th>
-  </tr>
-  <tr>
-    <td><img src="backend/assets/richmenu/caregiver.jpg" width="420" alt="CareLink 的保母版 LINE 圖文選單"></td>
-    <td><img src="backend/assets/richmenu/guardian.jpg" width="420" alt="CareLink 的家長版 LINE 圖文選單"></td>
-  </tr>
-</table>
-
-上圖是專案內供 LINE 使用的選單圖檔，不含真實托育紀錄。
-
 ## 可以做什麼
 
 **保母**直接在 LINE 傳文字或語音，例如「小明 10:30 喝奶 150ml」，AI 會整理成一筆紀錄草稿，保母確認後就存好。不用填表，也不用開試算表
