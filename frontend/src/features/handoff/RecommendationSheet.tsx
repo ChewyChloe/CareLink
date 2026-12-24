@@ -1,68 +1,70 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomSheet, Button, EmptyState, ErrorState, Icon, LoadingState } from '../../components/ui';
 import { api } from '../../lib/api';
-import { textLink } from './TaskCard';
-import { CommerceRecommendationResult, RecommendedOption, SupplyReminder, itemTitle } from './types';
+import { ShopLink, ShopLinks, itemTitle } from './types';
 
-/** One product as a line in a ruled list: what it is, price, why, and a link to the shop. */
-const OptionRow: React.FC<{ opt: RecommendedOption }> = ({ opt }) => {
-  const p = opt.product;
-  const meta = [p.brand, p.merchant, p.estimatedDelivery].filter(Boolean).join('，');
-  return (
-    <li className="py-3 flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[16px] leading-6 text-ink min-w-0">{p.productName}</p>
-        {opt.badge && <span className="text-[14px] text-ink-2 shrink-0">{opt.badge}</span>}
-      </div>
-      {meta && <p className="text-[14px] text-ink-2">{meta}</p>}
-      <p className="text-[16px] text-ink">
-        NT$ {p.price}
-        {p.unitPrice != null && p.unitPriceUnit && <span className="ml-2 text-[14px] text-ink-2">每{p.unitPriceUnit} NT$ {p.unitPrice}</span>}
-      </p>
-      {opt.reason && <p className="text-[14px] text-ink-2">{opt.reason}</p>}
-      <a href={p.url} target="_blank" rel="noopener noreferrer" className={`${textLink} self-start gap-1`}>
-        到 {p.merchant} 查看<Icon name="open_in_new" size={16} />
-      </a>
-    </li>
-  );
-};
+const GROUPS: Array<{ title: string; kinds: ShopLink['kind'][] }> = [
+  { title: '比價', kinds: ['COMPARE'] },
+  { title: '直接去商店找', kinds: ['SHOP'] },
+  { title: '附近買得到', kinds: ['NEARBY'] },
+];
 
-/** Shopping options for one supply task, loaded when the sheet opens. */
-export const RecommendationSheet: React.FC<{ task: SupplyReminder | null; onClose: () => void }> = ({ task, onClose }) => {
-  const [state, setState] = useState<{ loading: boolean; error: string | null; data: CommerceRecommendationResult | null }>({ loading: false, error: null, data: null });
+/** Where to buy one item: price comparison, shops and pharmacies nearby. Opens in the browser. */
+export const RecommendationSheet: React.FC<{ task: { id: string; item_name?: string; size?: string | null } | null; onClose: () => void }> = ({ task, onClose }) => {
+  const [state, setState] = useState<{ loading: boolean; error: string | null; data: ShopLinks | null }>({ loading: false, error: null, data: null });
   const [nonce, setNonce] = useState(0);
   const req = useRef(0);
+  const taskId = task?.id;
 
   useEffect(() => {
-    if (!task) return;
+    if (!taskId) return;
     const id = ++req.current;
     setState({ loading: true, error: null, data: null });
-    api<CommerceRecommendationResult>(`/api/supply-reminders/${task.id}/recommendations`)
+    api<ShopLinks>(`/api/supply-reminders/${taskId}/recommendations`)
       .then((data) => { if (id === req.current) setState({ loading: false, error: null, data }); })
       .catch((e) => { if (id === req.current) setState({ loading: false, error: `購買選項載入失敗：${(e as Error).message}`, data: null }); });
     return () => { req.current++; };
-  }, [task, nonce]);
+  }, [taskId, nonce]);
 
   if (!task) return null;
-  const options = state.data?.options || [];
+  const links = state.data?.links || [];
+  const name = task.item_name || state.data?.itemCategory;
+  // The server puts nearby shops first when the item is needed soon: keep its order.
+  const groups = GROUPS.map((g) => ({ ...g, links: links.filter((l) => g.kinds.includes(l.kind)) })).filter((g) => g.links.length)
+    .sort((a, b) => links.indexOf(a.links[0]) - links.indexOf(b.links[0]));
   return (
     <BottomSheet
       open
       onClose={onClose}
-      title={<>購買選項<span className="text-ink-3 text-[15px] ml-2">{itemTitle(task)}</span></>}
+      title={<>購買選項{name && <span className="text-ink-3 text-[15px] ml-2">{itemTitle({ item_name: name, size: task.size ?? state.data?.size })}</span>}</>}
       footer={<Button variant="outline" block onClick={onClose}>關閉</Button>}
     >
-      <div className="flex flex-col gap-3 pt-2">
+      <div className="flex flex-col gap-4 pt-2">
         {state.loading ? <LoadingState label="載入購買選項" rows={2} />
           : state.error ? <ErrorState message={state.error} onRetry={() => setNonce((n) => n + 1)} />
-          : options.length === 0 ? <EmptyState icon="search_off" title="目前找不到符合的商品" description="可以直接到常用的商店購買" />
+          : links.length === 0 ? <EmptyState icon="search_off" title="目前找不到購買選項" description="可以直接到常用的商店購買" />
           : (
             <>
-              <ul className="divide-y divide-rule border-y border-rule">
-                {options.map((o) => <OptionRow key={o.product.id} opt={o} />)}
-              </ul>
-              <p className="text-[13px] text-ink-3 leading-relaxed">
-                {state.data?.disclaimer || ''}只用品項與尺寸查詢，不會把孩子的姓名或照護紀錄給商家。CareLink 不代收款項
+              {groups.map((g) => (
+                <section key={g.title} aria-label={g.title} className="flex flex-col gap-2">
+                  <h3 className="text-[18px] text-ink font-medium-ink">{g.title}</h3>
+                  <ul className="rounded-[20px] bg-paper-raised border border-rule px-4 divide-y divide-rule">
+                    {g.links.map((l) => (
+                      <li key={l.url}>
+                        <a href={l.url} target="_blank" rel="noopener noreferrer" className="min-h-[60px] py-2.5 flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[17px] text-ink">{l.name}</span>
+                            <span className="block text-[14px] leading-6 text-ink-2">{l.hint}</span>
+                          </span>
+                          <Icon name="open_in_new" size={18} className="text-ink-2" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <p className="text-[14px] text-ink-2 leading-6">
+                {state.data?.disclaimer}。只會用「{state.data?.query}」去找，不會把寶寶的名字或照護紀錄給商家
               </p>
             </>
           )}

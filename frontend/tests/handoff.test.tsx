@@ -67,11 +67,46 @@ describe('handoff: one next action per role', () => {
 });
 
 describe('handoff: diaper forecast', () => {
-  it('is shown as not open yet and asks for nothing', async () => {
-    mockFetch((url) => json(url.includes('/drafts?') || url.includes('?child_id=') ? [] : {}));
+  const forecast = { left: 18, counted_at: '2026-12-24T01:00:00Z', per_day: 5, days_with_records: 6, runs_out_on: '2026-12-28', runs_out_label: '12/28（一）', care_days_left: 3 };
+  const serve = (f: object) => (url: string) => json(url.includes('/diaper-') ? f : url.includes('/drafts?') || url.includes('?child_id=') ? [] : {});
+
+  it('says how many are left and when they run out, and the caregiver can count again', async () => {
+    const calls = mockFetch(serve(forecast));
     renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('CAREGIVER') });
     await settleAll();
-    expect(document.body.textContent).toMatch(/尿布用完預測.*尚未開放/);
-    expect(screen.queryByLabelText(/幾片尿布/)).toBeNull();
+    expect(document.body.textContent).toMatch(/尿布大約剩 18 片.*平均一天用 5 片，大約12\/28（一）用完/);
+    fireEvent.click(screen.getByRole('button', { name: '重新點數量' }));
+    fireEvent.change(screen.getByLabelText(/剩下的片數/), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: '存起來' }));
+    await settleAll();
+    const put = calls.find((c) => c.init.method === 'PUT');
+    expect(put?.url).toBe('/api/children/B/diaper-count');
+    expect(JSON.parse(String(put?.init.body))).toEqual({ count: 40 });
+  });
+
+  it('a parent sees the forecast and is not asked to count', async () => {
+    mockFetch(serve({ ...forecast, left: null, per_day: null, runs_out_label: null, care_days_left: null, days_with_records: 0 }));
+    renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('GUARDIAN') });
+    await settleAll();
+    expect(document.body.textContent).toMatch(/保母點過數量後/);
+    expect(screen.queryByRole('button', { name: /幾片|點數量/ })).toBeNull();
+  });
+});
+
+describe('handoff: where to buy', () => {
+  const links = { itemCategory: '尿布', size: 'M', query: '嬰兒尿布 M', disclaimer: '以店家為準', links: [
+    { kind: 'NEARBY', name: '附近的藥局', hint: 'h', url: 'https://maps.example/x' }, { kind: 'COMPARE', name: '飛比價格', hint: 'h', url: 'https://feebee.example/x' },
+  ] };
+
+  it('the shop button on a LINE card opens the options for that item, nearby first when it is urgent', async () => {
+    const calls = mockFetch((url) => json(url.includes('/recommendations') ? links : url.includes('/drafts?') || url.includes('?child_id=') ? [] : {}));
+    renderPage(<HandoffPage />, { path: '/handoff?task_id=t9&action=commerce', user: user('GUARDIAN') });
+    await settleAll();
+    expect(calls.some((c) => c.url === '/api/supply-reminders/t9/recommendations')).toBe(true);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/尿布 M 號.*附近買得到.*附近的藥局.*比價.*飛比價格/);
+    fireEvent.click(screen.getAllByRole('button', { name: '關閉' }).pop()!);
+    await settleAll();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

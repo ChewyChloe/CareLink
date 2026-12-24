@@ -53,6 +53,11 @@ services:
         value: claude-haiku-5-5
       - key: GROQ_API_KEY
         sync: false
+      # Taiwanese speech, optional: an https service running Breeze-ASR-26.
+      - key: TAIGI_ASR_URL
+        sync: false
+      - key: TAIGI_ASR_TOKEN
+        sync: false
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID

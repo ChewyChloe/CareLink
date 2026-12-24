@@ -1,6 +1,6 @@
 import PDFDocument = require('pdfkit');
 import { fontPath } from '../bills/bill-pdf';
-import { DEV_DISCLAIMER } from '../wellbeing/dev-check';
+import { DEV_ANSWERS, DEV_DISCLAIMER } from '../wellbeing/dev-check';
 import { taipeiDate, taipeiTime } from '../daily-summary/day-digest';
 import type { PackChild, VisitPack } from './visit-pack.service';
 
@@ -12,7 +12,6 @@ const SUN = '#FED139';
 const OK = '#E3F2E0';
 const PEACH = '#FCE0CF';
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
-const ANSWER: Record<string, string> = { YES: '會', NOT_YET: '還不會', UNSURE: '不確定' };
 
 const hm = (min: number) => `${min >= 1440 ? '隔天 ' : ''}${String(Math.floor((min % 1440) / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const hours = (min: number) => (min ? `${Math.round(min / 6) / 10}` : '');
@@ -192,7 +191,7 @@ export async function renderVisitPack(p: VisitPack, photo: (key: string) => Prom
 
     if (c.development) {
       section(`發展觀察（${c.development.window}）`);
-      table(cols(['觀察', 3], ['保母', 0.8, 'center'], ['家長', 0.8, 'center']), c.development.items.map((q) => [q.text, ANSWER[q.caregiver || ''] || '', ANSWER[q.parent || ''] || '']));
+      table(cols(['觀察', 3], ['保母', 0.8, 'center'], ['家長', 0.8, 'center']), c.development.items.map((q) => [q.text, q.caregiver ? (DEV_ANSWERS as any)[q.caregiver] : '', q.parent ? (DEV_ANSWERS as any)[q.parent] : '']));
       say(DEV_DISCLAIMER, { size: 9, color: INK2 });
     }
 

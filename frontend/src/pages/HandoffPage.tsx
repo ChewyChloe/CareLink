@@ -58,11 +58,20 @@ export function HandoffPage() {
   const active = useRef(childId);
   active.current = childId;
   const [showCreate, setShowCreate] = useState(false);
-  const [shopTask, setShopTask] = useState<SupplyReminder | null>(null);
+  const [shopTask, setShopTask] = useState<Pick<SupplyReminder, 'id'> & Partial<SupplyReminder> | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => { setShowCreate(false); setShopTask(null); setShowHistory(false); setActionError(null); }, [childId]);
+
+  // The shop button on a LINE card lands here with the item to open.
+  const linked = params.get('action') === 'commerce' ? params.get('task_id') : null;
+  useEffect(() => { if (linked && user) setShopTask({ id: linked }); }, [linked, user, childId]);
+  const closeShop = () => {
+    setShopTask(null);
+    if (!linked) return;
+    const p = new URLSearchParams(params); p.delete('action'); p.delete('task_id'); setParams(p, { replace: true });
+  };
 
   const selectChild = (id: string) => { const p = new URLSearchParams(params); p.set('child_id', id); setParams(p, { replace: true }); };
 
@@ -144,7 +153,7 @@ export function HandoffPage() {
 
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
 
-        <DiaperStock />
+        <DiaperStock key={childId} childId={childId} caregiver={isCaregiver} />
 
         {isCaregiver && draftSection}
 
@@ -203,7 +212,7 @@ export function HandoffPage() {
     >
       {body()}
       {isCaregiver && <CreateReminderSheet open={showCreate} childName={childAlias} onClose={() => setShowCreate(false)} onSubmit={create} />}
-      <RecommendationSheet task={shopTask} onClose={() => setShopTask(null)} />
+      <RecommendationSheet task={shopTask} onClose={closeShop} />
     </Page>
   );
 }

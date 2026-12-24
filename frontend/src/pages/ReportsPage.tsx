@@ -4,13 +4,18 @@ import { Button, CareIcon, CareIconName, EmptyState, ErrorState, LoadingState, P
 import { useApi } from '../lib/useApi';
 import { InsightsHeaderExtra, ViewSwitch } from '../features/insights/InsightsHeader';
 import { DailyBarChart } from '../features/insights/DailyBarChart';
-import { GrowthList } from '../features/insights/GrowthList';
+import { GrowthList, GrowthMeasurement } from '../features/insights/GrowthList';
+import { LineChart, LinePoint } from '../features/insights/LineChart';
+import { TrendsCard, TrendsData } from '../features/insights/TrendsCard';
 import { formatMinutes } from '../features/insights/month';
 import { GrowthReportData, previewReport, toDayMap } from '../features/insights/report';
 import { useInsights } from '../features/insights/useInsights';
 
 const nf = new Intl.NumberFormat('zh-TW');
 const quiet = (text: string) => <p className="text-[15px] text-ink-2">{text}</p>;
+const times = (v: number) => `${v} 次`;
+const series = (rows: GrowthMeasurement[], key: 'height_cm' | 'weight_kg'): LinePoint[] => rows.filter((g) => typeof g[key] === 'number').map((g) => ({ at: g.occurred_at, value: g[key]! }));
+const PREVIEW_TRENDS: TrendsData = { status: 'READY', days: 14, days_needed: 5, usual: { milk_ml: 600, sleep_min: 150, diapers: 5, bowel_every: 1 }, items: [] };
 const hours = (m: number) => `${Math.round(m / 60)}小時`;
 
 /** A chart in a white card with its sticker, title and a short note on the right. */
@@ -52,11 +57,18 @@ export const ReportsPage: React.FC = () => {
     const sleep = toDayMap(report.sleep_trend, (r) => r.date, (r) => r.total_minutes);
     const milkDays = Object.keys(milk).length;
     const sleepDays = Object.keys(sleep).length;
+    const diapers = toDayMap(report.diaper_trend, (r) => r.date, (r) => r.diapers);
+    const bowels = toDayMap(report.diaper_trend, (r) => r.date, (r) => r.bowels);
+    const diaperDays = Object.values(diapers).filter(Boolean).length;
+    const bowelDays = Object.values(bowels).filter(Boolean).length;
     const growth = report.growth_measurements || [];
+    const height = series(growth, 'height_cm');
+    const weight = series(growth, 'weight_kg');
     const monthLabel = `${Number(month.slice(5))} 月`;
 
     return (
       <>
+        {month === ins.currentMonth && <TrendsCard childId={child.id} preview={isPreview ? PREVIEW_TRENDS : undefined} />}
 
         {report.total_records === 0 ? (
           <EmptyState
@@ -91,8 +103,23 @@ export const ReportsPage: React.FC = () => {
                 ? <DailyBarChart month={month} values={sleep} format={formatMinutes} axisFormat={hours} unitStep={60} label={`${monthLabel}每天睡眠時間`} />
                 : quiet('這個月沒有睡眠紀錄')}
             </ChartCard>
+
+            <ChartCard icon="diaper" title="每天換尿布" note={diaperDays > 0 ? `${diaperDays}天有紀錄` : undefined}>
+              {diaperDays > 0
+                ? <DailyBarChart month={month} values={diapers} format={times} unitStep={1} label={`${monthLabel}每天換尿布`} />
+                : quiet('這個月沒有換尿布紀錄')}
+            </ChartCard>
+
+            <ChartCard icon="diaper" title="每天排便" note={bowelDays > 0 ? `${bowelDays}天有排便` : undefined}>
+              {bowelDays > 0
+                ? <DailyBarChart month={month} values={bowels} format={times} unitStep={1} label={`${monthLabel}每天排便`} />
+                : quiet('這個月沒有排便紀錄')}
+            </ChartCard>
           </>
         )}
+
+        {height.length > 1 && <ChartCard icon="growth" title="身高" note={`量了${height.length}次`}><LineChart points={height} unit="cm" label="身高變化" /></ChartCard>}
+        {weight.length > 1 && <ChartCard icon="growth" title="體重" note={`量了${weight.length}次`}><LineChart points={weight} unit="kg" label="體重變化" /></ChartCard>}
 
         <section aria-label="身高體重" className="rounded-[20px] bg-paper-raised border border-rule px-3.5 py-4 flex flex-col gap-3">
           <Heading
@@ -112,7 +139,7 @@ export const ReportsPage: React.FC = () => {
 
         <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2 border-t border-rule pt-3">
           <span aria-hidden className="shrink-0 w-6 h-6 rounded-full border-2 border-ink-2 text-[13px] leading-5 text-center">i</span>
-          數字都來自托育現場的手動紀錄，不含生長曲線推算或醫療建議
+          數字都是保母和家長記的，沒有和別的孩子比較，也不是醫療建議
         </p>
       </>
     );

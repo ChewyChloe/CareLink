@@ -19,6 +19,11 @@ import { ReportsPage } from './pages/ReportsPage';
 import { TimelinePage } from './pages/TimelinePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { BillingPage } from './pages/BillingPage';
+import { DevelopmentPage } from './pages/DevelopmentPage';
+import { FoodsPage } from './pages/FoodsPage';
+import { MedicationPage } from './pages/MedicationPage';
+import { VisitPackPage } from './pages/VisitPackPage';
+import { LedgerPage } from './pages/LedgerPage';
 import { HandoffPage } from './pages/HandoffPage';
 import { LegalPage } from './pages/LegalPage';
 import { MyDataPage } from './pages/MyDataPage';
@@ -38,7 +43,8 @@ export const AppRoutes: React.FC = () => {
   if (!liffStatus) {
     return <Splash><p role="status">正在連線 LINE…</p></Splash>;
   }
-  if (!liffStatus.isReady) {
+  // Outside the LINE app LIFF is not used, which is not an error: people log in with LINE Login.
+  if (!liffStatus.isReady && liffStatus.error) {
     return <Splash><p role="alert" className="text-accent">LINE 初始化失敗：{liffStatus.error}</p><p>請關閉此頁後，從 LINE 重新開啟 CareLink</p></Splash>;
   }
   if (loading) {
@@ -90,6 +96,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/billing/plan" element={<RatePlanPage />} />
           <Route path="/contract" element={<Navigate to="/billing/plan" replace />} />
           <Route path="/contracts" element={<Navigate to="/billing/plan" replace />} />
+          <Route path="/development" element={<DevelopmentPage />} />
+          <Route path="/foods" element={<FoodsPage />} />
+          <Route path="/medication" element={<MedicationPage />} />
+          <Route path="/visit-pack" element={<VisitPackPage />} />
+          <Route path="/ledger" element={<LedgerPage />} />
           <Route path="/handoff" element={<HandoffPage />} />
           <Route path="/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/terms" element={<LegalPage kind="terms" />} />

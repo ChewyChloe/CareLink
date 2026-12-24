@@ -83,6 +83,7 @@ Endpoint URL 先隨便填，第 8 步再改成正式網址。
 | VITE_OPERATOR_NAME、VITE_OPERATOR_EMAIL | 經營者名稱、聯絡信箱（改了要重新建置） |
 | ANTHROPIC_API_KEY | 第 3 步 |
 | GROQ_API_KEY | 第 4 步 |
+| TAIGI_ASR_URL、TAIGI_ASR_TOKEN | 選填，見下方「台語語音」；沒有就留空 |
 | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY | 第 2 步 |
 
 `SESSION_SECRET` 和 `MESSAGE_ENCRYPTION_KEY` 由 Render 自動產生，不用填。**之後不要改 MESSAGE_ENCRYPTION_KEY**，改了以前存的訊息會讀不出來。
@@ -147,3 +148,18 @@ LINE 迷你 App 只能在手機 LINE 裡登入，在電腦會出現「請用 LIN
 - 文字整理依 Anthropic 用量計費，單價見 Anthropic 官網的 Pricing 頁。一位保母的量很小，第 3 步設的每月上限可以防止意外。實際花費在 console.anthropic.com 的 **Usage** 看得到。
 - 語音在 Groq 免費額度內。
 - 其他都是免費方案。
+
+## 台語語音（選填）
+
+平常的語音用 Groq 上的 Whisper。它聽不太懂台語，所以可以再接一個台語模型：
+
+1. 找一台有 GPU 的主機，自己架設 `MediaTek-Research/Breeze-ASR-26`（Apache-2.0，可以商用）。這個模型沒有現成的線上服務，Render 免費方案也跑不動。
+2. 兩種都接得上：Hugging Face 的 Inference Endpoint（付費），或和 OpenAI 相同格式、網址結尾是 `/audio/transcriptions` 的服務。網址一定要是 https。
+3. 在 Render 填 `TAIGI_ASR_URL` 和 `TAIGI_ASR_TOKEN`。
+4. 如果主機是別人提供的，先在 `frontend/src/legal/content.ts` 的服務商清單加上它，再把兩邊的 `NOTICE_VERSION` 改成當天日期，使用者會被請求重新確認。
+
+沒有填的話照舊只用 Whisper，常用的台語詞（例如 放尿、落屎）仍然會整理成對的紀錄。`TAIGI_ASR_ROUTING=always` 是每一則都送台語模型，預設 `auto` 只送聽起來像台語的。
+
+## 尿布用完預測
+
+預設開啟。保母在「交班」點過一次數量後才會推算，快用完時用 LINE 提醒家長。要關掉就加 `DIAPER_FORECAST=off`。

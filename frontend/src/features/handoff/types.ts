@@ -27,31 +27,10 @@ export interface SupplyDraft {
   created_at?: string;
 }
 
-export interface RecommendedOption {
-  type: string;
-  title: string;
-  badge: string;
-  reason: string;
-  product: {
-    id: string;
-    brand: string;
-    productName: string;
-    size?: string | null;
-    price: number;
-    unitPrice?: number | null;
-    unitPriceUnit?: string;
-    estimatedDelivery: string;
-    merchant: string;
-    url: string;
-  };
-}
+export interface ShopLink { kind: 'COMPARE' | 'SHOP' | 'NEARBY'; name: string; hint: string; url: string }
 
-export interface CommerceRecommendationResult {
-  itemCategory?: string;
-  size?: string | null;
-  options?: RecommendedOption[];
-  disclaimer?: string;
-}
+/** Where to buy an item. `query` is all that is sent to the shops. */
+export interface ShopLinks { itemCategory: string; size: string | null; query: string; links: ShopLink[]; disclaimer: string }
 
 export type Role = 'CAREGIVER' | 'GUARDIAN' | string | undefined;
 
