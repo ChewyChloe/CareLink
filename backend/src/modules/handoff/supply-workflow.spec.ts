@@ -1,5 +1,5 @@
 import { SupplyReminderService } from './supply-reminder.service';
-import { StaticCommerceProvider } from './commerce/static-commerce.provider';
+import { ShopLinksProvider } from './commerce/shop-links';
 import { BadRequestException } from '@nestjs/common';
 
 function makeMockPrisma(overrides: any = {}) {
@@ -132,11 +132,11 @@ function makeMockPrisma(overrides: any = {}) {
 describe('Supply Workflow & State Transition Specification', () => {
   let service: SupplyReminderService;
   let prisma: any;
-  let commerceProvider: StaticCommerceProvider;
+  let commerceProvider: ShopLinksProvider;
 
   beforeEach(() => {
     prisma = makeMockPrisma();
-    commerceProvider = new StaticCommerceProvider();
+    commerceProvider = new ShopLinksProvider();
     service = new SupplyReminderService(prisma, commerceProvider);
   });
 

@@ -8,8 +8,8 @@ const ITEM = '尿布';
 /** The forecast reminder goes out once a day, after this Taipei hour, so the parent can buy on the way home. */
 export const FORECAST_FROM_HOUR = 15;
 export const DIAPER_FORECAST_KIND = 'DIAPER_FORECAST';
-/** Not open yet: no reminders go out unless DIAPER_FORECAST=on. */
-export const forecastOn = (env = process.env) => env.DIAPER_FORECAST === 'on';
+/** Reminders go out by themselves; DIAPER_FORECAST=off stops them. */
+export const forecastOn = (env = process.env) => env.DIAPER_FORECAST !== 'off';
 
 const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
 const taipeiHour = (d: Date) => new Date(d.getTime() + 8 * 3600_000).getUTCHours();

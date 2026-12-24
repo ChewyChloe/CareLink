@@ -1,6 +1,6 @@
 import { Injectable, Logger, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { StaticCommerceProvider } from './commerce/static-commerce.provider';
+import { ShopLinksProvider } from './commerce/shop-links';
 import { piecesIn } from './supply-forecast';
 
 export interface CreateReminderInput {
@@ -33,13 +33,13 @@ const ALLOWED_ITEM_NAMES = ['尿布', '濕紙巾', '奶粉', '換洗衣物', '�
 @Injectable()
 export class SupplyReminderService {
   private readonly logger = new Logger(SupplyReminderService.name);
-  private readonly commerceProvider: StaticCommerceProvider;
+  private readonly commerceProvider: ShopLinksProvider;
 
   constructor(
     private readonly prisma: PrismaService,
-    @Optional() commerceProvider?: StaticCommerceProvider,
+    @Optional() commerceProvider?: ShopLinksProvider,
   ) {
-    this.commerceProvider = commerceProvider || new StaticCommerceProvider();
+    this.commerceProvider = commerceProvider || new ShopLinksProvider();
   }
 
   /**
@@ -365,7 +365,7 @@ export class SupplyReminderService {
   }
 
   /**
-   * Gets deterministic commerce recommendations for a given supply task.
+   * Where to buy the item of a supply task: search links only.
    * Adheres strictly to data minimization (never exposes child personal data).
    */
   async getRecommendationsForTask(
@@ -395,7 +395,7 @@ export class SupplyReminderService {
       throw new ForbiddenException('No access to this child');
     }
 
-    return this.commerceProvider.getRecommendations({
+    return this.commerceProvider.getLinks({
       itemCategory: task.item_name,
       size: task.size,
       quantity: task.quantity,

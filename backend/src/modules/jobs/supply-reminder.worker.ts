@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional, OnModuleInit, OnModuleDestroy } from '@ne
 import { PrismaService } from '../../prisma/prisma.service';
 import { LineMessagingService } from '../line/line-messaging.service';
 import { FlexMessageBuilder } from '../line/flex/flex-message.builder';
+import { ShopLinksProvider } from '../handoff/commerce/shop-links';
 import { CommerceLinkResolver } from '../handoff/commerce-link.resolver';
 import { childGroup } from '../notifications/notice-delivery';
 
@@ -185,7 +186,8 @@ export class SupplyReminderWorker implements OnModuleInit, OnModuleDestroy {
 
     // 7. Build Flex message
     const childAlias = task.relationship?.child?.display_alias || '幼兒';
-    const commerceUrl = this.commerceLinkResolver?.resolve(task.item_name) || null;
+    const commerceUrl = this.commerceLinkResolver?.resolve(task.item_name)
+      || new ShopLinksProvider().getLinks({ itemCategory: task.item_name, size: task.size }).links[0].url;
     const note = task.quantity || task.item_name;
 
     const daysWaiting = followup * FOLLOW_UP_DAYS;

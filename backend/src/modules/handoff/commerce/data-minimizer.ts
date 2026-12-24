@@ -1,4 +1,4 @@
-import { CommerceRecommendationRequest } from './commerce-product.interface';
+import type { CommerceRequest } from './shop-links';
 
 /**
  * Strict data minimization boundary for the commerce layer.
@@ -28,10 +28,10 @@ export class CommerceDataMinimizer {
   ];
 
   /**
-   * Sanitizes an arbitrary input payload into a minimal CommerceRecommendationRequest.
+   * Sanitizes an arbitrary input payload into a minimal CommerceRequest.
    * Throws an error or strips forbidden keys if present.
    */
-  public static minimize(rawInput: Record<string, any>): CommerceRecommendationRequest {
+  public static minimize(rawInput: Record<string, any>): CommerceRequest {
     if (!rawInput || typeof rawInput !== 'object') {
       throw new Error('Invalid input payload for commerce recommendation');
     }

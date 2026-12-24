@@ -127,6 +127,24 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     expect(await prisma.job.count({ where: { kind: LINE_PHOTO_KIND, dedupe_key: { contains: run }, status: 'HELD' } })).toBe(0);
   });
 
+  it('buttons on LINE cards reach the part that answers them', async () => {
+    const texts: string[] = [];
+    const seen: string[] = [];
+    const line: any = { replyFlexMessage: async () => true, replyTextMessage: async (_t: string, t: string) => { texts.push(t); return true; } };
+    const config: any = { get: (k: string) => ({ MESSAGE_ENCRYPTION_KEY: '01234567890123456789012345678901', LINE_PROVIDER_ID: 'ci' } as any)[k] };
+    const wellbeing: any = { handle: async (_u: string, p: URLSearchParams) => { seen.push(p.get('action')!); return { text: '好' }; } };
+    const settings: any = { confirmRatePlan: async () => '已改好收費方式' };
+    const webhook = new LineWebhookService(prisma, new MessageEncryptionService(config), config, undefined, line, undefined, undefined, undefined, undefined, settings, actions, wellbeing);
+    const tap = (id: string, data: string) => ({
+      type: 'postback', mode: 'active', timestamp: Date.now(), webhookEventId: `${run}-b${id}`, deliveryContext: { isRedelivery: false }, replyToken: `r-${id}`,
+      source: { type: 'user', userId: caregiver.line_sub }, postback: { data },
+    }) as any;
+    await webhook.handleWebhook({ destination: channel, events: [tap('1', 'action=la_nothing'), tap('2', 'action=rate_plan&c=x&k=y'), tap('3', 'action=med_given&id=x'), tap('4', 'action=dev_answer'), tap('5', 'action=unknown')] } as any, channel);
+    expect(texts).toHaveLength(4);
+    expect(texts[1]).toBe('已改好收費方式');
+    expect(seen).toEqual(['med_given', 'dev_answer']);
+  });
+
   it('3 a parent\'s instruction is saved and told to the caregiver', async () => {
     const r = await say(mom, '交代：下午 3 點吃藥');
     expect(r!.text).toBe('已交代保母：下午 3 點吃藥');
@@ -212,7 +230,7 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     expect((await say(caregiver, '縣市 新北'))!.text).toBe('已設定縣市：新北市。這裡宣布颱風假時，會算成假日');
     expect((await say(mom, '縣市 新北市'))!.text).toBe('縣市由保母設定喔');
     expect((await say(caregiver, '尿布還剩 20 片'))!.text).toContain('還剩 20 片');
-    expect((await say(caregiver, '尿布還剩 18 片'))!.text).not.toContain('提醒'); // the forecast is not switched on
+    expect((await say(caregiver, '尿布還剩 18 片'))!.text).toContain('快用完時會提醒家長');
     expect((await prisma.supplyStock.findFirstOrThrow({ where: { child_id: kid.id } })).count).toBe(20);
     expect((await say(caregiver, '湯圓生日 2025/3/2'))!.text).toBe('已把湯圓的生日改成 2025/03/02');
     expect((await say(mom, '湯圓改名叫小湯圓'))!.text).toBe('寶寶的資料由保母修改喔');

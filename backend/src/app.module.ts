@@ -17,6 +17,7 @@ import { SettingsCommandsModule } from './modules/settings-commands/settings-com
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { PhotosModule } from './modules/photos/photos.module';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module';
+import { VisitPackModule } from './modules/visit-pack/visit-pack.module';
 import { BillsModule } from './modules/bills/bills.module';
 
 @Module({
@@ -43,6 +44,7 @@ import { BillsModule } from './modules/bills/bills.module';
     PhotosModule,
     PrivacyModule,
     WellbeingModule,
+    VisitPackModule,
   ],
 })
 export class AppModule {}

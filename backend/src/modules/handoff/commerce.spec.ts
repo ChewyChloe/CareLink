@@ -1,88 +1,39 @@
-import { StaticCommerceProvider } from './commerce/static-commerce.provider';
 import { CommerceDataMinimizer } from './commerce/data-minimizer';
+import { ShopLinksProvider, searchWords } from './commerce/shop-links';
 
-describe('Commerce Recommendation & Privacy Specification', () => {
-  let provider: StaticCommerceProvider;
+describe('where to buy', () => {
+  const shops = new ShopLinksProvider();
+  const now = new Date('2026-12-24T02:00:00Z');
 
-  beforeAll(() => {
-    provider = new StaticCommerceProvider();
+  it('sends the item and size and nothing else', () => {
+    const r = shops.getLinks({ itemCategory: '小米的尿布', size: 'M', quantity: '1包' }, now);
+    expect(r.query).toBe('嬰兒尿布 M');
+    for (const l of r.links) {
+      expect(l.url).toMatch(/^https:\/\//);
+      expect(decodeURIComponent(l.url)).not.toContain('小米');
+    }
+    expect(r.links.filter((l) => l.kind !== 'NEARBY').every((l) => decodeURIComponent(l.url).includes('嬰兒尿布 M'))).toBe(true);
   });
 
-  describe('1. Deterministic Recommendation Logic', () => {
-    it('should prioritize FASTEST when due tomorrow (<= 1.5 days)', async () => {
-      const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
-      const res = await provider.getRecommendations({
-        itemCategory: '尿布',
-        size: 'M',
-        quantity: '1包',
-        dueDate: tomorrow,
-      });
-
-      expect(res.options.length).toBeGreaterThanOrEqual(1);
-      const topOption = res.options[0];
-      expect(topOption.type).toBe('FASTEST');
-      expect(topOption.badge).toContain('最快到貨');
-      expect(topOption.reason).toContain('最快到貨');
-      expect(res.disclaimer).toBe('價格與優惠以商家頁面當下資訊為準');
-    });
-
-    it('should prioritize CHEAPEST_UNIT_PRICE when due next week (> 3 days)', async () => {
-      const nextWeek = new Date(Date.now() + 7 * 24 * 3600 * 1000);
-      const res = await provider.getRecommendations({
-        itemCategory: '尿布',
-        size: 'M',
-        quantity: '1包',
-        dueDate: nextWeek,
-      });
-
-      expect(res.options.length).toBeGreaterThanOrEqual(1);
-      const topOption = res.options[0];
-      expect(topOption.type).toBe('CHEAPEST_UNIT_PRICE');
-      expect(topOption.badge).toContain('最低單片價格');
-      expect(topOption.reason).toContain('最省單價');
-    });
-
-    it('should filter and prioritize PREFERRED_BRAND when specified', async () => {
-      const nextWeek = new Date(Date.now() + 7 * 24 * 3600 * 1000);
-      const res = await provider.getRecommendations({
-        itemCategory: '尿布',
-        size: 'M',
-        quantity: '1包',
-        dueDate: nextWeek,
-        preferredBrand: '幫寶適',
-      });
-
-      expect(res.options.length).toBeGreaterThanOrEqual(1);
-      const topOption = res.options[0];
-      expect(topOption.product.brand).toBe('幫寶適');
-      expect(topOption.badge).toContain('偏好品牌');
-      expect(topOption.reason).toContain('偏好品牌');
-    });
-
-    it('should return at least 3 ranked options when products are available', async () => {
-      const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
-      const res = await provider.getRecommendations({
-        itemCategory: '尿布',
-        size: 'M',
-        dueDate: tomorrow,
-      });
-
-      expect(res.options.length).toBeGreaterThanOrEqual(3);
-    });
-
-    it('should never contain placeholder prices or missing merchants', async () => {
-      const res = await provider.getRecommendations({
-        itemCategory: '濕紙巾',
-      });
-
-      for (const opt of res.options) {
-        expect(opt.product.price).toBeGreaterThan(0);
-        expect(opt.product.merchant).toBeTruthy();
-        expect(opt.product.url).toMatch(/^https?:\/\//);
-      }
-    });
+  it('puts price comparison first with days to go, and shops nearby first when it is needed tomorrow', () => {
+    const at = (h: number) => shops.getLinks({ itemCategory: '尿布', dueDate: new Date(now.getTime() + h * 3600_000) }, now).links[0];
+    expect(at(96).kind).toBe('COMPARE');
+    expect(at(20).name).toBe('附近的藥局');
   });
 
+  it('never shows a price of its own', () => {
+    expect(JSON.stringify(shops.getLinks({ itemCategory: '濕紙巾' }, now))).not.toMatch(/NT\$|\d+ ?元/);
+  });
+
+  it('keeps names, phone numbers and odd sizes out of the search words', () => {
+    expect(searchWords('湯圓的水壺')).toBe('水壺');
+    expect(searchWords('打給 0912345678')).toBe('嬰兒用品');
+    expect(searchWords('尿布', '王小明')).toBe('嬰兒尿布');
+    expect(searchWords('尿布', 'xl 號', '滿意寶寶')).toBe('滿意寶寶 嬰兒尿布 XL');
+  });
+});
+
+describe('Commerce privacy', () => {
   describe('2. Data Minimization & Privacy Protection Enforcement', () => {
     it('should strictly throw error when sensitive child health data or PII is passed to commerce layer', () => {
       const payloadsWithForbiddenKeys = [

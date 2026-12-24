@@ -6,12 +6,12 @@ import { SupplyReminderController } from './supply-reminder.controller';
 import { SupplyForecastService } from './supply-forecast.service';
 import { SupplyForecastController } from './supply-forecast.controller';
 import { CommerceLinkResolver } from './commerce-link.resolver';
-import { StaticCommerceProvider } from './commerce/static-commerce.provider';
+import { ShopLinksProvider } from './commerce/shop-links';
 
 @Module({
   imports: [AuthModule, CalendarModule],
   controllers: [SupplyReminderController, SupplyForecastController],
-  providers: [SupplyReminderService, SupplyForecastService, CommerceLinkResolver, StaticCommerceProvider],
-  exports: [SupplyReminderService, SupplyForecastService, CommerceLinkResolver, StaticCommerceProvider],
+  providers: [SupplyReminderService, SupplyForecastService, CommerceLinkResolver, ShopLinksProvider],
+  exports: [SupplyReminderService, SupplyForecastService, CommerceLinkResolver, ShopLinksProvider],
 })
 export class HandoffModule {}
