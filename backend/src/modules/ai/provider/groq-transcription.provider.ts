@@ -30,6 +30,10 @@ export class GroqTranscriptionProvider implements SpeechTranscriber {
   isConfigured() { return Boolean(this.key); }
 
   async transcribe(audio: Buffer, mimeType: string): Promise<string> {
+    return (await this.hear(audio, mimeType)).text;
+  }
+
+  async hear(audio: Buffer, mimeType: string): Promise<{ text: string; confidence: number | null }> {
     if (!this.key) throw new Error('GROQ_API_KEY is not configured');
     const mime = normalizeAudioMime(mimeType);
     const form = new FormData();
@@ -37,7 +41,7 @@ export class GroqTranscriptionProvider implements SpeechTranscriber {
     form.append('model', this.model);
     form.append('language', 'zh');
     form.append('prompt', WHISPER_PROMPT);
-    form.append('response_format', 'json');
+    form.append('response_format', 'verbose_json');
     form.append('temperature', '0');
     const started = Date.now();
     let res: Response | null = null;
@@ -47,12 +51,13 @@ export class GroqTranscriptionProvider implements SpeechTranscriber {
       if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 1000));
     }
     if (!res!.ok) throw new Error(`Groq transcription failed: HTTP ${res!.status}`);
-    const body = (await res!.json()) as { text?: string };
+    const body = (await res!.json()) as { text?: string; segments?: Array<{ avg_logprob?: number }> };
     // Never log the words themselves.
     let text = cleanTranscript(body.text || '');
     const bare = text.replace(/[\s，。,.!！?？「」]/g, '').toLowerCase();
     if (ECHOES.some((e) => bare === e.toLowerCase().replace(/[.\s]/g, ''))) text = '';
     this.logger.log(`transcribed ${audio.length} bytes in ${Date.now() - started}ms (${text.length} chars)`);
-    return text;
+    const doubts = (body.segments || []).map((g) => g.avg_logprob).filter((n): n is number => typeof n === 'number');
+    return { text, confidence: doubts.length ? doubts.reduce((a, n) => a + n, 0) / doubts.length : null };
   }
 }

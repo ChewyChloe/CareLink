@@ -14,7 +14,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 
 export const CARE_EVENT_EXTRACTION_PROMPT_METADATA: PromptMetadata = {
   promptId: 'care_event_extraction:v1',
-  promptVersion: '1.5.0',
+  promptVersion: '1.6.0',
   schemaVersion: '1.0.0',
   description: 'Extracts childcare timeline events from sanitized LINE messages with strict factual boundaries and JSON schema.',
 };

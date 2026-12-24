@@ -5,6 +5,8 @@ import { CareExtractionProvider, CareExtractionResult } from './provider/care-ex
 import { GeminiCareExtractionProvider } from './provider/gemini-care-extraction.provider';
 import { ClaudeCareExtractionProvider } from './provider/claude-care-extraction.provider';
 import { GroqTranscriptionProvider } from './provider/groq-transcription.provider';
+import { TaigiTranscriptionProvider } from './provider/taigi-transcription.provider';
+import { DualTranscriptionProvider } from './provider/dual-transcription.provider';
 import { MockCareExtractionProvider } from './provider/mock-care-extraction.provider';
 import { AiInputSanitizer, AuthorizedChildCandidate } from './sanitizer/ai-input-sanitizer';
 import { DEFAULT_GEMINI_MODEL } from './prompts/care-extraction.prompt';
@@ -42,6 +44,7 @@ export class AiService {
   readonly textProvider: AiProviderName;
   /** Tests swap in a fake here. */
   transcriber: SpeechTranscriber;
+  private readonly voiceName: string;
 
   constructor(private readonly configService: ConfigService) {
     this.geminiProvider = new GeminiCareExtractionProvider(configService);
@@ -53,7 +56,11 @@ export class AiService {
     this.textProvider = pickTextProvider(this.configService.get<string>('AI_PROVIDER'), this.claudeProvider.isConfigured(), this.hasGeminiKey);
     // Claude does not take audio: voice goes to Whisper on Groq when it has a key, else Gemini.
     const groq = new GroqTranscriptionProvider(configService);
-    this.transcriber = groq.isConfigured() ? groq : new GeminiTranscriptionProvider(configService);
+    const mandarin: SpeechTranscriber = groq.isConfigured() ? groq : new GeminiTranscriptionProvider(configService);
+    const taigi = new TaigiTranscriptionProvider(configService);
+    const mode = (this.configService.get<string>('TAIGI_ASR_ROUTING') || '').trim().toLowerCase() === 'always' ? 'always' : 'auto';
+    this.transcriber = taigi.isConfigured() ? new DualTranscriptionProvider(mandarin, taigi, mode) : mandarin;
+    this.voiceName = [mandarin.isConfigured() ? (groq.isConfigured() ? 'groq' : 'gemini') : '', taigi.isConfigured() ? 'taigi' : ''].filter(Boolean).join('+') || 'none';
   }
 
   /**
@@ -148,7 +155,7 @@ export class AiService {
     return {
       textProvider: this.textProvider,
       claudeModel: this.claudeProvider.model,
-      voice: this.transcriber instanceof GroqTranscriptionProvider ? 'groq' : this.transcriber.isConfigured() ? 'gemini' : 'none',
+      voice: this.voiceName,
       configured: this.hasGeminiKey,
       model: configuredModel.trim(),
       verificationStatus: this.hasGeminiKey

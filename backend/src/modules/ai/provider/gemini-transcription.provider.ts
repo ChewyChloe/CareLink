@@ -7,6 +7,8 @@ import { DEFAULT_GEMINI_MODEL } from '../prompts/care-extraction.prompt';
 export interface SpeechTranscriber {
   isConfigured(): boolean;
   transcribe(audio: Buffer, mimeType: string): Promise<string>;
+  /** The same, with how sure the model is (average log probability) when it says. */
+  hear?(audio: Buffer, mimeType: string): Promise<{ text: string; confidence: number | null }>;
 }
 
 export const TRANSCRIPTION_PROMPT = [
