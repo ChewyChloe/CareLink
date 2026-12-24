@@ -10,6 +10,8 @@ import { MessagePurgeWorker } from './message-purge.worker';
 import { TranscriptionWorker } from './transcription.worker';
 import { EventNoticeWorker } from './event-notice.worker';
 import { CareReminderWorker } from './care-reminder.worker';
+import { WellbeingWorker } from './wellbeing.worker';
+import { WellbeingModule } from '../wellbeing/wellbeing.module';
 import { AiModule } from '../ai/ai.module';
 import { LineModule } from '../line/line.module';
 import { HandoffModule } from '../handoff/handoff.module';
@@ -19,8 +21,8 @@ import { PickupModule } from '../pickup/pickup.module';
 import { SettingsCommandsModule } from '../settings-commands/settings-commands.module';
 
 @Module({
-  imports: [AiModule, CareModule, CalendarModule, PickupModule, ArrangementsModule, SettingsCommandsModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
-  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
-  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker],
+  imports: [AiModule, WellbeingModule, CareModule, CalendarModule, PickupModule, ArrangementsModule, SettingsCommandsModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
+  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker],
+  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker],
 })
 export class JobsModule {}

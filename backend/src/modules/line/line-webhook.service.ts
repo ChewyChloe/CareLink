@@ -12,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { MessageEncryptionService } from './crypto/message-encryption.service';
 import { LineWebhookPayload, LineWebhookEvent } from './dto/line-webhook.dto';
 import { DraftService } from '../care/draft.service';
+import { WellbeingPostback } from '../wellbeing/wellbeing.postback';
 import { LineMessagingService } from './line-messaging.service';
 import { ExtractionWorker } from '../jobs/extraction.worker';
 import { FlexMessageBuilder } from './flex/flex-message.builder';
@@ -67,6 +68,7 @@ export class LineWebhookService {
     @Optional() private readonly pickups?: PickupService,
     @Optional() private readonly settingsCommands?: SettingsCommandService,
     @Optional() private readonly lineActions?: LineActionsService,
+    @Optional() private readonly wellbeing?: WellbeingPostback,
   ) {}
 
   /**
@@ -528,8 +530,11 @@ export class LineWebhookService {
       'pickup_later',
       'pickup_cash',
       'pickup_monthly',
+      'rate_plan',
+      'rate_plan_cancel',
     ];
-    if (!action || !knownActions.includes(action)) {
+    // Settings (la_), medicine (med_) and development questions (dev_) name their own actions.
+    if (!action || !(knownActions.includes(action) || /^(la|med|dev)_/.test(action))) {
       return {
         eventId: event.webhookEventId,
         eventType: 'postback',
@@ -595,6 +600,14 @@ export class LineWebhookService {
     if (action.startsWith('la_')) {
       const reply = this.lineActions ? await this.lineActions.postback(user.id, params) : '現在沒辦法做，請打開 CareLink 再試一次';
       if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, reply).catch(() => undefined);
+      return { eventId: event.webhookEventId, eventType: 'postback', status: 'confirmed', receiptId } as any;
+    }
+    if (action.startsWith('med_') || action.startsWith('dev_')) {
+      const r = this.wellbeing ? await this.wellbeing.handle(user.id, params) : {};
+      if (this.lineMessagingService && event.replyToken) {
+        if (r.card) await this.lineMessagingService.replyFlexMessage(event.replyToken, r.card.alt, r.card.flex).catch(() => undefined);
+        else if (r.text) await this.lineMessagingService.replyTextMessage(event.replyToken, r.text).catch(() => undefined);
+      }
       return { eventId: event.webhookEventId, eventType: 'postback', status: 'confirmed', receiptId } as any;
     }
     if (action === 'rate_plan' || action === 'rate_plan_cancel') {

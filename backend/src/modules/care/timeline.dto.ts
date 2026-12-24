@@ -115,6 +115,8 @@ export interface GrowthReportsDto {
     total_minutes: number;
     hours_text: string;
   }>;
+  /** Diaper changes and bowel movements a day. */
+  diaper_trend: Array<{ date: string; diapers: number; bowels: number }>;
   growth_measurements: Array<{
     date: string;
     occurred_at: string;

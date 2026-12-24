@@ -16,6 +16,7 @@ import { LineGroupsModule } from './modules/line-groups/line-groups.module';
 import { SettingsCommandsModule } from './modules/settings-commands/settings-commands.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { PhotosModule } from './modules/photos/photos.module';
+import { WellbeingModule } from './modules/wellbeing/wellbeing.module';
 import { BillsModule } from './modules/bills/bills.module';
 
 @Module({
@@ -41,6 +42,7 @@ import { BillsModule } from './modules/bills/bills.module';
     BillsModule,
     PhotosModule,
     PrivacyModule,
+    WellbeingModule,
   ],
 })
 export class AppModule {}

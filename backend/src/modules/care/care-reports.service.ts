@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { GrowthReportsDto } from './timeline.dto';
 import { CareAccessBase } from './care-access.base';
+import { dayFacts } from '../wellbeing/day-facts';
 import { splitIntervalIntoDays, extractSleepIntervals } from './timeline-helpers';
 
 @Injectable()
@@ -158,6 +159,9 @@ export class CareReportsService extends CareAccessBase {
       };
     });
 
+    const diaperTrend = dayFacts(monthItems.map((x) => ({ id: x.event.id, type: x.event.event_type, at: x.rev.occurred_at, payload: x.rev.payload || {} })))
+      .filter((d) => d.diapers || d.bowels).map((d) => ({ date: d.date, diapers: d.diapers, bowels: d.bowels }));
+
     growthMeasurements.sort(
       (a, b) => new Date(a.occurred_at).getTime() - new Date(b.occurred_at).getTime(),
     );
@@ -171,6 +175,7 @@ export class CareReportsService extends CareAccessBase {
       nap_average_minutes: napAverageMinutes,
       milk_trend: milkTrend,
       sleep_trend: sleepTrend,
+      diaper_trend: diaperTrend,
       growth_measurements: growthMeasurements,
     };
   }

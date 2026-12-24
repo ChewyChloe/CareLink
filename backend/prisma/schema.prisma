@@ -78,6 +78,10 @@ model Child {
   absences              ChildAbsence[]
   bills                 ChildBill[]
   supply_stocks         SupplyStock[]
+  medication_orders     MedicationOrder[]
+  food_marks            FoodMark[]
+  dev_answers           DevAnswer[]
+  ledger_entries        LedgerEntry[]
 
   @@map("children")
 }
@@ -708,4 +712,85 @@ model SupplyStock {
 
   @@index([child_id, item_name, recorded_at])
   @@map("supply_stocks")
+}
+
+/// 餵藥單: a parent sets the medicine, the dose and one time; the caregiver reports it given with one
+/// tap, which makes the MEDICATION record. One row per dose; doses set together share batch_id.
+model MedicationOrder {
+  id            String    @id @default(uuid()) @db.Uuid
+  child_id      String    @db.Uuid
+  batch_id      String    @db.Uuid
+  created_by    String    @db.Uuid
+  medicine_name String
+  dosage_text   String
+  note          String?
+  due_at        DateTime  @db.Timestamptz
+  status        String    @default("PENDING") // PENDING, SEEN, GIVEN, SKIPPED, CANCELLED
+  seen_by       String?   @db.Uuid
+  seen_at       DateTime? @db.Timestamptz
+  done_by       String?   @db.Uuid
+  done_at       DateTime? @db.Timestamptz
+  skip_reason   String?
+  care_event_id String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz
+  updated_at    DateTime  @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@index([child_id, due_at])
+  @@index([status, due_at])
+  @@map("medication_orders")
+}
+
+/// What someone said about a food; without a row the list goes by the meal and health records alone.
+model FoodMark {
+  child_id   String   @db.Uuid
+  food       String
+  status     String // OK, WATCH, AVOID
+  note       String?
+  updated_by String   @db.Uuid
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@id([child_id, food])
+  @@map("food_marks")
+}
+
+/// One side's answer to one everyday development question; the caregiver and the parents answer apart.
+model DevAnswer {
+  child_id    String   @db.Uuid
+  stage       Int // 1-6, the six free screenings
+  side        String // CAREGIVER, PARENT
+  question    String
+  answer      String // YES, NOT_YET, UNSURE
+  answered_by String   @db.Uuid
+  updated_at  DateTime @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@id([child_id, stage, side, question])
+  @@map("dev_answers")
+}
+
+/// The hash chain. Rows are written only by database triggers (see the migration): each entry's hash
+/// covers the one before it, so a record changed behind the app's back no longer matches.
+model LedgerEntry {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  child_id     String   @db.Uuid
+  seq          Int
+  kind         String // REVISION, AUDIT, BILL_SENT, BILL_CONFIRMED, CONTRACT_PHOTO, MEDICATION
+  ref_id       String   @db.Uuid
+  /// What was hashed, for rows that may change later (bills, medicine, photos). Null for records and audit rows, which are read again.
+  snapshot     String?
+  content_hash String
+  prev_hash    String
+  entry_hash   String
+  created_at   DateTime @default(now()) @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@unique([child_id, seq])
+  @@index([kind, ref_id])
+  @@map("ledger_entries")
 }
