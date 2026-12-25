@@ -153,6 +153,8 @@ LINE 迷你 App 只能在手機 LINE 裡登入，在電腦會出現「請用 LIN
 
 平常的語音用 Groq 上的 Whisper。它聽不太懂台語，所以可以再接一個台語模型：
 
+要選哪個模型，先用 [Colab 測試筆記本](https://colab.research.google.com/github/ChewyChloe/CareLink/blob/master/docs/notebooks/taigi_asr_test.ipynb) 錄 25 句比較看看（Whisper、Breeze-ASR-26、BlackBear-ASR）。
+
 1. 找一台有 GPU 的主機，自己架設 `MediaTek-Research/Breeze-ASR-26`（Apache-2.0，可以商用）。這個模型沒有現成的線上服務，Render 免費方案也跑不動。
 2. 兩種都接得上：Hugging Face 的 Inference Endpoint（付費），或和 OpenAI 相同格式、網址結尾是 `/audio/transcriptions` 的服務。網址一定要是 https。
 3. 在 Render 填 `TAIGI_ASR_URL` 和 `TAIGI_ASR_TOKEN`。
