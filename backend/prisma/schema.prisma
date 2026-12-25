@@ -82,6 +82,9 @@ model Child {
   food_marks            FoodMark[]
   dev_answers           DevAnswer[]
   ledger_entries        LedgerEntry[]
+  bill_queries          BillQuery[]
+  subsidy               ChildSubsidy?
+  compliance_tasks      ComplianceTask[]
 
   @@map("children")
 }
@@ -685,6 +688,8 @@ model ChildBill {
   /// A parent said they paid; the caregiver still records the payment itself.
   paid_claimed_at     DateTime? @db.Timestamptz
   paid_claimed_method String? // CASH, TRANSFER
+  /// The caregiver's own sums for the month, to compare with what was worked out here: { total, by_type, at }.
+  hand_check     Json?
   lock_version   Int       @default(1)
   created_at     DateTime  @default(now()) @db.Timestamptz
   updated_at     DateTime  @updatedAt @db.Timestamptz
@@ -693,6 +698,94 @@ model ChildBill {
 
   @@unique([child_id, period])
   @@map("child_bills")
+}
+
+/// A parent's question about one line of a sent bill, and the caregiver's answer. Kept with the bill.
+model BillQuery {
+  id          String    @id @default(uuid()) @db.Uuid
+  child_id    String    @db.Uuid
+  period      String // YYYY-MM
+  line_key    String
+  /// The line as it stood when asked, so the question still reads right after the bill changes.
+  line_label  String
+  line_amount Int?
+  question    String
+  asked_by    String    @db.Uuid
+  asked_at    DateTime  @default(now()) @db.Timestamptz
+  answer      String?
+  answered_by String?   @db.Uuid
+  answered_at DateTime? @db.Timestamptz
+  status      String    @default("OPEN") // OPEN, ANSWERED, CLOSED
+  closed_by   String?   @db.Uuid
+  closed_at   DateTime? @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@index([child_id, period])
+  @@map("bill_queries")
+}
+
+/// 準公共托育補助 for one child: paid by the government to the parents, so it is shown beside the
+/// bill and never taken off what the caregiver is owed.
+model ChildSubsidy {
+  child_id     String   @id @db.Uuid
+  /// The caregiver has a 準公共 contract and this child's parents receive the subsidy.
+  quasi_public Boolean  @default(false)
+  category     String   @default("GENERAL") // GENERAL, MID_LOW, LOW
+  birth_order  Int      @default(1) // 1, 2, 3 (third or later)
+  /// The monthly amount on the approval letter, when it differs from the table.
+  amount       Int?
+  /// The monthly price ceiling in the caregiver's 準公共 contract with the city, to warn before charging more.
+  fee_cap      Int?
+  updated_by   String   @db.Uuid
+  updated_at   DateTime @updatedAt @db.Timestamptz
+
+  child Child @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@map("child_subsidies")
+}
+
+/// A date or count the caregiver must keep up with the 居家托育服務中心: 登記證書, 健康檢查,
+/// 責任保險, 在職訓練時數, 準公共契約. One row per kind.
+model CaregiverDocument {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  kind       String // REGISTRATION, HEALTH_CHECK, INSURANCE, TRAINING, FIRST_AID, QUASI_PUBLIC
+  /// When it runs out or is next due.
+  due_date   DateTime? @db.Date
+  /// 在職訓練: hours done in `year`.
+  hours      Int?
+  year       Int?
+  note       String?
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @updatedAt @db.Timestamptz
+
+  @@unique([user_id, kind])
+  @@map("caregiver_documents")
+}
+
+/// Something to send to the 居家托育服務中心 by a date, made from what happened in the app
+/// (a child started or stopped, the hours changed, an infectious illness). The caregiver ticks it off.
+model ComplianceTask {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  child_id   String?   @db.Uuid
+  kind       String // START, END, CHANGE, INFECTION, CONTRACT
+  /// What it was made from, so the same thing is asked once.
+  ref        String
+  happened_at DateTime @db.Timestamptz
+  due_at     DateTime  @db.Timestamptz
+  done_at    DateTime? @db.Timestamptz
+  /// Not needed after all (e.g. the centre already knows).
+  skipped_at DateTime? @db.Timestamptz
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @updatedAt @db.Timestamptz
+
+  child Child? @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, kind, ref])
+  @@index([user_id, done_at, skipped_at])
+  @@map("compliance_tasks")
 }
 
 /// How many of a supply are at the caregiver's: a count someone made (COUNT), or a delivery

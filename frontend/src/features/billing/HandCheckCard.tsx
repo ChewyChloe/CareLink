@@ -1,0 +1,86 @@
+import React, { useEffect, useState } from 'react';
+import { Button, InlineAlert, TextInput } from '../../components/ui';
+import { cx } from '../../lib/cx';
+import { CheckGroup, HandCheckView, money, MonthBill } from './types';
+
+const GROUPS: Array<[CheckGroup, string, string[]]> = [
+  ['BASE', '日托月費', ['BASE']], ['OVERTIME', '延托', ['OVERTIME']], ['TEMP', '臨托', ['TEMP']],
+  ['NIGHT', '夜托', ['NIGHT']], ['MEAL', '副食費', ['MEAL']], ['OTHER', '退費・禮金・其他', ['SICK_REFUND', 'EXTRA']],
+];
+const digits = (v: string) => v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '');
+
+/**
+ * 和我自己算的對一下: the caregiver types the total she worked out by hand; the page says whether it
+ * matches and, when it does not, which lines would explain the difference. Only she sees it.
+ */
+export const HandCheckCard: React.FC<{
+  bill: MonthBill; check: HandCheckView | null; busy: boolean;
+  onSave: (hand: { total: number; by_type?: Partial<Record<CheckGroup, number>> } | null) => void;
+}> = ({ bill, check, busy, onSave }) => {
+  const [total, setTotal] = useState('');
+  const [parts, setParts] = useState<Partial<Record<CheckGroup, string>>>({});
+  const [detail, setDetail] = useState(false);
+  useEffect(() => {
+    setTotal(check ? String(check.hand_total) : '');
+    setParts(Object.fromEntries(Object.entries(check?.by_type || {}).map(([k, v]) => [k, String(v)])));
+    setDetail(Object.keys(check?.by_type || {}).length > 0);
+  }, [check]);
+  const used = GROUPS.filter(([, , types]) => bill.lines.some((l) => types.includes(l.type)));
+  const save = () => {
+    const by = Object.fromEntries(Object.entries(parts).filter(([, v]) => v !== '' && v !== '-').map(([k, v]) => [k, Number(v)])) as Partial<Record<CheckGroup, number>>;
+    onSave({ total: Number(total), ...(detail && Object.keys(by).length ? { by_type: by } : {}) });
+  };
+
+  return (
+    <section aria-labelledby="hand-check" className="rounded-[22px] bg-paper-raised border border-rule px-4 py-4 flex flex-col gap-3">
+      <h2 id="hand-check" className="text-[20px] font-heavy text-ink">和我自己算的對一下</h2>
+      <p className="text-[14px] text-ink-2">填你自己算的這個月總共多少（當天收的現金也算進去）。只有你看得到</p>
+      <label className="flex flex-col gap-1 text-[15px] text-ink">我算的總金額
+        <TextInput inputMode="numeric" value={total} placeholder={`這裡算的是 ${bill.subtotal}`} onChange={(e) => setTotal(digits(e.target.value))} className="text-[18px]" />
+      </label>
+      {detail && (
+        <div className="grid grid-cols-2 gap-3">
+          {used.map(([g, label]) => (
+            <label key={g} className="flex flex-col gap-1 text-[14px] text-ink-2">{label}
+              <TextInput inputMode="numeric" aria-label={`我算的${label}`} value={parts[g] ?? ''} onChange={(e) => setParts((p) => ({ ...p, [g]: digits(e.target.value) }))} />
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button loading={busy} disabled={total === '' || total === '-'} onClick={save}>對一下</Button>
+        {!detail && <Button variant="ghost" onClick={() => setDetail(true)}>分項填，找得更準</Button>}
+        {check && <Button variant="ghost" disabled={busy} onClick={() => onSave(null)}>清掉</Button>}
+      </div>
+
+      {check && (check.match ? (
+        <InlineAlert tone="success" title="一樣">你算的和這裡算的都是 {money(check.system_total)}</InlineAlert>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <InlineAlert tone="warning" title={`差 ${money(Math.abs(check.diff))}`}>
+            你算的 {money(check.hand_total)}，這裡算的 {money(check.system_total)}，你算的比較{check.diff < 0 ? '少' : '多'}
+          </InlineAlert>
+          {check.hints.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {check.hints.map((h) => <li key={h.text} className="rounded-[16px] bg-sun-soft px-3 py-2 text-[16px] text-ink">{h.text}</li>)}
+            </ul>
+          ) : <p className="text-[15px] text-ink-2">看不出是哪一筆。{detail ? '對一下各項的數字' : '按「分項填」，一項一項比比看'}</p>}
+          {check.groups.some((g) => g.diff !== null) && (
+            <ul className="rounded-[18px] bg-paper border border-rule px-3">
+              {check.groups.filter((g) => g.diff !== null).map((g, i) => (
+                <li key={g.group} className={cx('py-2 flex flex-col gap-1', i > 0 && 'dash-rule bg-top')}>
+                  <div className="flex justify-between gap-3 text-[16px] text-ink">
+                    <span>{g.label}</span>
+                    <span className={cx('whitespace-nowrap', g.diff === 0 ? 'text-ok' : 'text-accent')}>{g.diff === 0 ? '一樣' : `你 ${money(g.hand!)}・這裡 ${money(g.system)}`}</span>
+                  </div>
+                  {g.diff !== 0 && g.lines.map((l) => <p key={l.key} className="text-[13px] text-ink-2">{l.label} {l.amount === null ? '待設定' : money(l.amount)}{l.detail ? `：${l.detail}` : ''}</p>)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[14px] text-ink-2">這裡是照收費方式和到離時間算的。如果是紀錄記錯，到日誌改；如果是契約寫的不一樣，到收費方式改</p>
+        </div>
+      ))}
+    </section>
+  );
+};

@@ -9,6 +9,9 @@ import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { BillLine, DayCell, Extra, money, MonthResponse } from '../features/billing/types';
 import { MonthCalendar, stayText } from '../features/billing/MonthCalendar';
+import { AskSheet, BillQueries } from '../features/billing/BillQueries';
+import { HandCheckCard } from '../features/billing/HandCheckCard';
+import { SubsidyNote } from '../features/billing/SubsidyCard';
 import type { ContractPhotosResponse } from '../features/photos/ContractPhotos';
 import { photoUrl } from '../features/photos/photos';
 
@@ -52,8 +55,9 @@ export function BillingPage() {
   const [error, setError] = useState('');
   const [sheet, setSheet] = useState<'extra' | 'paid' | 'claim' | null>(null);
   const [day, setDay] = useState<string | null>(null);
+  const [asking, setAsking] = useState<BillLine | null>(null);
 
-  useEffect(() => { setError(''); setSheet(null); setDay(null); }, [childId, period]);
+  useEffect(() => { setError(''); setSheet(null); setDay(null); setAsking(null); }, [childId, period]);
   const go = (next: Record<string, string>) => { const p = new URLSearchParams(params); Object.entries(next).forEach(([k, v]) => p.set(k, v)); setParams(p, { replace: true }); };
   const base = `/api/children/${childId}/bills/${period}`;
 
@@ -86,6 +90,10 @@ export function BillingPage() {
     const extras = extrasOf(b);
     const pill = statusPill(d);
     const canSend = caregiver && b.missing.length === 0 && (d.status === 'DRAFT' || d.changed_since_sent);
+    const queries = d.queries || [];
+    const waiting = new Set(queries.filter((q) => q.status === 'OPEN').map((q) => q.line_key));
+    const canAsk = !caregiver && d.status === 'SENT';
+    const unanswered = queries.filter((q) => q.status === 'OPEN').length;
     return (
       <>
         {!caregiver && d.plan && !d.plan.parent_checked_at && (
@@ -112,6 +120,8 @@ export function BillingPage() {
           </p>
         </section>
 
+        {d.subsidy && <SubsidyNote view={d.subsidy} total={b.subtotal} preview={d.preview} />}
+        {caregiver && unanswered > 0 && <InlineAlert tone="warning" title={`家長有 ${unanswered} 個疑問等你回覆`}>在下面「對帳單的疑問」回覆</InlineAlert>}
         {d.preview && <InlineAlert tone="info">保母還沒送出這個月的帳單，數字可能還會變</InlineAlert>}
         {caregiver && d.changed_since_sent && (
           <InlineAlert tone="warning" title="送出後有變動">紀錄或項目改過了，家長看到的還是送出時的帳單。確認沒問題後請重新送出</InlineAlert>
@@ -142,7 +152,8 @@ export function BillingPage() {
             <ul className="rounded-[22px] bg-paper-raised border border-rule px-4">
               {b.lines.map((l, i) => (
                 <Line key={l.key} line={l} first={i === 0} caregiver={caregiver && !d.paid_at} busy={busy === l.key}
-                  onCash={(paid) => act(l.key, `${base}/cash`, 'PUT', { key: l.key, paid })} />
+                  onCash={(paid) => act(l.key, `${base}/cash`, 'PUT', { key: l.key, paid })}
+                  onAsk={canAsk && !waiting.has(l.key) ? () => setAsking(l) : undefined} asked={waiting.has(l.key)} />
               ))}
               <li className="dash-rule bg-top py-3 flex items-center justify-between text-[16px] text-ink-2"><span>總計</span><span>{money(b.subtotal)}</span></li>
               {b.cash_paid_total > 0 && <li className="py-1 flex items-center justify-between text-[16px] text-ink-2"><span>已付現金</span><span>−{money(b.cash_paid_total)}</span></li>}
@@ -150,6 +161,11 @@ export function BillingPage() {
             </ul>
           )}
         </section>
+
+        {canAsk && <p className="text-[14px] text-ink-2">哪一筆看不懂或覺得不對，按那一筆下面的「這筆有疑問」，不用整張退回</p>}
+        <BillQueries queries={queries} busy={busy === 'query'}
+          onAnswer={(id, answer) => act('query', `${base}/queries/${id}/answer`, 'PUT', { answer }, '已回覆，家長會收到 LINE')}
+          onClose={(id) => act('query', `${base}/queries/${id}/close`, 'POST', undefined, '好的')} />
 
         {caregiver && (
           <section aria-labelledby="bill-more" className="flex flex-col gap-2">
@@ -178,6 +194,8 @@ export function BillingPage() {
             <p className="text-[14px] text-ink-2">要記請假，點上面月曆的那一天</p>
           </section>
         )}
+
+        {caregiver && <HandCheckCard bill={b} check={d.hand_check || null} busy={busy === 'hand'} onSave={(hand) => act('hand', `${base}/hand-check`, 'PUT', { hand })} />}
 
         <div className="flex flex-col gap-2">
           {canSend && (
@@ -228,6 +246,10 @@ export function BillingPage() {
             if (ok) setDay(null);
           }} />
 
+        {!caregiver && (
+          <AskSheet line={asking} busy={busy === 'ask'} onClose={() => setAsking(null)}
+            onAsk={async (question) => { if (asking && await act('ask', `${base}/queries`, 'POST', { key: asking.key, question }, '已問保母，回覆後你會收到 LINE')) setAsking(null); }} />
+        )}
         {!caregiver && (
           <BottomSheet open={sheet === 'claim'} onClose={() => setSheet(null)} title="告訴保母已付款">
             <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，怎麼付的？保母確認收到後會記下來</p>
@@ -284,7 +306,7 @@ export function BillingPage() {
   );
 }
 
-const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy: boolean; onCash: (paid: boolean) => void }> = ({ line: l, first, caregiver, busy, onCash }) => (
+const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy: boolean; onCash: (paid: boolean) => void; onAsk?: () => void; asked?: boolean }> = ({ line: l, first, caregiver, busy, onCash, onAsk, asked }) => (
   <li className={cx('py-3 flex flex-col gap-1', !first && 'dash-rule bg-top')}>
     <div className="flex items-start gap-3">
       <span className="flex-1 min-w-0">
@@ -303,6 +325,8 @@ const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy:
         當天收了現金
       </button>
     )}
+    {onAsk && <button type="button" onClick={onAsk} className="self-start min-h-[40px] text-[15px] text-accent font-heavy focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-control">這筆有疑問</button>}
+    {asked && <span className="self-start inline-flex h-7 items-center px-3 rounded-full bg-accent-soft text-accent text-[13px]">已問保母，等回覆</span>}
   </li>
 );
 

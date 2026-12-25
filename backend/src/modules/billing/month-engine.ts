@@ -102,7 +102,11 @@ export function tempCharge(minutes: number, r: TempCareRates, unitMinutes: numbe
   return { amount: hourly, detail: `${span}，每小時 ${r.hourly}` };
 }
 
-export function calculateMonth(input: MonthInput): MonthBill {
+/** How an hourly line was reached, kept beside the bill (not in it) for comparing with sums done by hand. */
+export interface LineBasis { minutes: number; hourly: number; unit: number; other_hourly?: number }
+export type Trace = Record<string, LineBasis>;
+
+export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
   const { plan } = input;
   const unit = plan.unit_minutes;
   const lines: BillLine[] = [];
@@ -153,6 +157,7 @@ export function calculateMonth(input: MonthInput): MonthBill {
             detail: `${md(day.date)} 晚接 ${fmtHours(over)}，算 ${billedUnits(over, unit)} 個 ${unit} 分鐘，每小時 ${plan.overtime_hourly}`,
             amount, cash_paid: false,
           });
+          if (trace) trace[`OVERTIME:${day.date}${suffix}`] = { minutes: over, hourly: plan.overtime_hourly, unit };
         }
       } else if (dayMinutes > 0) {
         const t = tempCharge(dayMinutes, holiday ? plan.temp.holiday : plan.temp.weekday, unit);
@@ -160,6 +165,9 @@ export function calculateMonth(input: MonthInput): MonthBill {
           key: `TEMP:${day.date}${suffix}`, type: 'TEMP', label: holiday ? '假日臨托' : '平日臨托', date: day.date,
           detail: `${md(day.date)}，${t.detail}`, amount: t.amount, cash_paid: false,
         });
+        const r = holiday ? plan.temp.holiday : plan.temp.weekday;
+        // Only a stay charged by the hour can differ by rounding or by the other day's rate.
+        if (trace && t.amount === hourlyCharge(dayMinutes, r.hourly, unit)) trace[`TEMP:${day.date}${suffix}`] = { minutes: dayMinutes, hourly: r.hourly, unit, other_hourly: (holiday ? plan.temp.weekday : plan.temp.holiday).hourly };
       }
 
       if (overnight) {
@@ -175,6 +183,7 @@ export function calculateMonth(input: MonthInput): MonthBill {
             key: `MORNING:${day.date}${suffix}`, type: 'TEMP', label: '夜托後早上', date: day.date,
             detail: `隔天 ${plan.night.end} 後 ${fmtHours(morning)}，每小時 ${plan.temp.weekday.hourly}`, amount, cash_paid: false,
           });
+          if (trace) trace[`MORNING:${day.date}${suffix}`] = { minutes: morning, hourly: plan.temp.weekday.hourly, unit };
         }
       }
     });

@@ -19,6 +19,7 @@ import { PhotosModule } from './modules/photos/photos.module';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module';
 import { VisitPackModule } from './modules/visit-pack/visit-pack.module';
 import { BillsModule } from './modules/bills/bills.module';
+import { ComplianceModule } from './modules/compliance/compliance.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { BillsModule } from './modules/bills/bills.module';
     SettingsCommandsModule,
     CalendarModule,
     BillsModule,
+    ComplianceModule,
     PhotosModule,
     PrivacyModule,
     WellbeingModule,

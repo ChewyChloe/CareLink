@@ -48,7 +48,7 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (leased.count !== 1) return { status: 'SKIPPED', reason: 'not claimable' };
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
-    const refs = (job.payload_refs || {}) as { billId?: string; event?: 'SENT' | 'CONFIRMED' | 'PAID' | 'PAID_CLAIMED'; actorUserId?: string; method?: string; sent?: string[] };
+    const refs = (job.payload_refs || {}) as { billId?: string; event?: 'SENT' | 'CONFIRMED' | 'PAID' | 'PAID_CLAIMED' | 'QUERY' | 'ANSWER'; actorUserId?: string; method?: string; queryId?: string; sent?: string[] };
     const bill = refs.billId ? await this.prisma.childBill.findUnique({ where: { id: refs.billId }, include: { child: { select: { display_alias: true } } } }) : null;
     if (!bill || !refs.event) return this.finish(jobId, 'DEAD', 'BILL_MISSING');
     // Sent again since, or no longer waiting: an older "please check" is not needed.
@@ -56,6 +56,11 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
     // Recorded as paid in between: no need to ask the caregiver to check.
     if (refs.event === 'PAID_CLAIMED' && bill.paid_at) return this.finish(jobId, 'SUCCEEDED', 'already paid');
     if (refs.event === 'PAID' && !bill.paid_at) return this.finish(jobId, 'SUCCEEDED', 'no longer paid');
+    const query = refs.queryId ? await this.prisma.billQuery.findUnique({ where: { id: refs.queryId } }) : null;
+    if ((refs.event === 'QUERY' || refs.event === 'ANSWER') && !query) return this.finish(jobId, 'DEAD', 'QUERY_MISSING');
+    // Answered or settled in between: nothing left to ask the caregiver.
+    if (refs.event === 'QUERY' && query!.status !== 'OPEN') return this.finish(jobId, 'SUCCEEDED', `now ${query!.status}`);
+    if (refs.event === 'ANSWER' && query!.status !== 'ANSWERED') return this.finish(jobId, 'SUCCEEDED', `now ${query!.status}`);
     if (!this.line) return this.finish(jobId, 'DEAD', 'LINE_SERVICE_UNAVAILABLE');
 
     const child = bill.child?.display_alias || '寶寶';
@@ -66,9 +71,12 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
       CONFIRMED: { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' },
       PAID_CLAIMED: { title: `家長說${child} ${month} 月的費用已付款`, big: how(refs.method), detail: ['確認收到後，在帳單上記「已收款」，家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長告知' },
       PAID: { title: `保母已收到${child} ${month} 月的費用`, big: how(bill.paid_method), detail: ['謝謝'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母記錄' },
+      // Which line, never how much: amounts stay in the app.
+      QUERY: { title: `家長對${child} ${month} 月帳單有一個疑問`, big: query?.line_label || '', detail: ['打開 CareLink 看家長問了什麼，回覆後家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長提出' },
+      ANSWER: { title: `保母回覆了${child} ${month} 月帳單的疑問`, big: query?.line_label || '', detail: ['打開 CareLink 看回覆。沒問題就可以確認帳單'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母回覆' },
     };
     const face = faces[refs.event];
-    const toParents = refs.event === 'SENT' || refs.event === 'PAID';
+    const toParents = refs.event === 'SENT' || refs.event === 'PAID' || refs.event === 'ANSWER';
     const liffId = liffIdFromEnv();
     const appUrl = liffId ? `https://liff.line.me/${liffId}/billing?child_id=${bill.child_id}&period=${bill.period}` : null;
     const targets = await noticeTargets(this.prisma, bill.child_id, {
@@ -78,7 +86,7 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
       now,
     });
     const sent = new Set(refs.sent || []);
-    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : refs.event === 'PAID_CLAIMED' ? '記收款' : '打開 CareLink' });
+    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : refs.event === 'PAID_CLAIMED' ? '記收款' : refs.event === 'QUERY' ? '看疑問' : refs.event === 'ANSWER' ? '看回覆' : '打開 CareLink' });
     const failed = await pushToTargets(this.line, targets, noticeAltText(face), flex, sent, `bill:${bill.id}:${refs.event}:${job.dedupe_key}`);
     const status = !failed ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
     await this.prisma.job.update({

@@ -21,6 +21,10 @@ export class PhotosController {
   @UseInterceptors(upload)
   addContract(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @UploadedFile() f: File) { return this.photos.addContract(u.id, childId, f); }
 
+  @Post('children/:childId/contract-photos/read')
+  @HttpCode(HttpStatus.OK)
+  readContract(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string) { return this.photos.readContract(u.id, childId); }
+
   @Delete('children/:childId/contract-photos/:photoId')
   removeContract(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('photoId') photoId: string) { return this.photos.removeContract(u.id, childId, photoId); }
 

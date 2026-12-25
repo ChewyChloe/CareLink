@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { json, mockFetch, renderPage } from './utils';
+import { BillingPage } from '../src/pages/BillingPage';
+import { RatePlanPage } from '../src/pages/RatePlanPage';
+import { PaperworkPage } from '../src/pages/PaperworkPage';
+import { estimateText } from '../src/features/billing/EstimateCard';
+// What the backend really answered for a seeded month (see backend caregiver-load.db.spec.ts).
+import monthCaregiver from './fixtures/load-month-caregiver.json';
+import monthMom from './fixtures/load-month-mom.json';
+import compliance from './fixtures/load-compliance.json';
+import draft from './fixtures/load-draft.json';
+import estimate from './fixtures/load-estimate.json';
+import planCaregiver from './fixtures/load-plan-caregiver.json';
+import subsidyCaregiver from './fixtures/load-subsidy-caregiver.json';
+
+const settleAll = async () => { for (let i = 0; i < 6; i++) await act(() => new Promise((r) => setTimeout(r, 0))); };
+const text = () => document.body.textContent || '';
+const caregiver = { id: 'c', grants: [{ childId: 'A', childAlias: '湯圓', role: 'CAREGIVER' }] };
+const mom = { id: 'm', grants: [{ childId: 'A', childAlias: '湯圓', role: 'GUARDIAN' }] };
+const body = (c: { init: RequestInit }) => JSON.parse(String(c.init.body));
+
+describe('帳單：疑問、補助、對帳', () => {
+  it('家長看到補助後家裡實際負擔，可以只問一筆', async () => {
+    const calls = mockFetch((url) => (url.includes('/contract-photos') ? json({ photos: [], can_edit: false, enabled: true }) : json(monthMom)));
+    renderPage(<BillingPage />, { path: '/billing?period=2026-11', user: mom });
+    await settleAll();
+    expect(text()).toMatch(/準公共托育補助/);
+    expect(text()).toMatch(/家裡實際負擔NT\$9,490/);
+    // The ceiling warning and the caregiver's own sums are not for parents.
+    expect(text()).not.toMatch(/收費上限/);
+    expect(text()).not.toMatch(/和我自己算的對一下/);
+    expect(text()).toMatch(/已問保母，等回覆/);
+    fireEvent.click(screen.getAllByRole('button', { name: '這筆有疑問' })[0]);
+    await settleAll();
+    fireEvent.change(screen.getByRole('textbox', { name: '想問什麼' }), { target: { value: '月費是不是調過？' } });
+    fireEvent.click(screen.getByRole('button', { name: '問保母' }));
+    await settleAll();
+    const ask = calls.find((c) => c.url.endsWith('/queries'))!;
+    expect(body(ask)).toEqual({ key: 'BASE', question: '月費是不是調過？' });
+  });
+
+  it('保母看到幾個疑問等回覆，回覆其中一個', async () => {
+    const calls = mockFetch((url) => (url.includes('/contract-photos') ? json({ photos: [], can_edit: true, enabled: true }) : json(monthCaregiver)));
+    renderPage(<BillingPage />, { path: '/billing?period=2026-11', user: caregiver });
+    await settleAll();
+    expect(text()).toMatch(/家長有 1 個疑問等你回覆/);
+    expect(text()).toMatch(/月費 19,000 超過你填的準公共收費上限/);
+    expect(screen.queryByRole('button', { name: '這筆有疑問' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '回覆' }));
+    await settleAll();
+    fireEvent.change(screen.getByRole('textbox', { name: '回覆' }), { target: { value: '那天是整天，契約寫超過 6 小時才算一天' } });
+    fireEvent.click(screen.getByRole('button', { name: '送出回覆' }));
+    await settleAll();
+    const put = calls.find((c) => /\/queries\/.+\/answer$/.test(c.url))!;
+    expect(put.init.method).toBe('PUT');
+    expect(body(put).answer).toMatch(/契約寫/);
+  });
+
+  it('保母填自己算的總額，看到差在哪一筆；可以分項填', async () => {
+    const calls = mockFetch((url) => (url.includes('/contract-photos') ? json({ photos: [], can_edit: true, enabled: true }) : json(monthCaregiver)));
+    renderPage(<BillingPage />, { path: '/billing?period=2026-11', user: caregiver });
+    await settleAll();
+    expect(text()).toMatch(/差 NT\$98/);
+    expect(text()).toMatch(/11\/10 延托」不滿一單位那段：實際 40 分鐘/);
+    fireEvent.click(screen.getByRole('button', { name: '分項填，找得更準' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '我算的延托' }), { target: { value: '392' } });
+    fireEvent.click(screen.getByRole('button', { name: '對一下' }));
+    await settleAll();
+    expect(body(calls.find((c) => c.url.endsWith('/hand-check'))!)).toEqual({ hand: { total: 22392, by_type: { OVERTIME: 392 } } });
+  });
+});
+
+describe('收費方式：契約帶入、試算', () => {
+  const handler = (url: string) => {
+    if (url.endsWith('/contract-photos/read')) return json(draft);
+    if (url.endsWith('/contract-photos')) return json({ photos: [{ id: '11111111-1111-1111-1111-111111111111', created_at: '2026-11-01T00:00:00Z' }], can_edit: true, enabled: true });
+    if (url.endsWith('/subsidy')) return json(subsidyCaregiver);
+    if (url.endsWith('/estimate')) return json(estimate);
+    if (url.endsWith('/rate-plan')) return json({ ...planCaregiver, plan: null, template: null });
+    return json({}, 404);
+  };
+
+  it('從契約照片帶入：表單換成讀到的數字，沒讀到的列出來，而且還沒儲存', async () => {
+    const calls = mockFetch(handler);
+    renderPage(<RatePlanPage />, { path: '/billing/plan?child_id=A', user: caregiver });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: '從照片帶入收費方式' }));
+    await settleAll();
+    expect(text()).toMatch(/讀了 3 張，帶入 19 項/);
+    expect(text()).toMatch(/假日臨托時薪、佳節禮金。請照紙本核對/);
+    expect(text()).toMatch(/寶寶事假不退費/);
+    expect(screen.getByRole('textbox', { name: '延托每小時' })).toHaveValue('196');
+    expect(calls.some((c) => c.init.method === 'PUT')).toBe(false);
+  });
+
+  it('試算用表單上還沒存的數字，結果可以變成一段文字傳給家長', async () => {
+    const calls = mockFetch(handler);
+    renderPage(<RatePlanPage />, { path: '/billing/plan?child_id=A', user: caregiver });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: '延托次增加' }));
+    fireEvent.click(screen.getByRole('button', { name: '算算看' }));
+    await settleAll();
+    const sent = body(calls.find((c) => c.url.endsWith('/estimate'))!);
+    expect(sent.scenario.overtime_times).toBe(1);
+    expect(sent.plan.monthly.amount).toBe(19000);
+    expect(text()).toMatch(/合計NT\$27,488/);
+    expect(text()).toMatch(/家裡實際負擔NT\$14,488/);
+    const shared = estimateText(estimate as any);
+    expect(shared).toMatch(/^2027 年 1 月托育費試算（新寶寶）/);
+    expect(shared).toMatch(/家裡實際負擔約 NT\$14,488/);
+    expect(shared).not.toMatch(/收費上限/);
+  });
+});
+
+describe('文件與期限', () => {
+  it('列出要送的文件和期限，按「已送」記下來', async () => {
+    const calls = mockFetch(() => json(compliance));
+    renderPage(<PaperworkPage />, { path: '/paperwork', user: caregiver });
+    await settleAll();
+    expect(text()).toMatch(/湯圓：開始收托，向居托中心報備/);
+    expect(text()).toMatch(/收托兒童異動通報單（新收托）/);
+    expect(text()).toMatch(/48 小時內要送/);
+    expect(text()).toMatch(/臺北市逾期記 2 分/);
+    expect(text()).toMatch(/現在可以申請換發/);
+    expect(text()).toMatch(/今年 12 小時，還差 6 小時/);
+    expect(text()).toMatch(/施行日期和各項點數還沒公告/);
+    fireEvent.click(screen.getAllByRole('button', { name: '已送' })[0]);
+    await settleAll();
+    const put = calls.find((c) => c.init.method === 'PUT')!;
+    expect(put.url).toMatch(/\/api\/compliance\/tasks\//);
+    expect(body(put)).toEqual({ state: 'DONE' });
+  });
+
+  it('填上次體檢的日期，送出 last_date 讓後端算兩年後', async () => {
+    const calls = mockFetch(() => json(compliance));
+    renderPage(<PaperworkPage />, { path: '/paperwork', user: caregiver });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: /健康檢查/ }));
+    await settleAll();
+    fireEvent.change(screen.getByLabelText(/不記得的話/), { target: { value: '2025-06-01' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    await settleAll();
+    const put = calls.find((c) => c.url.endsWith('/documents/HEALTH_CHECK'))!;
+    expect(body(put)).toEqual({ last_date: '2025-06-01' });
+  });
+
+  it('家長打開會看到這一頁是給保母的', async () => {
+    mockFetch(() => json({ message: '這一頁是給保母用的' }, 403));
+    renderPage(<PaperworkPage />, { path: '/paperwork', user: mom });
+    await settleAll();
+    expect(text()).toMatch(/這一頁是給保母用的/);
+  });
+});

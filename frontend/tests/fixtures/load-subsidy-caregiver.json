@@ -1,0 +1,32 @@
+{
+ "config": {
+  "quasi_public": true,
+  "category": "GENERAL",
+  "birth_order": 1,
+  "amount": null,
+  "fee_cap": 18000
+ },
+ "can_edit": true,
+ "table": {
+  "GENERAL": [
+   13000,
+   14000,
+   15000
+  ],
+  "MID_LOW": [
+   15000,
+   16000,
+   17000
+  ],
+  "LOW": [
+   17000,
+   18000,
+   19000
+  ]
+ },
+ "source": {
+  "rule": "衛福部「未滿二歲兒童托育公共化及準公共服務作業要點」",
+  "since": "113 年 1 月 1 日起的金額",
+  "checked": "2026-12-25"
+ }
+}

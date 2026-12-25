@@ -66,7 +66,42 @@ export interface MonthResponse {
   bonuses: Array<{ label: string; amount: number | null }>;
   changed_since_sent: boolean;
   preview: boolean;
+  queries?: BillQuery[];
+  /** The caregiver's own sums beside the bill; never sent to parents. */
+  hand_check?: HandCheckView | null;
+  subsidy?: SubsidyView | null;
 }
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}NT$${Math.abs(n).toLocaleString('en-US')}`;
 export const WEEKDAY_LABEL = ['一', '二', '三', '四', '五', '六', '日'];
+
+// ---- questions about a line, the caregiver's own sums, 準公共補助, 試算 ----
+export interface BillQuery {
+  id: string; line_key: string; line_label: string; line_amount: number | null;
+  question: string; asked_at: string; answer: string | null; answered_at: string | null;
+  status: 'OPEN' | 'ANSWERED' | 'CLOSED'; can_answer: boolean; can_close: boolean; mine: boolean;
+}
+export type CheckGroup = 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'OTHER';
+export interface HandCheckView {
+  system_total: number; hand_total: number; diff: number; match: boolean;
+  groups: Array<{ group: CheckGroup; label: string; system: number; hand: number | null; diff: number | null; lines: Array<{ key: string; label: string; detail: string; amount: number | null }> }>;
+  hints: Array<{ text: string; line_key?: string }>;
+  by_type: Partial<Record<CheckGroup, number>>;
+  at: string | null;
+}
+export interface SubsidyView { monthly: number; amount: number; family_bears: number; notes: string[]; warnings: string[] }
+export type SubsidyCategory = 'GENERAL' | 'MID_LOW' | 'LOW';
+export interface SubsidyConfig { quasi_public: boolean; category: SubsidyCategory; birth_order: number; amount: number | null; fee_cap: number | null }
+export interface SubsidyResponse {
+  config: SubsidyConfig; can_edit: boolean;
+  table: Record<SubsidyCategory, [number, number, number]>;
+  source: { rule: string; since: string; checked: string };
+}
+export interface Scenario {
+  overtime_times: number; overtime_minutes: number;
+  temp_weekday_times: number; temp_weekday_hours: number;
+  temp_holiday_times: number; temp_holiday_hours: number;
+  night_weekday: number; night_holiday: number;
+}
+export interface EstimateResponse { period: string; bill: MonthBill; regular_days: number; holidays: number; left_out: string[]; subsidy: SubsidyView | null }
+export interface PlanDraft { template: Template; plan: RatePlan; read: string[]; unread: string[]; notes: string[]; pages: number }
