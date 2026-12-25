@@ -25,6 +25,7 @@ import { MedicationPage } from './pages/MedicationPage';
 import { VisitPackPage } from './pages/VisitPackPage';
 import { LedgerPage } from './pages/LedgerPage';
 import { HandoffPage } from './pages/HandoffPage';
+import { PaperworkPage } from './pages/PaperworkPage';
 import { LegalPage } from './pages/LegalPage';
 import { MyDataPage } from './pages/MyDataPage';
 import { AgreementScreen } from './features/privacy/AgreementScreen';
@@ -102,6 +103,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/visit-pack" element={<VisitPackPage />} />
           <Route path="/ledger" element={<LedgerPage />} />
           <Route path="/handoff" element={<HandoffPage />} />
+          <Route path="/paperwork" element={<PaperworkPage />} />
           <Route path="/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/terms" element={<LegalPage kind="terms" />} />
           <Route path="/my-data" element={<MyDataPage />} />

@@ -11,6 +11,8 @@ import { TranscriptionWorker } from './transcription.worker';
 import { EventNoticeWorker } from './event-notice.worker';
 import { CareReminderWorker } from './care-reminder.worker';
 import { WellbeingWorker } from './wellbeing.worker';
+import { ComplianceWorker } from './compliance.worker';
+import { ComplianceModule } from '../compliance/compliance.module';
 import { WellbeingModule } from '../wellbeing/wellbeing.module';
 import { AiModule } from '../ai/ai.module';
 import { LineModule } from '../line/line.module';
@@ -21,8 +23,8 @@ import { PickupModule } from '../pickup/pickup.module';
 import { SettingsCommandsModule } from '../settings-commands/settings-commands.module';
 
 @Module({
-  imports: [AiModule, WellbeingModule, CareModule, CalendarModule, PickupModule, ArrangementsModule, SettingsCommandsModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
-  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker],
-  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker],
+  imports: [AiModule, WellbeingModule, ComplianceModule, CareModule, CalendarModule, PickupModule, ArrangementsModule, SettingsCommandsModule, forwardRef(() => LineModule), forwardRef(() => HandoffModule)],
+  providers: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker, ComplianceWorker],
+  exports: [ExtractionWorker, SupplyReminderWorker, ArrangementNoticeWorker, DailySummaryWorker, RichMenuLinkWorker, TranscriptionWorker, EventNoticeWorker, CareReminderWorker, BillNoticeWorker, MessagePurgeWorker, WellbeingWorker, ComplianceWorker],
 })
 export class JobsModule {}

@@ -1,0 +1,99 @@
+{
+ "period": "2027-01",
+ "bill": {
+  "period": "2027-01",
+  "plan_name": "新寶寶",
+  "lines": [
+   {
+    "key": "BASE",
+    "type": "BASE",
+    "label": "日托月費",
+    "date": null,
+    "detail": "08:00 到 18:00",
+    "amount": 19000,
+    "cash_paid": false
+   },
+   {
+    "key": "OVERTIME:2027-01-01",
+    "type": "OVERTIME",
+    "label": "延托",
+    "date": "2027-01-01",
+    "detail": "1/1 晚接 40 分，算 2 個 30 分鐘，每小時 196",
+    "amount": 196,
+    "cash_paid": false
+   },
+   {
+    "key": "TEMP:2027-01-02",
+    "type": "TEMP",
+    "label": "假日臨托",
+    "date": "2027-01-02",
+    "detail": "1/2，8 小時，超過 6 小時算一天 2000",
+    "amount": 2000,
+    "cash_paid": false
+   },
+   {
+    "key": "OVERTIME:2027-01-04",
+    "type": "OVERTIME",
+    "label": "延托",
+    "date": "2027-01-04",
+    "detail": "1/4 晚接 40 分，算 2 個 30 分鐘，每小時 196",
+    "amount": 196,
+    "cash_paid": false
+   },
+   {
+    "key": "OVERTIME:2027-01-05",
+    "type": "OVERTIME",
+    "label": "延托",
+    "date": "2027-01-05",
+    "detail": "1/5 晚接 40 分，算 2 個 30 分鐘，每小時 196",
+    "amount": 196,
+    "cash_paid": false
+   },
+   {
+    "key": "NIGHT:2027-01-29-2",
+    "type": "NIGHT",
+    "label": "平日夜托",
+    "date": "2027-01-29",
+    "detail": "1/29 19:00 到隔天 07:00",
+    "amount": 1500,
+    "cash_paid": false
+   },
+   {
+    "key": "MEAL:WORKDAY",
+    "type": "MEAL",
+    "label": "副食費",
+    "date": null,
+    "detail": "平日 21 天，每天 200",
+    "amount": 4200,
+    "cash_paid": false
+   },
+   {
+    "key": "MEAL:HOLIDAY",
+    "type": "MEAL",
+    "label": "伙食費",
+    "date": null,
+    "detail": "假日 1 天，每天 200",
+    "amount": 200,
+    "cash_paid": false
+   }
+  ],
+  "subtotal": 27488,
+  "cash_paid_total": 0,
+  "amount_due": 27488,
+  "missing": []
+ },
+ "regular_days": 21,
+ "holidays": 10,
+ "left_out": [],
+ "subsidy": {
+  "monthly": 13000,
+  "amount": 13000,
+  "family_bears": 14488,
+  "notes": [
+   "頭尾兩個月不滿整月時，送托超過半個月算整月，其餘算半個月"
+  ],
+  "warnings": [
+   "月費 19,000 超過你填的準公共收費上限 18,000。超收可能被終止準公共契約"
+  ]
+ }
+}

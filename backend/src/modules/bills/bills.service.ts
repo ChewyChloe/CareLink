@@ -1,9 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CalendarService } from '../calendar/calendar.service';
 import { RATE_PLAN_TEMPLATES, RatePlan, validateRatePlan } from '../billing/rate-plan';
-import { calculateMonth, MonthBill } from '../billing/month-engine';
+import { calculateMonth, MonthBill, Trace } from '../billing/month-engine';
+import { HandCheck, reconcile, validateHandCheck } from '../billing/reconcile';
+import { DEFAULT_SUBSIDY, SUBSIDY_SOURCE, SUBSIDY_TABLE, SubsidyConfig, subsidyView, validateSubsidy } from '../billing/subsidy';
+import { estimateDays, Scenario, validateScenario } from '../billing/estimate';
 import { AbsenceRow, buildDays, monthDates, pairStays, Point, shiftDate, sickStreakBefore } from './bill-input';
 
 export const BILL_NOTICE_KIND = 'BILL_NOTICE';
@@ -79,6 +83,15 @@ export class BillsService {
       // A changed price asks the parent to check against the paper again.
       update: { template, plan: plan as any, updated_by: userId, ...(same ? {} : { parent_checked_at: null, parent_checked_by: null }) },
     });
+    // Changed hours or monthly fee on a plan already in use: the 居托中心 has to be told within 7 days.
+    const old = before?.plan as unknown as RatePlan | undefined;
+    if (old && canonical(old.monthly) !== canonical(plan.monthly)) {
+      const at = new Date();
+      await this.prisma.complianceTask.createMany({
+        data: [{ user_id: userId, child_id: childId, kind: 'CHANGE', ref: `${childId}:${at.toISOString().slice(0, 10)}`, happened_at: at, due_at: new Date(at.getTime() + 7 * 864e5) }],
+        skipDuplicates: true,
+      });
+    }
     return this.getPlan(userId, childId);
   }
 
@@ -149,14 +162,16 @@ export class BillsService {
     // A 臨托 that was absence-marked by mistake: say so rather than drop either.
     for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 記了請假，也有到達紀錄，請確認`);
 
+    const trace: Trace = {};
     const bill = calculateMonth({
       period, plan, days,
       sick_streak_before: sickStreakBefore(plan, first, holidays, absences),
       extras,
       cash_paid_keys: cashKeys,
-    });
+    }, trace);
     return {
       bill,
+      trace,
       warnings,
       absences: absenceRows.filter((a) => a.date.toISOString().slice(0, 7) === period).map((a) => ({ date: a.date.toISOString().slice(0, 10), kind: a.kind, receipt: a.receipt, note: a.note })),
       holidays: dates.filter((d) => holidays.has(d)),
@@ -210,7 +225,7 @@ export class BillsService {
       lock_version: row?.lock_version || 0,
       plan: planRow ? { name: (planRow.plan as any).name as string, parent_checked_at: planRow.parent_checked_at } : null,
     };
-    if (!planRow) return { ...base, bill: null, warnings: [], absences: [], holidays: [], days: [], bonuses: [], changed_since_sent: false, preview: false };
+    if (!planRow) return { ...base, bill: null, warnings: [], absences: [], holidays: [], days: [], bonuses: [], changed_since_sent: false, preview: false, queries: [], hand_check: null, subsidy: null };
 
     const plan = planRow.plan as unknown as RatePlan;
     const extras = ((row?.extras as unknown) as Extra[]) || [];
@@ -218,9 +233,16 @@ export class BillsService {
     const sent = row?.sent_bill as unknown as MonthBill | null;
     // Parents see what was sent; until then, a preview that may still change.
     const showSent = side === 'PARENT' && sent;
+    const shown = showSent ? sent : live.bill;
+    const hand = row?.hand_check as unknown as (HandCheck & { at?: string }) | null;
+    const subsidy = subsidyView(await this.subsidyOf(childId), plan, shown);
     return {
       ...base,
-      bill: showSent ? sent : live.bill,
+      queries: await this.queries(childId, period, userId, side),
+      // The caregiver's own sums against the records as they are now; hers alone to see.
+      hand_check: side === 'CAREGIVER' && hand ? { ...reconcile(live.bill, hand, live.trace), by_type: hand.by_type || {}, at: hand.at || null } : null,
+      subsidy: subsidy ? { ...subsidy, warnings: side === 'CAREGIVER' ? subsidy.warnings : [] } : null,
+      bill: shown,
       warnings: side === 'CAREGIVER' ? live.warnings : [],
       absences: live.absences,
       holidays: live.holidays,
@@ -293,6 +315,8 @@ export class BillsService {
     await this.prisma.$transaction(async (tx) => {
       const res = await tx.childBill.updateMany({ where: { id: row.id, status: 'SENT', sent_hash: row.sent_hash }, data: { status: 'CONFIRMED', confirmed_by: userId, confirmed_at: new Date(), lock_version: { increment: 1 } } });
       if (res.count !== 1) throw new ConflictException('保母剛更新了帳單，請重新整理再確認');
+      // Confirming the bill settles what was asked about it.
+      await tx.billQuery.updateMany({ where: { child_id: childId, period, status: { not: 'CLOSED' } }, data: { status: 'CLOSED', closed_by: userId, closed_at: new Date() } });
       await tx.job.createMany({
         data: [{ kind: BILL_NOTICE_KIND, dedupe_key: `bill:${row.id}:confirmed:${(row.sent_hash || '').slice(0, 16)}`, payload_refs: { billId: row.id, event: 'CONFIRMED', actorUserId: userId }, status: 'READY', attempts: 0, next_run_at: new Date() }],
         skipDuplicates: true,
@@ -343,4 +367,131 @@ export class BillsService {
   }
 
   templates(): Record<Template, RatePlan> { return RATE_PLAN_TEMPLATES; }
+
+  // ---------------------------------------------------------------- questions about a line
+
+  private async queries(childId: string, period: string, userId: string, side: Side) {
+    const rows = await this.prisma.billQuery.findMany({ where: { child_id: childId, period }, orderBy: { asked_at: 'asc' } });
+    return rows.map((q) => ({
+      id: q.id, line_key: q.line_key, line_label: q.line_label, line_amount: q.line_amount,
+      question: q.question, asked_at: q.asked_at, answer: q.answer, answered_at: q.answered_at, status: q.status as 'OPEN' | 'ANSWERED' | 'CLOSED',
+      can_answer: side === 'CAREGIVER' && q.status !== 'CLOSED',
+      can_close: side === 'PARENT' && q.status !== 'CLOSED',
+      mine: q.asked_by === userId,
+    }));
+  }
+
+  private queryJob(tx: any, billId: string, queryId: string, event: 'QUERY' | 'ANSWER', actorUserId: string, stamp: number) {
+    return tx.job.createMany({
+      data: [{ kind: BILL_NOTICE_KIND, dedupe_key: `bill:${billId}:${event.toLowerCase()}:${queryId}:${stamp}`, payload_refs: { billId, event, actorUserId, queryId }, status: 'READY', attempts: 0, next_run_at: new Date() }],
+      skipDuplicates: true,
+    });
+  }
+
+  /** A parent asks about one line of the bill that was sent. The caregiver is told. */
+  async askQuery(userId: string, childId: string, period: string, lineKey: string, question: string) {
+    const { side } = await this.sideOf(userId, childId);
+    if (side !== 'PARENT') throw new ForbiddenException('由家長提出疑問');
+    const text = (question || '').trim();
+    if (!text || text.length > 200) throw new BadRequestException('請寫下疑問，最多 200 字');
+    const row = await this.prisma.childBill.findUnique({ where: { child_id_period: { child_id: childId, period } } });
+    if (!row || row.status === 'DRAFT') throw new ConflictException('保母還沒送出這個月的帳單');
+    if (row.status === 'CONFIRMED') throw new ConflictException('這個月的帳單已經確認了，有問題請直接跟保母說');
+    const line = (row.sent_bill as unknown as MonthBill).lines.find((l) => l.key === lineKey);
+    if (!line) throw new NotFoundException('帳單上沒有這一筆');
+    if (await this.prisma.billQuery.count({ where: { child_id: childId, period, line_key: lineKey, status: 'OPEN' } })) throw new ConflictException('這一筆已經問過了，等保母回覆');
+    await this.prisma.$transaction(async (tx) => {
+      const q = await tx.billQuery.create({ data: { child_id: childId, period, line_key: lineKey, line_label: line.label, line_amount: line.amount, question: text, asked_by: userId } });
+      await this.queryJob(tx, row.id, q.id, 'QUERY', userId, q.asked_at.getTime());
+    });
+    return this.month(userId, childId, period);
+  }
+
+  /** The caregiver answers; changing the records and sending the bill again is done as usual. */
+  async answerQuery(userId: string, childId: string, period: string, queryId: string, answer: string) {
+    await this.caregiverOnly(userId, childId);
+    const text = (answer || '').trim();
+    if (!text || text.length > 200) throw new BadRequestException('請寫下回覆，最多 200 字');
+    const q = await this.prisma.billQuery.findFirst({ where: { id: queryId, child_id: childId, period } });
+    if (!q) throw new NotFoundException('找不到這個疑問');
+    if (q.status === 'CLOSED') throw new ConflictException('這個疑問已經結束了');
+    const row = await this.row(childId, period);
+    const at = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.billQuery.update({ where: { id: q.id }, data: { answer: text, answered_by: userId, answered_at: at, status: 'ANSWERED' } });
+      await this.queryJob(tx, row.id, q.id, 'ANSWER', userId, at.getTime());
+    });
+    return this.month(userId, childId, period);
+  }
+
+  /** The parent says the question is settled. */
+  async closeQuery(userId: string, childId: string, period: string, queryId: string) {
+    const { side } = await this.sideOf(userId, childId);
+    if (side !== 'PARENT') throw new ForbiddenException('由家長結束疑問');
+    const res = await this.prisma.billQuery.updateMany({ where: { id: queryId, child_id: childId, period, status: { not: 'CLOSED' } }, data: { status: 'CLOSED', closed_by: userId, closed_at: new Date() } });
+    if (!res.count) throw new NotFoundException('找不到這個疑問');
+    return this.month(userId, childId, period);
+  }
+
+  // ---------------------------------------------------------------- the caregiver's own sums
+
+  async setHandCheck(userId: string, childId: string, period: string, hand: HandCheck | null) {
+    await this.caregiverOnly(userId, childId);
+    if (hand !== null) {
+      const problems = validateHandCheck(hand);
+      if (problems.length) throw new BadRequestException(problems.join('、'));
+    }
+    const row = await this.row(childId, period);
+    const clean = hand && { total: hand.total, by_type: hand.by_type || {}, at: new Date().toISOString() };
+    await this.prisma.childBill.update({ where: { id: row.id }, data: { hand_check: clean === null ? Prisma.DbNull : (clean as any) } });
+    return this.month(userId, childId, period);
+  }
+
+  // ---------------------------------------------------------------- 準公共補助
+
+  private async subsidyOf(childId: string): Promise<SubsidyConfig> {
+    const r = await this.prisma.childSubsidy.findUnique({ where: { child_id: childId } });
+    return r ? { quasi_public: r.quasi_public, category: r.category as SubsidyConfig['category'], birth_order: r.birth_order, amount: r.amount, fee_cap: r.fee_cap } : DEFAULT_SUBSIDY;
+  }
+
+  async getSubsidy(userId: string, childId: string) {
+    const { side } = await this.sideOf(userId, childId);
+    const config = await this.subsidyOf(childId);
+    return { config: side === 'CAREGIVER' ? config : { ...config, fee_cap: null }, can_edit: side === 'CAREGIVER', table: SUBSIDY_TABLE, source: SUBSIDY_SOURCE };
+  }
+
+  async setSubsidy(userId: string, childId: string, config: SubsidyConfig) {
+    await this.caregiverOnly(userId, childId);
+    const problems = validateSubsidy(config);
+    if (problems.length) throw new BadRequestException(problems.join('、'));
+    const data = { quasi_public: config.quasi_public, category: config.category, birth_order: config.birth_order, amount: config.amount, fee_cap: config.fee_cap, updated_by: userId };
+    await this.prisma.childSubsidy.upsert({ where: { child_id: childId }, create: { child_id: childId, ...data }, update: data });
+    return this.getSubsidy(userId, childId);
+  }
+
+  // ---------------------------------------------------------------- 試算
+
+  /**
+   * A likely month before there are any records: the plan (the caregiver may try one she has not
+   * saved), a few counts, and that month's real calendar.
+   */
+  async estimate(userId: string, childId: string, input: { plan?: RatePlan; scenario: Scenario; period?: string }) {
+    const { side } = await this.sideOf(userId, childId);
+    const saved = await this.prisma.childRatePlan.findUnique({ where: { child_id: childId } });
+    const plan = side === 'CAREGIVER' && input.plan ? input.plan : (saved?.plan as unknown as RatePlan | undefined);
+    if (!plan) throw new ConflictException('保母還沒填收費方式');
+    const problems = [...validateRatePlan(plan), ...validateScenario(input.scenario)];
+    if (problems.length) throw new BadRequestException(problems.join('、'));
+    const next = new Date(Date.now() + 8 * 3600_000);
+    next.setUTCMonth(next.getUTCMonth() + 1, 1);
+    const period = input.period || next.toISOString().slice(0, 7);
+    if (!PERIOD.test(period)) throw new BadRequestException('月份格式要是 YYYY-MM');
+    const dates = monthDates(period);
+    const calendar = await this.calendar.days(await this.calendar.caregiverOf(childId), dates[0], dates[dates.length - 1]);
+    const holidays = new Set(calendar.filter((d) => d.holiday).map((d) => d.date));
+    const e = estimateDays(plan, dates, holidays, input.scenario);
+    const bill = calculateMonth({ period, plan, days: e.days });
+    const subsidy = subsidyView(await this.subsidyOf(childId), plan, bill);
+    return { period, bill, regular_days: e.regular_days, holidays: holidays.size, left_out: e.left_out, subsidy: subsidy ? { ...subsidy, warnings: side === 'CAREGIVER' ? subsidy.warnings : [] } : null };
+  }
 }

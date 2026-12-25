@@ -8,6 +8,7 @@ interface Item { to: string; label: string; hint: string; icon: CareIconName; on
 export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string; onAddChild?: () => void; onEditChild?: () => void }> = ({ showInvitations, childQuery = '', onAddChild, onEditChild }) => {
   const navigate = useNavigate();
   const items: Item[] = [
+    ...(showInvitations ? [{ to: '/paperwork', label: '文件與期限', hint: '要送居托中心的文件、換證和體檢日期', icon: 'journal' as CareIconName }] : []),
     { to: `/arrangements${childQuery}`, label: '臨托・延托・夜托', hint: '先跟對方說好，對方在 LINE 上就能回覆', icon: 'calendar' },
     { to: `/medication${childQuery}`, label: '餵藥單', hint: '家長寫劑量和時間，餵完按一下回報', icon: 'medicine' },
     { to: `/foods${childQuery}`, label: '副食品試吃', hint: '吃過什麼、哪些要留意', icon: 'baby-food' },
@@ -18,7 +19,7 @@ export const MoreLinks: React.FC<{ showInvitations: boolean; childQuery?: string
     ...(showInvitations ? [{ to: '/line-group', label: 'LINE 群組', hint: '提醒發到家長和保母的群組', icon: 'message' as CareIconName }] : []),
     { to: `/notices${childQuery}`, label: '通知項目', hint: '哪些紀錄要馬上用 LINE 通知', icon: 'message' },
     ...(showInvitations ? [{ to: '/holidays', label: '假日與縣市', hint: '國定假日、颱風假、你自己的休假', icon: 'calendar' as CareIconName }] : []),
-    { to: '/billing/plan', label: '收費方式與契約', hint: '紙本契約的照片與收費項目', icon: 'download' },
+    { to: '/billing/plan', label: '收費方式與契約', hint: '契約照片、收費項目、補助與試算', icon: 'download' },
     ...(showInvitations ? [{ to: '/visit-pack', label: '訪視資料', hint: '居托中心來看時，一份 PDF 印好', icon: 'journal' as CareIconName }] : []),
     { to: `/ledger${childQuery}`, label: '紀錄驗證', hint: '核對紀錄有沒有被改過', icon: 'confirm' },
     ...(onEditChild ? [{ to: '#edit-child', label: '寶寶資料', hint: '改名字、生日', icon: 'profile' as CareIconName, onClick: onEditChild }] : []),

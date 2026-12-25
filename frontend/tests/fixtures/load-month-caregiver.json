@@ -1,0 +1,543 @@
+{
+ "period": "2026-11",
+ "child": {
+  "id": "00000000-0000-4000-8000-000000000000",
+  "name": "湯圓"
+ },
+ "side": "CAREGIVER",
+ "status": "SENT",
+ "sent_at": "2026-12-25T13:46:30.873Z",
+ "confirmed_at": null,
+ "paid_at": null,
+ "paid_method": null,
+ "paid_claimed_at": null,
+ "paid_claimed_method": null,
+ "lock_version": 2,
+ "plan": {
+  "name": "新寶寶",
+  "parent_checked_at": null
+ },
+ "queries": [
+  {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "line_key": "OVERTIME:2026-11-10",
+   "line_label": "延托",
+   "line_amount": 196,
+   "question": "那天我記得 18:20 就到了，怎麼算一小時？",
+   "asked_at": "2026-12-25T13:46:30.907Z",
+   "answer": "離開紀錄是 18:40，超過 18:00 的 40 分鐘照契約進位成一小時",
+   "answered_at": "2026-12-25T13:46:30.942Z",
+   "status": "ANSWERED",
+   "can_answer": true,
+   "can_close": false,
+   "mine": false
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "line_key": "TEMP:2026-11-14",
+   "line_label": "假日臨托",
+   "line_amount": 800,
+   "question": "這天不是說好算半天嗎？",
+   "asked_at": "2026-12-25T13:46:30.968Z",
+   "answer": null,
+   "answered_at": null,
+   "status": "OPEN",
+   "can_answer": true,
+   "can_close": false,
+   "mine": false
+  }
+ ],
+ "hand_check": {
+  "system_total": 22490,
+  "hand_total": 22392,
+  "diff": -98,
+  "match": false,
+  "groups": [
+   {
+    "group": "BASE",
+    "label": "日托月費",
+    "system": 19000,
+    "hand": null,
+    "diff": null,
+    "lines": [
+     {
+      "key": "BASE",
+      "label": "日托月費",
+      "detail": "08:00 到 18:00",
+      "amount": 19000
+     }
+    ]
+   },
+   {
+    "group": "OVERTIME",
+    "label": "延托",
+    "system": 490,
+    "hand": null,
+    "diff": null,
+    "lines": [
+     {
+      "key": "OVERTIME:2026-11-05",
+      "label": "延托",
+      "detail": "11/5 晚接 1 小時 10 分，算 3 個 30 分鐘，每小時 196",
+      "amount": 294
+     },
+     {
+      "key": "OVERTIME:2026-11-10",
+      "label": "延托",
+      "detail": "11/10 晚接 40 分，算 2 個 30 分鐘，每小時 196",
+      "amount": 196
+     }
+    ]
+   },
+   {
+    "group": "TEMP",
+    "label": "臨托",
+    "system": 800,
+    "hand": null,
+    "diff": null,
+    "lines": [
+     {
+      "key": "TEMP:2026-11-14",
+      "label": "假日臨托",
+      "detail": "11/14，4 小時，每小時 200",
+      "amount": 800
+     }
+    ]
+   },
+   {
+    "group": "MEAL",
+    "label": "副食費",
+    "system": 2200,
+    "hand": null,
+    "diff": null,
+    "lines": [
+     {
+      "key": "MEAL:WORKDAY",
+      "label": "副食費",
+      "detail": "平日 10 天，每天 200",
+      "amount": 2000
+     },
+     {
+      "key": "MEAL:HOLIDAY",
+      "label": "伙食費",
+      "detail": "假日 1 天，每天 200",
+      "amount": 200
+     }
+    ]
+   }
+  ],
+  "hints": [
+   {
+    "line_key": "OVERTIME:2026-11-05",
+    "text": "差 98 元，剛好是「11/5 延托」不滿一單位那段：實際 70 分鐘，契約不滿 30 分鐘也算一單位，所以算 90 分鐘"
+   },
+   {
+    "line_key": "OVERTIME:2026-11-10",
+    "text": "差 98 元，剛好是「11/10 延托」不滿一單位那段：實際 40 分鐘，契約不滿 30 分鐘也算一單位，所以算 60 分鐘"
+   }
+  ],
+  "by_type": {},
+  "at": "2026-12-25T13:46:31.004Z"
+ },
+ "subsidy": {
+  "monthly": 13000,
+  "amount": 13000,
+  "family_bears": 9490,
+  "notes": [
+   "頭尾兩個月不滿整月時，送托超過半個月算整月，其餘算半個月"
+  ],
+  "warnings": [
+   "月費 19,000 超過你填的準公共收費上限 18,000。超收可能被終止準公共契約"
+  ]
+ },
+ "bill": {
+  "period": "2026-11",
+  "plan_name": "新寶寶",
+  "lines": [
+   {
+    "key": "BASE",
+    "type": "BASE",
+    "label": "日托月費",
+    "date": null,
+    "detail": "08:00 到 18:00",
+    "amount": 19000,
+    "cash_paid": false
+   },
+   {
+    "key": "OVERTIME:2026-11-05",
+    "type": "OVERTIME",
+    "label": "延托",
+    "date": "2026-11-05",
+    "detail": "11/5 晚接 1 小時 10 分，算 3 個 30 分鐘，每小時 196",
+    "amount": 294,
+    "cash_paid": false
+   },
+   {
+    "key": "OVERTIME:2026-11-10",
+    "type": "OVERTIME",
+    "label": "延托",
+    "date": "2026-11-10",
+    "detail": "11/10 晚接 40 分，算 2 個 30 分鐘，每小時 196",
+    "amount": 196,
+    "cash_paid": false
+   },
+   {
+    "key": "TEMP:2026-11-14",
+    "type": "TEMP",
+    "label": "假日臨托",
+    "date": "2026-11-14",
+    "detail": "11/14，4 小時，每小時 200",
+    "amount": 800,
+    "cash_paid": false
+   },
+   {
+    "key": "MEAL:WORKDAY",
+    "type": "MEAL",
+    "label": "副食費",
+    "date": null,
+    "detail": "平日 10 天，每天 200",
+    "amount": 2000,
+    "cash_paid": false
+   },
+   {
+    "key": "MEAL:HOLIDAY",
+    "type": "MEAL",
+    "label": "伙食費",
+    "date": null,
+    "detail": "假日 1 天，每天 200",
+    "amount": 200,
+    "cash_paid": false
+   }
+  ],
+  "subtotal": 22490,
+  "cash_paid_total": 0,
+  "amount_due": 22490,
+  "missing": []
+ },
+ "warnings": [],
+ "absences": [],
+ "holidays": [
+  "2026-11-01",
+  "2026-11-07",
+  "2026-11-08",
+  "2026-11-14",
+  "2026-11-15",
+  "2026-11-21",
+  "2026-11-22",
+  "2026-11-28",
+  "2026-11-29"
+ ],
+ "days": [
+  {
+   "date": "2026-11-01",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-02",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-03",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-04",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-05",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1150
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-06",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-07",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-08",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-09",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-10",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1120
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-11",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-12",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-13",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 480,
+     "end": 1070
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-14",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [
+    {
+     "start": 540,
+     "end": 780
+    }
+   ],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-15",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-16",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-17",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-18",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-19",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-20",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-21",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-22",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-23",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-24",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-25",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-26",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-27",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-28",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-29",
+   "holiday": true,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  },
+  {
+   "date": "2026-11-30",
+   "holiday": false,
+   "holiday_name": null,
+   "stays": [],
+   "absence": null,
+   "arrangements": []
+  }
+ ],
+ "bonuses": [
+  {
+   "label": "春節禮金",
+   "amount": null
+  },
+  {
+   "label": "端午禮金",
+   "amount": null
+  },
+  {
+   "label": "中秋禮金",
+   "amount": null
+  }
+ ],
+ "changed_since_sent": false,
+ "preview": false
+}

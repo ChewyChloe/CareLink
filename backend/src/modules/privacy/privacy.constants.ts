@@ -2,7 +2,7 @@
  * The date of the privacy notice and terms now in force. Raise it when either text changes in a way
  * people must agree to again: everyone is then asked once more at their next visit.
  */
-export const NOTICE_VERSION = '2026-12-24';
+export const NOTICE_VERSION = '2026-12-25';
 
 /** Agreed to the terms and the privacy notice when starting to use CareLink. */
 export const CONSENT_PURPOSE_TERMS = 'TERMS_AND_PRIVACY';

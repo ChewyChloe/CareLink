@@ -1,0 +1,197 @@
+{
+ "plan": {
+  "name": "新寶寶",
+  "temp": {
+   "holiday": {
+    "hourly": 200,
+    "day_rate": 2000,
+    "day_hours": 10,
+    "day_threshold_hours": 6
+   },
+   "weekday": {
+    "hourly": 196,
+    "day_rate": 1300,
+    "day_hours": 10,
+    "day_threshold_hours": 6
+   }
+  },
+  "meals": {
+   "mode": "PER_DAY",
+   "holiday": 200,
+   "weekday": 200
+  },
+  "night": {
+   "end": "07:00",
+   "start": "19:00",
+   "holiday_rate": 1300,
+   "weekday_rate": 1500,
+   "morning_extra_until": "08:00"
+  },
+  "monthly": {
+   "end": "18:00",
+   "start": "08:00",
+   "amount": 19000,
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "version": 1,
+  "sick_leave": {
+   "daily_fee": 900,
+   "refund_ratio": 0.5,
+   "refund_from_day": 4
+  },
+  "unit_minutes": 30,
+  "overtime_hourly": 196,
+  "festival_bonuses": [
+   {
+    "label": "春節禮金",
+    "amount": null
+   },
+   {
+    "label": "端午禮金",
+    "amount": null
+   },
+   {
+    "label": "中秋禮金",
+    "amount": null
+   }
+  ]
+ },
+ "template": "NEW_BABY",
+ "parent_checked_at": null,
+ "updated_at": "2026-12-25T13:46:30.833Z",
+ "can_edit": true,
+ "can_check": false,
+ "templates": {
+  "NEW_BABY": {
+   "version": 1,
+   "name": "新寶寶",
+   "monthly": {
+    "amount": 19000,
+    "start": "08:00",
+    "end": "18:00",
+    "weekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "unit_minutes": 30,
+   "overtime_hourly": 196,
+   "temp": {
+    "weekday": {
+     "hourly": 196,
+     "day_rate": 1300,
+     "day_hours": 10,
+     "day_threshold_hours": 6
+    },
+    "holiday": {
+     "hourly": 200,
+     "day_rate": 2000,
+     "day_hours": 10,
+     "day_threshold_hours": 6
+    }
+   },
+   "night": {
+    "start": "19:00",
+    "end": "07:00",
+    "weekday_rate": 1500,
+    "holiday_rate": 1300,
+    "morning_extra_until": "08:00"
+   },
+   "meals": {
+    "mode": "PER_DAY",
+    "weekday": 200,
+    "holiday": 200
+   },
+   "sick_leave": {
+    "refund_from_day": 4,
+    "refund_ratio": 0.5,
+    "daily_fee": null
+   },
+   "festival_bonuses": [
+    {
+     "label": "春節禮金",
+     "amount": null
+    },
+    {
+     "label": "端午禮金",
+     "amount": null
+    },
+    {
+     "label": "中秋禮金",
+     "amount": null
+    }
+   ]
+  },
+  "OLD_BABY": {
+   "version": 1,
+   "name": "舊寶寶",
+   "monthly": {
+    "amount": null,
+    "start": "08:00",
+    "end": "18:00",
+    "weekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "unit_minutes": 30,
+   "overtime_hourly": 130,
+   "temp": {
+    "weekday": {
+     "hourly": 130,
+     "day_rate": null,
+     "day_hours": 10,
+     "day_threshold_hours": 6
+    },
+    "holiday": {
+     "hourly": 200,
+     "day_rate": null,
+     "day_hours": 10,
+     "day_threshold_hours": 6
+    }
+   },
+   "night": {
+    "start": "21:00",
+    "end": "07:00",
+    "weekday_rate": 800,
+    "holiday_rate": 2000,
+    "morning_extra_until": null
+   },
+   "meals": {
+    "mode": "MONTHLY",
+    "amount": 1500
+   },
+   "sick_leave": {
+    "refund_from_day": 4,
+    "refund_ratio": 0.5,
+    "daily_fee": null
+   },
+   "festival_bonuses": [
+    {
+     "label": "春節禮金",
+     "amount": null
+    },
+    {
+     "label": "端午禮金",
+     "amount": null
+    },
+    {
+     "label": "中秋禮金",
+     "amount": null
+    }
+   ]
+  }
+ }
+}

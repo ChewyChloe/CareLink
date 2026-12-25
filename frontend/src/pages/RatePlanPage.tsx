@@ -7,6 +7,10 @@ import { ContractPhotos } from '../features/photos/ContractPhotos';
 import { cx } from '../lib/cx';
 import { useApi } from '../lib/useApi';
 import { PlanResponse, RatePlan, Template, TempCareRates, WEEKDAY_LABEL } from '../features/billing/types';
+import { ContractReadCard } from '../features/billing/ContractReadCard';
+import { EstimateCard } from '../features/billing/EstimateCard';
+import { SubsidySettings } from '../features/billing/SubsidyCard';
+import type { ContractPhotosResponse } from '../features/photos/ContractPhotos';
 
 const TEMPLATE_LABEL: Record<Template, { name: string; hint: string }> = {
   NEW_BABY: { name: '新寶寶', hint: '月費、臨托滿 6 小時算一天、夜托 19:00 起、副食按天' },
@@ -46,6 +50,7 @@ export function RatePlanPage() {
   const grant = grants.find((g) => g.childId === params.get('child_id')) || grants[0];
   const childId = grant?.childId;
   const res = useApi<PlanResponse>(childId ? `/api/children/${childId}/rate-plan` : null);
+  const photos = useApi<ContractPhotosResponse>(childId ? `/api/children/${childId}/contract-photos` : null);
   const [template, setTemplate] = useState<Template>('NEW_BABY');
   const [plan, setPlan] = useState<RatePlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,6 +116,8 @@ export function RatePlanPage() {
             ? <InlineAlert tone="success">{day(d.parent_checked_at)} 已核對，和紙本一樣。保母之後改了數字，會再請你核對</InlineAlert>
             : <Button block size="lg" loading={busy} onClick={check}>和紙本契約一樣</Button>}
           <p className="text-[14px] text-ink-2">不一樣的話，請直接跟保母說，保母改好後會再請你核對</p>
+          <SubsidySettings childId={childId} />
+          <EstimateCard childId={childId} enrolled={d.plan.monthly.amount !== null} fullWeek={d.plan.monthly.amount !== null && d.plan.monthly.weekdays.length >= 5} />
         </>
       );
     }
@@ -122,7 +129,10 @@ export function RatePlanPage() {
           ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。改了數字會再請家長核對</InlineAlert>
           : <InlineAlert tone="info">家長還沒核對。儲存後家長會看到，請他們和紙本比對</InlineAlert>)}
 
-        <ContractPhotos childId={childId} onChanged={() => setRecheck(true)} />
+        <ContractPhotos childId={childId} onChanged={() => { setRecheck(true); photos.reload(); }} />
+        {(photos.data?.photos?.length || 0) > 0 && (
+          <ContractReadCard childId={childId} hasPlan={Boolean(d.plan)} onDraft={(draft) => { setTemplate(draft.template); setPlan(structuredClone(draft.plan)); }} />
+        )}
 
         <Section title="從哪個範本開始">
           <ChoiceChips label="範本" columns={2} value={template} onChange={pickTemplate} options={(['NEW_BABY', 'OLD_BABY'] as Template[]).map((k) => ({ value: k, label: TEMPLATE_LABEL[k].name }))} />
@@ -226,6 +236,9 @@ export function RatePlanPage() {
           <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => edit((p) => { p.festival_bonuses.push({ label: '', amount: null }); })}>加一個禮金</Button>
           <p className="text-[14px] text-ink-2">禮金不會自動加進帳單，到了那個月在帳單上按「加上禮金」</p>
         </Section>
+
+        <SubsidySettings childId={childId} />
+        <EstimateCard childId={childId} plan={plan} enrolled={plan.monthly.amount !== null} fullWeek={plan.monthly.amount !== null && plan.monthly.weekdays.length >= 5} />
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         <div className="sticky bottom-24 z-10 -mx-4 px-4 pt-3 pb-1 bg-gradient-to-t from-paper via-paper to-transparent">

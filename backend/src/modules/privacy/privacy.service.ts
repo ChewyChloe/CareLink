@@ -102,6 +102,8 @@ export class PrivacyService {
       this.prisma.sourceMessage.updateMany({ where: { author_user_id: userId }, data: { body_ciphertext: null } }),
       this.prisma.invitation.updateMany({ where: { accepted_by: userId, status: 'ACCEPTED' }, data: { status: 'CANCELLED' } }),
       this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
+      this.prisma.caregiverDocument.deleteMany({ where: { user_id: userId } }),
+      this.prisma.complianceTask.deleteMany({ where: { user_id: userId } }),
       this.prisma.user.update({
         where: { id: userId },
         data: { line_sub: `deleted:${userId}`, display_name_ciphertext: null, city: null, oa_friendship_status: null, oa_friendship_checked_at: null, status: 'DELETED' },

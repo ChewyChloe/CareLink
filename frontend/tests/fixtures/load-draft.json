@@ -1,0 +1,97 @@
+{
+ "template": "NEW_BABY",
+ "plan": {
+  "version": 1,
+  "name": "新寶寶",
+  "monthly": {
+   "amount": 19000,
+   "start": "08:00",
+   "end": "18:00",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "unit_minutes": 30,
+  "overtime_hourly": 196,
+  "temp": {
+   "weekday": {
+    "hourly": 196,
+    "day_rate": 1300,
+    "day_hours": 10,
+    "day_threshold_hours": 6
+   },
+   "holiday": {
+    "hourly": 200,
+    "day_rate": 2000,
+    "day_hours": 10,
+    "day_threshold_hours": 6
+   }
+  },
+  "night": {
+   "start": "19:00",
+   "end": "07:00",
+   "weekday_rate": 1500,
+   "holiday_rate": 1300,
+   "morning_extra_until": "08:00"
+  },
+  "meals": {
+   "mode": "PER_DAY",
+   "weekday": 200,
+   "holiday": 200
+  },
+  "sick_leave": {
+   "refund_from_day": 4,
+   "refund_ratio": 0.5,
+   "daily_fee": null
+  },
+  "festival_bonuses": [
+   {
+    "label": "春節禮金",
+    "amount": null
+   },
+   {
+    "label": "端午禮金",
+    "amount": null
+   },
+   {
+    "label": "中秋禮金",
+    "amount": null
+   }
+  ]
+ },
+ "read": [
+  "月費",
+  "日托開始時間",
+  "日托結束時間",
+  "收托的星期",
+  "延托時薪",
+  "計費單位",
+  "平日臨托時薪",
+  "平日臨托一天的價錢",
+  "假日臨托一天的價錢",
+  "滿幾小時算一天",
+  "一天包幾小時",
+  "夜托開始時間",
+  "夜托結束時間",
+  "平日夜托",
+  "假日夜托",
+  "夜托隔天早上另計",
+  "副食費",
+  "病假第幾天起退",
+  "病假退幾成"
+ ],
+ "unread": [
+  "假日臨托時薪",
+  "佳節禮金"
+ ],
+ "notes": [
+  "寶寶事假不退費",
+  "保母一年 7 天有薪年假",
+  "颱風、國定假日、五一勞動節休假"
+ ],
+ "pages": 3
+}

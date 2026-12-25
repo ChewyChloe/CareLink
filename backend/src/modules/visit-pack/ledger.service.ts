@@ -21,7 +21,7 @@ export interface LedgerCheck {
 
 const KIND: Record<string, string> = {
   REVISION: '日常紀錄', AUDIT: '操作紀錄', BILL_SENT: '送出的帳單', BILL_CONFIRMED: '家長確認的帳單',
-  CONTRACT_PHOTO: '契約照片', CONTRACT_PHOTO_REMOVED: '刪除契約照片', MEDICATION: '餵藥確認',
+  CONTRACT_PHOTO: '契約照片', CONTRACT_PHOTO_REMOVED: '刪除契約照片', MEDICATION: '餵藥確認', BILL_QUERY: '帳單疑問與回覆',
 };
 
 interface Row { seq: number; kind: string; at: Date; linked: boolean; sealed: boolean; content: 'SAME' | 'CHANGED' | 'GONE' }

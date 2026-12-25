@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PHOTO_STORAGE, PhotoStorage } from './photo-storage';
 import { ContractRedactor } from './contract-redactor';
+import { ContractReader, MAX_PAGES_READ } from './contract-reader';
+import { draftFromReading, PlanDraft } from '../billing/contract-plan';
 
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const MAX_CONTRACT_PHOTOS = 12;
@@ -32,6 +34,7 @@ export class PhotosService {
     private readonly prisma: PrismaService,
     @Inject(PHOTO_STORAGE) private readonly storage: PhotoStorage,
     @Optional() private readonly redactor?: ContractRedactor,
+    @Optional() private readonly reader?: ContractReader,
   ) {}
 
   get enabled() { return this.storage.kind !== 'none'; }
@@ -99,6 +102,25 @@ export class PhotosService {
     ]);
     await this.storage.remove(row.object_key).catch(() => undefined);
     return this.listContract(userId, childId);
+  }
+
+  /**
+   * 收費方式草稿 from the contract photos. Nothing is saved: the caregiver checks every number in
+   * the form and saves it herself, and the parents then check it against the paper as always.
+   */
+  async readContract(userId: string, childId: string): Promise<PlanDraft & { pages: number }> {
+    if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以從契約照片帶入收費方式');
+    if (!this.reader?.ready) throw new ServiceUnavailableException('讀契約的功能還沒設定好，請先自己填');
+    const rows = await this.prisma.childContractPhoto.findMany({ where: { child_id: childId }, orderBy: { created_at: 'asc' }, take: MAX_PAGES_READ });
+    if (!rows.length) throw new BadRequestException('請先放契約照片');
+    const pages = (await Promise.all(rows.map((r) => this.storage.get(r.object_key)))).filter((b): b is Buffer => Boolean(b));
+    if (!pages.length) throw new NotFoundException('找不到契約照片');
+    try {
+      return { ...draftFromReading(await this.reader.read(pages)), pages: pages.length };
+    } catch (e: any) {
+      this.logger.warn(`contract not read: ${e?.message}`);
+      throw new ServiceUnavailableException('這次沒辦法從照片讀出收費方式，請自己填，或把有收費條文的那幾頁拍清楚再試');
+    }
   }
 
   // ------------------------------------------------------------ records

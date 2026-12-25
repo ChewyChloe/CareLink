@@ -22,6 +22,18 @@ export class CashBody {
   @IsBoolean() paid: boolean;
 }
 export class ClaimBody { @IsIn(['CASH', 'TRANSFER']) method: 'CASH' | 'TRANSFER'; }
+export class QueryBody {
+  @IsString() @MaxLength(60) key: string;
+  @IsString() @MaxLength(200) question: string;
+}
+export class AnswerBody { @IsString() @MaxLength(200) answer: string; }
+export class HandCheckBody { @IsOptional() @IsObject() hand: any; }
+export class SubsidyBody { @IsObject() config: any; }
+export class EstimateBody {
+  @IsOptional() @IsObject() plan?: any;
+  @IsObject() scenario: any;
+  @IsOptional() @IsString() @MaxLength(7) period?: string;
+}
 export class PaidBody { @IsOptional() @IsIn(['CASH', 'TRANSFER']) method: 'CASH' | 'TRANSFER' | null; }
 
 @Controller()
@@ -78,6 +90,38 @@ export class BillsController {
   claimPaid(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Body() b: ClaimBody) {
     return this.bills.claimPaid(u.id, childId, period, b.method);
   }
+
+  @Post('children/:childId/bills/:period/queries')
+  @HttpCode(HttpStatus.OK)
+  ask(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Body() b: QueryBody) {
+    return this.bills.askQuery(u.id, childId, period, b.key, b.question);
+  }
+
+  @Put('children/:childId/bills/:period/queries/:queryId/answer')
+  answer(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Param('queryId') queryId: string, @Body() b: AnswerBody) {
+    return this.bills.answerQuery(u.id, childId, period, queryId, b.answer);
+  }
+
+  @Post('children/:childId/bills/:period/queries/:queryId/close')
+  @HttpCode(HttpStatus.OK)
+  close(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Param('queryId') queryId: string) {
+    return this.bills.closeQuery(u.id, childId, period, queryId);
+  }
+
+  @Put('children/:childId/bills/:period/hand-check')
+  handCheck(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Body() b: HandCheckBody) {
+    return this.bills.setHandCheck(u.id, childId, period, b.hand ?? null);
+  }
+
+  @Get('children/:childId/subsidy')
+  subsidy(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string) { return this.bills.getSubsidy(u.id, childId); }
+
+  @Put('children/:childId/subsidy')
+  setSubsidy(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Body() b: SubsidyBody) { return this.bills.setSubsidy(u.id, childId, b.config); }
+
+  @Post('children/:childId/rate-plan/estimate')
+  @HttpCode(HttpStatus.OK)
+  estimate(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Body() b: EstimateBody) { return this.bills.estimate(u.id, childId, b); }
 
   @Get('children/:childId/bills/:period/pdf')
   async pdf(@CurrentUser() u: AuthenticatedUser, @Param('childId') childId: string, @Param('period') period: string, @Res() res: Response) {
