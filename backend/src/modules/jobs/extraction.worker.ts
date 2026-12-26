@@ -564,6 +564,9 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
       // In a group nothing is posted back ("不用再發一次"): a complete record is saved as it is,
       // anything unclear waits in the app. One-to-one chats get the usual confirmation card.
       const inGroup = Boolean((payloadRefs as any)?.groupId);
+      // Two models heard different numbers in a voice note: it is not saved unseen, so also from a
+      // group the card goes to the person who spoke, privately.
+      const checkNumbers = Boolean((payloadRefs as any)?.checkNumbers);
       const targetLineUser = inGroup ? undefined : (payloadRefs as any)?.lineUserId;
       // A message with nothing to record (only a supply need, or small talk) gets no record card.
       let nothingToRecord = true;
@@ -573,14 +576,15 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           continue;
         }
         nothingToRecord = false;
-        if (inGroup && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
+        const cardFor = targetLineUser || (checkNumbers ? (payloadRefs as any)?.lineUserId : undefined);
+        if (inGroup && !checkNumbers && draft.status === 'PENDING_CONFIRMATION' && draft.child_id && this.draftService && sourceMessage.author_user_id) {
           try {
             await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
           } catch (confirmErr: any) {
             this.logger.warn(`Group message draft ${draft.id} left for the app: ${confirmErr.message}`);
           }
         }
-        if (this.lineMessagingService && targetLineUser) {
+        if (this.lineMessagingService && cardFor) {
           try {
             const miniAppChannelId = liffIdFromEnv() || '';
             const childAlias = authorizedChildren.find((c) => c.id === draft.child_id)?.displayAlias || '受托幼兒';
@@ -593,10 +597,11 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
               items: draft.items as any,
               created_at: draft.created_at,
               expires_at: draft.expires_at,
+              check_numbers: checkNumbers,
             };
             const flexBubble = FlexMessageBuilder.buildDraftConfirmationFlex(flexData, miniAppChannelId);
             await this.lineMessagingService.pushFlexMessage(
-              targetLineUser,
+              cardFor,
               `CareLink 照護紀錄確認卡 (${childAlias})`,
               flexBubble,
             );

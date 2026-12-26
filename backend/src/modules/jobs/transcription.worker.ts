@@ -96,6 +96,7 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
     if (!token) return this.finish(jobId, 'DEAD', 'LINE_TOKEN_MISSING');
 
     let text: string;
+    let checkNumbers = false;
     try {
       const content = await this.fetchContent(source.line_message_id, token);
       if (!content.ok) {
@@ -108,7 +109,9 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
         await tell(VOICE_REPLIES.tooLong);
         return this.finish(jobId, 'DEAD', 'AUDIO_TOO_LONG');
       }
-      text = await this.ai.transcribeAudio(content.body, content.type);
+      const heard = await this.ai.transcribeAudio(content.body, content.type, { patient: true });
+      text = heard.text;
+      checkNumbers = Boolean(heard.numbersApart);
     } catch (e: any) {
       if (e instanceof TranscriptionUnavailableError) {
         await tell(VOICE_REPLIES.unavailable);
@@ -133,7 +136,7 @@ export class TranscriptionWorker implements OnModuleInit, OnModuleDestroy {
 
     const dedupe = `extract:${refs.channelId}:${source.line_message_id}`;
     await this.prisma.job.createMany({
-      data: [{ kind: 'EXTRACT', dedupe_key: dedupe, status: 'READY', attempts: 0, payload_refs: { ...refs, fromVoice: true } }],
+      data: [{ kind: 'EXTRACT', dedupe_key: dedupe, status: 'READY', attempts: 0, payload_refs: { ...refs, fromVoice: true, ...(checkNumbers ? { checkNumbers: true } : {}) } }],
       skipDuplicates: true,
     });
     const extract = await this.prisma.job.findUnique({ where: { kind_dedupe_key: { kind: 'EXTRACT', dedupe_key: dedupe } } });

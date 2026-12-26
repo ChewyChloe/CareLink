@@ -4,14 +4,16 @@ import { SpeechTranscriber, cleanTranscript, normalizeAudioMime } from './gemini
 import { mp4Faststart } from './mp4-faststart';
 
 export const DEFAULT_TAIGI_MODEL = 'MediaTek-Research/Breeze-ASR-26';
-/** Someone is waiting for the answer: past this the Mandarin model's words are used instead. */
-const TIMEOUT_MS = 45_000;
+/** Long enough for a sleeping server to start; whoever is waiting in the app gives up sooner (see DualTranscriptionProvider). */
+const TIMEOUT_MS = 90_000;
+/** A server that is still waking up answers 503 at once: ask again after this. */
+const WAKING_MS = 3_000;
 
 /**
  * 台語 to text with a model such as Breeze-ASR-26, which writes what it hears in Mandarin characters.
  * No company offers it ready to call, so TAIGI_ASR_URL points at wherever it is hosted:
  * - a Hugging Face Inference Endpoint: the sound is the request body, the answer is { text };
- * - an address ending in /audio/transcriptions: the same form Whisper servers take.
+ * - an address ending in /audio/transcriptions: the same form Whisper servers take (asr-service/modal_app.py is one).
  */
 export class TaigiTranscriptionProvider implements SpeechTranscriber {
   private readonly logger = new Logger(TaigiTranscriptionProvider.name);
@@ -19,7 +21,7 @@ export class TaigiTranscriptionProvider implements SpeechTranscriber {
   private readonly token: string;
   private readonly model: string;
 
-  constructor(config: ConfigService, private readonly fetchImpl: typeof fetch = fetch) {
+  constructor(config: ConfigService, private readonly fetchImpl: typeof fetch = fetch, private readonly wakingMs = WAKING_MS) {
     const url = (config.get<string>('TAIGI_ASR_URL') || '').trim();
     // Voices of children's homes never go over an open connection.
     this.url = /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url) ? url : '';
@@ -47,7 +49,12 @@ export class TaigiTranscriptionProvider implements SpeechTranscriber {
       body = new Uint8Array(sound);
     }
     const started = Date.now();
-    const res = await this.fetchImpl(this.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const ask = () => this.fetchImpl(this.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(Math.max(1, started + TIMEOUT_MS - Date.now())) });
+    let res = await ask();
+    while (res.status === 503 && Date.now() - started + this.wakingMs < TIMEOUT_MS) {
+      await new Promise((r) => setTimeout(r, this.wakingMs));
+      res = await ask();
+    }
     if (!res.ok) throw new Error(`Taigi transcription failed: HTTP ${res.status}`);
     const raw = (await res.json()) as any;
     // Never log the words themselves.

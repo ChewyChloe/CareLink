@@ -96,7 +96,7 @@ LINE 官方帳號
 | 前端 | React 18、Vite、TailwindCSS、LIFF SDK |
 | 後端 | NestJS 10、TypeScript、Zod |
 | 資料庫 | PostgreSQL、Prisma 5（正式環境用 Supabase） |
-| AI | 文字整理：Claude Haiku（沒有設定時改用 Gemini）；語音轉文字：Groq 上的 Whisper |
+| AI | 文字整理：Claude Haiku（沒有設定時改用 Gemini）；語音轉文字：Groq 上的 Whisper，台語再加上 Modal 上的 Breeze-ASR-26（選用） |
 | 照片 | Cloudflare R2；圖片處理用 sharp |
 | 訊息 | LINE Messaging API、Flex 訊息 |
 | 登入 | LINE Login（LIFF），以 cookie 保持登入 |

@@ -4,11 +4,23 @@ import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_GEMINI_MODEL } from '../prompts/care-extraction.prompt';
 
 /** Turns a short voice note into text, so it can go through the same extraction as a typed message. */
+import { NumbersApart } from '../spoken-numbers';
+
 export interface SpeechTranscriber {
   isConfigured(): boolean;
   transcribe(audio: Buffer, mimeType: string): Promise<string>;
   /** The same, with how sure the model is (average log probability) when it says. */
   hear?(audio: Buffer, mimeType: string): Promise<{ text: string; confidence: number | null }>;
+  /** The same from more than one model: also says when they heard different numbers. */
+  listen?(audio: Buffer, mimeType: string, opts?: ListenOptions): Promise<Heard>;
+}
+
+export interface ListenOptions { /** Nobody is looking at a spinner (a LINE voice note), so a sleeping 台語 server may wake up first. */ patient?: boolean }
+
+export interface Heard {
+  text: string;
+  /** Numbers only one model heard: a person should look before this is saved. */
+  numbersApart: NumbersApart | null;
 }
 
 export const TRANSCRIPTION_PROMPT = [

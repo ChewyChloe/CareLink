@@ -48,6 +48,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     const rows = this.sectionedRows(base, draft.items);
 
+    const numbers = draft.check_numbers ? [text('語音裡的數字聽得不太確定，請看一下時間和數量', { size: 'sm', weight: 'bold', color: C.alert, margin: 'md' })] : [];
     const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
 
     const footer: any[] = [];
@@ -71,7 +72,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     return {
       type: 'bubble', size: 'mega',
-      body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: 'lg', backgroundColor: C.paper, contents: [header, ...rows, ...note] },
+      body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: 'lg', backgroundColor: C.paper, contents: [header, ...rows, ...numbers, ...note] },
       footer: { type: 'box', layout: 'vertical', paddingAll: 'lg', paddingTop: 'none', backgroundColor: C.paper, contents: footer },
       styles: { body: { backgroundColor: C.paper }, footer: { backgroundColor: C.paper } },
     };

@@ -151,16 +151,22 @@ LINE 迷你 App 只能在手機 LINE 裡登入，在電腦會出現「請用 LIN
 
 ## 台語語音（選填）
 
-平常的語音用 Groq 上的 Whisper。它聽不太懂台語，所以可以再接一個台語模型：
+平常的語音用 Groq 上的 Whisper。它聽不太懂台語，所以可以再接一個台語模型 `MediaTek-Research/Breeze-ASR-26`（Apache-2.0，可以商用）。我們把它架在 [Modal](https://modal.com)：有人說話才開機，沒人用就關機，不計費。
 
-要選哪個模型，先用 [Colab 測試筆記本](https://colab.research.google.com/github/ChewyChloe/CareLink/blob/master/docs/notebooks/taigi_asr_test.ipynb) 錄 25 句比較看看（Whisper、Breeze-ASR-26、BlackBear-ASR）。
+1. 到 modal.com 註冊並綁定付款方式，在 Usage & Billing 把 Workspace budget 設成 30 美元以內。每月有 30 美元免費額度，超過會自動扣款，所以上限一定要設。
+2. 打開 [架設筆記本](https://colab.research.google.com/github/ChewyChloe/CareLink/blob/master/docs/notebooks/deploy_modal.ipynb)，照順序按每一格。會打指令的人也可以直接 `modal deploy asr-service/modal_app.py`。
+3. 在 Render 填 `TAIGI_ASR_URL`（筆記本會印出來）和 `TAIGI_ASR_TOKEN`（Modal 的 Proxy Token，兩段用小數點接起來：`wk-….ws-…`）。
 
-1. 找一台有 GPU 的主機，自己架設 `MediaTek-Research/Breeze-ASR-26`（Apache-2.0，可以商用）。這個模型沒有現成的線上服務，Render 免費方案也跑不動。
-2. 兩種都接得上：Hugging Face 的 Inference Endpoint（付費），或和 OpenAI 相同格式、網址結尾是 `/audio/transcriptions` 的服務。網址一定要是 https。
-3. 在 Render 填 `TAIGI_ASR_URL` 和 `TAIGI_ASR_TOKEN`。
-4. 如果主機是別人提供的，先在 `frontend/src/legal/content.ts` 的服務商清單加上它，再把兩邊的 `NOTICE_VERSION` 改成當天日期，使用者會被請求重新確認。
+接上以後：
 
-沒有填的話照舊只用 Whisper，常用的台語詞（例如 放尿、落屎）仍然會整理成對的紀錄。`TAIGI_ASR_ROUTING=always` 是每一則都送台語模型，預設 `auto` 只送聽起來像台語的。
+- 每一則語音兩個模型都會聽，再挑比較像照護紀錄的那一份，差不多時用台語模型的。
+- 兩個模型聽到的數字不一樣時，會請保母看一下再存。LINE 群組裡平常會直接存，這時改成私訊確認卡給說話的人。
+- 主機關機後，下一句要等它醒來。在 App 裡最多多等 12 秒（Whisper 聽起來不對勁時 45 秒），來不及就先用 Whisper 的；LINE 語音最多等 90 秒。Demo 前先傳一則語音叫醒它。
+- 開機一次加上 2 分鐘待命大約 0.03 美元（依 2026-12 的 T4 單價估算），實際花費看 Modal 的 Usage 頁。
+
+想換模型或再比較一次，用 [Colab 測試筆記本](https://colab.research.google.com/github/ChewyChloe/CareLink/blob/master/docs/notebooks/taigi_asr_test.ipynb) 錄 25 句（Whisper、Breeze-ASR-26、BlackBear-ASR）。也接得上別的主機：Hugging Face 的 Inference Endpoint，或網址結尾是 `/audio/transcriptions` 的服務，網址一定要是 https。改用 Modal 以外的公司時，先改 `frontend/src/legal/content.ts` 的服務商清單，再把兩邊的 `NOTICE_VERSION` 改成當天日期，使用者會被請求重新確認。
+
+沒有填的話照舊只用 Whisper，常用的台語詞（例如 放尿、落屎）仍然會整理成對的紀錄。`TAIGI_ASR_ROUTING=auto` 只把聽起來像台語的送給台語模型，比較省，但 Whisper 把台語寫成通順的錯句時會漏掉，所以預設是每一則都送。
 
 ## 尿布用完預測
 

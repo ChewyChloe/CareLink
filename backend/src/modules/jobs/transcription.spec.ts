@@ -64,6 +64,17 @@ describe('TranscriptionWorker (live PostgreSQL)', () => {
     expect((await worker.processJob(job.id)).status).toBe('SKIPPED'); // runs once
   });
 
+  it('marks a voice note whose numbers two models heard differently', async () => {
+    let opts: any;
+    ai.transcriber = { isConfigured: () => true, transcribe: async () => '', listen: async (_a, _m, o) => { opts = o; return { text: '體溫37度8', numbersApart: { used: ['37.8'], other: ['37.5'] } }; } };
+    const { job } = await voiceNote();
+    const res = await worker.processJob(job.id);
+    const extract = await prisma.job.findUniqueOrThrow({ where: { id: res.extractJobId! } });
+    expect(extract.payload_refs).toMatchObject({ checkNumbers: true });
+    expect(JSON.stringify(extract.payload_refs)).not.toContain('37');
+    expect(opts).toEqual({ patient: true });
+  });
+
   it('an unsent voice note is never listened to', async () => {
     const { job } = await voiceNote({ withdrawn: true });
     expect(await worker.processJob(job.id)).toEqual({ status: 'DEAD', reason: 'MESSAGE_WITHDRAWN_BEFORE_EXTRACTION' });

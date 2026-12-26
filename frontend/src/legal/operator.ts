@@ -9,5 +9,5 @@ export const OPERATOR = {
 };
 
 /** The date of the notice in force. Must match NOTICE_VERSION in the backend's privacy.constants.ts. */
-export const NOTICE_VERSION = '2026-12-25';
+export const NOTICE_VERSION = '2026-12-26';
 export const NOTICE_DATE_LABEL = '2026 年 12 月 24 日';

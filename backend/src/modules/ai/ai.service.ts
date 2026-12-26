@@ -10,7 +10,7 @@ import { DualTranscriptionProvider } from './provider/dual-transcription.provide
 import { MockCareExtractionProvider } from './provider/mock-care-extraction.provider';
 import { AiInputSanitizer, AuthorizedChildCandidate } from './sanitizer/ai-input-sanitizer';
 import { DEFAULT_GEMINI_MODEL } from './prompts/care-extraction.prompt';
-import { GeminiTranscriptionProvider, MAX_AUDIO_BYTES, SpeechTranscriber } from './provider/gemini-transcription.provider';
+import { Heard, ListenOptions, GeminiTranscriptionProvider, MAX_AUDIO_BYTES, SpeechTranscriber } from './provider/gemini-transcription.provider';
 
 /** Voice notes need a speech model; without one only typed messages work. */
 export class TranscriptionUnavailableError extends Error {
@@ -58,7 +58,7 @@ export class AiService {
     const groq = new GroqTranscriptionProvider(configService);
     const mandarin: SpeechTranscriber = groq.isConfigured() ? groq : new GeminiTranscriptionProvider(configService);
     const taigi = new TaigiTranscriptionProvider(configService);
-    const mode = (this.configService.get<string>('TAIGI_ASR_ROUTING') || '').trim().toLowerCase() === 'always' ? 'always' : 'auto';
+    const mode = (this.configService.get<string>('TAIGI_ASR_ROUTING') || '').trim().toLowerCase() === 'auto' ? 'auto' : 'always';
     this.transcriber = taigi.isConfigured() ? new DualTranscriptionProvider(mandarin, taigi, mode) : mandarin;
     this.voiceName = [mandarin.isConfigured() ? (groq.isConfigured() ? 'groq' : 'gemini') : '', taigi.isConfigured() ? 'taigi' : ''].filter(Boolean).join('+') || 'none';
   }
@@ -144,10 +144,11 @@ export class AiService {
   canTranscribe() { return this.transcriber.isConfigured(); }
 
   /** A voice note as text. Throws TranscriptionUnavailableError when no speech model is set up. */
-  async transcribeAudio(audio: Buffer, mimeType: string): Promise<string> {
+  async transcribeAudio(audio: Buffer, mimeType: string, opts: ListenOptions = {}): Promise<Heard> {
     if (!this.transcriber.isConfigured()) throw new TranscriptionUnavailableError();
     if (!audio.length || audio.length > MAX_AUDIO_BYTES) throw new Error('AUDIO_SIZE_INVALID');
-    return this.transcriber.transcribe(audio, mimeType);
+    if (this.transcriber.listen) return this.transcriber.listen(audio, mimeType, opts);
+    return { text: await this.transcriber.transcribe(audio, mimeType), numbersApart: null };
   }
 
   getGeminiStatus(): { configured: boolean; model: string; verificationStatus: string; textProvider: AiProviderName; claudeModel: string; voice: string } {

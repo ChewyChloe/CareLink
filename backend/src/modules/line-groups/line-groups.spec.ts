@@ -148,6 +148,24 @@ describe('LINE groups (live PostgreSQL)', () => {
     expect(pushes).toEqual([]);
   });
 
+  it('a group voice note whose numbers are in doubt is not saved: the speaker gets a private card', async () => {
+    const flexes: any[] = [];
+    const flexTo = line.pushFlexMessage;
+    line.pushFlexMessage = async (to: string, _alt: string, body: any) => { pushes.push(to); flexes.push(body); return true; };
+    const before = await prisma.careEvent.count({ where: { child_id: big.id } });
+    const [r] = await say(caregiver, '15:10喝奶130ml');
+    const job = await prisma.job.findUniqueOrThrow({ where: { id: r.jobId! } });
+    await prisma.job.update({ where: { id: job.id }, data: { payload_refs: { ...(job.payload_refs as any), fromVoice: true, checkNumbers: true } } });
+    const res = await extraction.processExtractJob(r.jobId!, 'mock');
+    line.pushFlexMessage = flexTo;
+    expect((await prisma.draftBatch.findUniqueOrThrow({ where: { id: res.draftBatchId! } })).status).toBe('PENDING_CONFIRMATION');
+    expect(await prisma.careEvent.count({ where: { child_id: big.id } })).toBe(before);
+    expect(pushes).toEqual([caregiver.line_sub]);
+    expect(replies).toEqual([]);
+    expect(JSON.stringify(flexes[0])).toContain('語音裡的數字聽得不太確定');
+    expect(JSON.stringify(flexes[0])).toContain('action=confirm_draft');
+  });
+
   it("the caregiver's clear ask for supplies in the group becomes a 交班 item; a vague one or a parent's waits in the app", async () => {
     const tasks = () => prisma.supplyTask.findMany({ where: { relationship: { child_id: big.id } } });
     const [r] = await say(caregiver, '尿布剩5片，明天記得補M號一包');

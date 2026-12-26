@@ -2,11 +2,14 @@ import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailable
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiService, TranscriptionUnavailableError } from '../ai/ai.service';
 import { CareAccessBase } from './care-access.base';
+import { NumbersApart } from '../ai/spoken-numbers';
 import { FilledEntry, toFilledEntries } from './ai-fill';
 
 export interface AiFillResult {
   /** What was typed, or what the voice note said. */
   transcript: string;
+  /** Two models heard different numbers in the voice note: what the other one heard is worth a look. */
+  numbersApart: NumbersApart | null;
   entries: FilledEntry[];
   /** Kinds of record that were mentioned but must be entered by hand (diaper, temperature…). */
   manual: string[];
@@ -26,9 +29,10 @@ export class AiFillService extends CareAccessBase {
       throw new ForbiddenException('沒有記錄這個孩子的權限');
     }
     let transcript = (input.text || '').trim();
+    let numbersApart: NumbersApart | null = null;
     if (!transcript && input.audio) {
       try {
-        transcript = await this.ai.transcribeAudio(input.audio.data, input.audio.mimeType);
+        ({ text: transcript, numbersApart } = await this.ai.transcribeAudio(input.audio.data, input.audio.mimeType));
       } catch (e) {
         if (e instanceof TranscriptionUnavailableError) throw new ServiceUnavailableException('目前還不能聽語音，請先用打字');
         if ((e as Error).message === 'AUDIO_SIZE_INVALID') throw new BadRequestException('錄音太長或是空的，請錄 3 分鐘以內');
@@ -47,6 +51,6 @@ export class AiFillService extends CareAccessBase {
       messageSentAt: now,
     });
     const manual = [...new Set((result.output.unsupported || []).map((u) => u.event_type).filter((t) => t && t !== 'MULTI_CHILD'))];
-    return { transcript, entries: toFilledEntries(result.output.events, now), manual };
+    return { transcript, numbersApart, entries: toFilledEntries(result.output.events, now), manual };
   }
 }

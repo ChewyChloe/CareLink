@@ -13,7 +13,7 @@ export interface FilledEntry {
   needs: string[];
   heard: string;
 }
-export interface AiFillResult { transcript: string; entries: FilledEntry[]; manual: string[]; /** Set by the app: said rather than typed. */ fromVoice?: boolean }
+export interface AiFillResult { transcript: string; entries: FilledEntry[]; manual: string[]; /** Two speech models heard different numbers. */ numbersApart?: { used: string[]; other: string[] } | null; /** Set by the app: said rather than typed. */ fromVoice?: boolean }
 
 /** Kinds the AI does not fill in, mapped to the entry form that records them. */
 export const MANUAL_CATEGORY: Record<string, string> = {
@@ -151,6 +151,12 @@ export const AiFillSheet: React.FC<{
           <p className="rounded-[18px] bg-well px-4 py-3 text-[16px] leading-7 text-ink">
             <span className="block text-[13px] text-ink-2">{result.fromVoice ? '聽到的內容' : '你寫的內容'}</span>「{result.transcript}」
           </p>
+        )}
+        {result?.numbersApart && (
+          <InlineAlert tone="warning">
+            數字聽得不太確定，請看一下時間和數量
+            {result.numbersApart.other.length > 0 && `。也可能是 ${result.numbersApart.other.join('、')}`}
+          </InlineAlert>
         )}
         {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的事。可以再說一次，或用上面的按鈕記錄</p>}
         <ul className="flex flex-col gap-3" aria-label={`${childName}的紀錄草稿`}>

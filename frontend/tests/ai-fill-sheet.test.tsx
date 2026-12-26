@@ -18,6 +18,15 @@ describe('AI fill sheet: diaper, temperature, medicine and more', () => {
     expect(save.disabled).toBe(false);
   });
 
+  it('says when the numbers in a voice note are in doubt, and what else they might be', () => {
+    const sheet = (numbersApart: any) => <AiFillSheet result={{ transcript: '體溫37度8', entries: [entry('TEMPERATURE', { value_celsius: 37.8 })], manual: [], fromVoice: true, numbersApart }}
+      childName="小葵" manualLabels={[]} onClose={() => {}} onSave={async () => {}} onDone={() => {}} onManual={() => {}} />;
+    const { rerender } = render(sheet({ used: ['37.8'], other: ['37.5'] }));
+    expect(screen.getByText(/數字聽得不太確定.*37\.5/)).toBeTruthy();
+    rerender(sheet(null));
+    expect(screen.queryByText(/數字聽得不太確定/)).toBeNull();
+  });
+
   it('sends numbers as numbers and the medicine time', () => {
     const row = { ...entry('TEMPERATURE', { value_celsius: '37.5' }), keep: true, time: '10:00', amount: '', description: '' };
     expect(toSubmission(row).payload).toEqual({ value_celsius: 37.5 });

@@ -17,6 +17,8 @@ export interface FlexDraftBatchData {
   items: FlexDraftItem[];
   created_at: string | Date;
   expires_at: string | Date;
+  /** From a voice note in which two models heard different numbers. */
+  check_numbers?: boolean;
 }
 
 /**
