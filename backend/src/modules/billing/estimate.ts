@@ -21,7 +21,7 @@ export const EMPTY_SCENARIO: Scenario = { overtime_times: 0, overtime_minutes: 3
 
 export function validateScenario(s: any): string[] {
   const int = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
-  if (!s) return ['請填試算的次數'];
+  if (!s) return ['請填寫試算的次數'];
   for (const k of ['overtime_times', 'temp_weekday_times', 'temp_holiday_times', 'night_weekday', 'night_holiday'] as const) if (!int(s[k], 31)) return ['次數要是 0 到 31 的整數'];
   if (!int(s.overtime_minutes, 600)) return ['延托一次的分鐘數要在 0 到 600 之間'];
   for (const k of ['temp_weekday_hours', 'temp_holiday_hours'] as const) if (!(typeof s[k] === 'number' && s[k] >= 0 && s[k] <= 24)) return ['臨托一次的時數要在 0 到 24 之間'];

@@ -48,7 +48,7 @@ export class DraftFlexBuilder extends FlexFormat {
 
     const rows = this.sectionedRows(base, draft.items);
 
-    const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
+    const note = needsInput ? [] : [text('還沒儲存成紀錄，確認沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
 
     const footer: any[] = [];
     if (!needsInput) {

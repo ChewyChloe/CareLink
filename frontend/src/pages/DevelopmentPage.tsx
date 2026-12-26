@@ -22,7 +22,7 @@ const ageText = (m: number) => (m < 12 ? `${m} 個月` : `${Math.floor(m / 12)} 
 
 /** The answers as plain text, to show or send to the doctor. */
 export function summaryText(name: string, months: number | null, s: Stage, d: Pick<Development, 'answers' | 'disclaimer'>) {
-  const say = (a: Answer | null) => (a ? d.answers[a] : '未填');
+  const say = (a: Answer | null) => (a ? d.answers[a] : '未填寫');
   return [
     `${name}的發展觀察（${s.window}）${months === null ? '' : `，目前 ${ageText(months)}`}`,
     ...s.questions.map((q, i) => `${i + 1}. ${q.text}\n   保母：${say(q.caregiver)}　家長：${say(q.parent)}`),
@@ -64,8 +64,8 @@ export function DevelopmentPage() {
             </div>
             {editable
               ? <ChoiceChips<Answer | ''> label={q.text} value={mine || ''} onChange={(v) => v && answer(s.stage, q.key, v)} options={(Object.keys(d.answers) as Answer[]).map((a) => ({ value: a, label: d.answers[a] }))} />
-              : <p className="text-[16px] text-ink">你：{mine ? d.answers[mine] : '沒有填'}</p>}
-            <p className="text-[15px] text-ink-2">{other}：{theirs ? d.answers[theirs] : '還沒填'}</p>
+              : <p className="text-[16px] text-ink">你：{mine ? d.answers[mine] : '沒有填寫'}</p>}
+            <p className="text-[15px] text-ink-2">{other}：{theirs ? d.answers[theirs] : '還沒填寫'}</p>
           </li>
         );
       })}
@@ -78,7 +78,7 @@ export function DevelopmentPage() {
     if (dev.error && !dev.data) return <ErrorState message={`載入失敗：${dev.error.message}`} onRetry={dev.reload} />;
     const d = dev.data;
     if (!d) return <LoadingState label="載入發展小問題" rows={3} />;
-    if (d.months === null) return <EmptyState icon="cake" title="還沒有填生日" description={child.caregiver ? '到首頁最下面的「寶寶資料」填生日，就會依月齡出現問題' : '請保母在「寶寶資料」填生日，就會依月齡出現問題'} />;
+    if (d.months === null) return <EmptyState icon="cake" title="還沒有填寫生日" description={child.caregiver ? '到首頁最下面的「寶寶資料」填寫生日，就會依月齡出現問題' : '請保母在「寶寶資料」填寫生日，就會依月齡出現問題'} />;
     const s = d.stage;
     const mine = (q: Question) => (d.side === 'CAREGIVER' ? q.caregiver : q.parent);
     const done = s ? s.questions.filter(mine).length : 0;
@@ -99,7 +99,7 @@ export function DevelopmentPage() {
           <section aria-label="這個月齡的小問題" className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between">
               <h2 className="text-[21px] text-ink font-heavy">{d.side === 'CAREGIVER' ? '白天在你這裡' : '在家的時候'}</h2>
-              <span className="text-[15px] text-ink-2">{done === s.questions.length ? '都填好了' : `填了 ${done} / ${s.questions.length}`}</span>
+              <span className="text-[15px] text-ink-2">{done === s.questions.length ? '已全部填寫' : `已填寫 ${done} / ${s.questions.length}`}</span>
             </div>
             {list(d, s, true)}
           </section>
@@ -116,7 +116,7 @@ export function DevelopmentPage() {
         )}
         {d.earlier.length > 0 && (
           <section className="flex flex-col gap-3">
-            <Button variant="tonal" block aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? '收起以前的觀察' : '看以前的觀察'}</Button>
+            <Button variant="tonal" block aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? '收起以前的觀察' : '查看以前的觀察'}</Button>
             {open && d.earlier.map((e) => <div key={e.stage} className="flex flex-col gap-3"><h3 className="text-[18px] text-ink font-medium-ink">{e.window}</h3>{list(d, e, false)}</div>)}
           </section>
         )}

@@ -9,7 +9,7 @@ const TITLE: Record<string, (who: string, kind: string) => string> = {
   ACCEPTED: (who, kind) => `${who}答應了${kind}`,
   DECLINED: (who, kind) => `${who}這次沒辦法${kind}`,
   CANCELLED: (who, kind) => `${who}取消了${kind}`,
-  CHANGED: (who, kind) => `${who}想改${kind}的時間`,
+  CHANGED: (who, kind) => `${who}想修改${kind}的時間`,
 };
 
 export function buildArrangementFlex(p: {
@@ -49,7 +49,7 @@ export function buildArrangementFlex(p: {
   }
   if (p.appUrl) {
     footer.push(p.reply
-      ? linkButton('看詳細或寫回覆', C.ink2, { type: 'uri', uri: p.appUrl })
+      ? linkButton('查看詳細或回覆', C.ink2, { type: 'uri', uri: p.appUrl })
       : sunButton('打開 CareLink', { type: 'uri', label: '打開 CareLink', uri: p.appUrl }));
   }
   return bubble(body, footer);

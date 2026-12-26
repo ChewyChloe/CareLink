@@ -50,7 +50,7 @@ export class BillsService {
   }
   private async caregiverOnly(userId: string, childId: string) {
     const s = await this.sideOf(userId, childId);
-    if (s.side !== 'CAREGIVER') throw new ForbiddenException('只有保母可以改帳單');
+    if (s.side !== 'CAREGIVER') throw new ForbiddenException('只有保母可以修改帳單');
     return s;
   }
 
@@ -72,7 +72,7 @@ export class BillsService {
 
   async savePlan(userId: string, childId: string, template: string, plan: RatePlan) {
     await this.caregiverOnly(userId, childId);
-    if (!(template in RATE_PLAN_TEMPLATES)) throw new BadRequestException('請選新寶寶或舊寶寶的範本');
+    if (!(template in RATE_PLAN_TEMPLATES)) throw new BadRequestException('請選擇新寶寶或舊寶寶的範本');
     const problems = validateRatePlan(plan);
     if (problems.length) throw new BadRequestException(problems.join('、'));
     const before = await this.prisma.childRatePlan.findUnique({ where: { child_id: childId } });
@@ -99,7 +99,7 @@ export class BillsService {
     const { side } = await this.sideOf(userId, childId);
     if (side !== 'PARENT') throw new ForbiddenException('由家長核對');
     const res = await this.prisma.childRatePlan.updateMany({ where: { child_id: childId }, data: { parent_checked_at: new Date(), parent_checked_by: userId } });
-    if (!res.count) throw new NotFoundException('保母還沒填收費方式');
+    if (!res.count) throw new NotFoundException('保母還沒填寫收費方式');
     return this.getPlan(userId, childId);
   }
 
@@ -108,7 +108,7 @@ export class BillsService {
   async setAbsence(userId: string, childId: string, date: string, input: { kind: string; receipt?: boolean; note?: string }) {
     await this.caregiverOnly(userId, childId);
     if (!DATE.test(date) || isNaN(Date.parse(date))) throw new BadRequestException('日期格式要是 YYYY-MM-DD');
-    if (input.kind !== 'SICK' && input.kind !== 'PERSONAL') throw new BadRequestException('請選病假或事假');
+    if (input.kind !== 'SICK' && input.kind !== 'PERSONAL') throw new BadRequestException('請選擇病假或事假');
     if (input.note && input.note.length > 100) throw new BadRequestException('備註最多 100 字');
     const data = { kind: input.kind, receipt: input.kind === 'SICK' && Boolean(input.receipt), note: input.note?.trim() || null };
     await this.prisma.childAbsence.upsert({
@@ -160,7 +160,7 @@ export class BillsService {
     const absences = new Map<string, AbsenceRow>(absenceRows.map((a) => [dayKey(a.date), { date: dayKey(a.date), kind: a.kind as AbsenceRow['kind'], receipt: a.receipt }]));
     const days = buildDays(dates, holidays, stays, absences);
     // A 臨托 that was absence-marked by mistake: say so rather than drop either.
-    for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 記了請假，也有到達紀錄，請確認`);
+    for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 已記錄請假，但也有到達紀錄，請確認`);
 
     // 假日餐食 per meal goes by the 用餐 records; a holiday stay without one is said, not guessed.
     if (plan.meals.mode === 'MONTHLY' && plan.meals.holiday_per_meal) {
@@ -173,7 +173,7 @@ export class BillsService {
       for (const r of eaten) count.set(localDate(r.occurred_at), (count.get(localDate(r.occurred_at)) || 0) + 1);
       for (const d of days) {
         d.meals = count.get(d.date) || 0;
-        if (d.day_type === 'HOLIDAY' && d.stays.length && !d.meals) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 假日有來，但沒有用餐紀錄，沒算假日餐食`);
+        if (d.day_type === 'HOLIDAY' && d.stays.length && !d.meals) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 假日有來，但沒有用餐紀錄，沒有計算假日餐食`);
       }
     }
     const trace: Trace = {};
@@ -302,10 +302,10 @@ export class BillsService {
   async send(userId: string, childId: string, period: string) {
     await this.caregiverOnly(userId, childId);
     const planRow = await this.prisma.childRatePlan.findUnique({ where: { child_id: childId } });
-    if (!planRow) throw new ConflictException('請先填收費方式');
+    if (!planRow) throw new ConflictException('請先填寫收費方式');
     const row = await this.row(childId, period);
     const live = await this.compute(childId, period, planRow.plan as unknown as RatePlan, (row.extras as unknown as Extra[]) || [], row.cash_paid_keys);
-    if (live.bill.missing.length) throw new ConflictException(`還有金額沒填：${live.bill.missing.join('、')}`);
+    if (live.bill.missing.length) throw new ConflictException(`還有金額沒填寫：${live.bill.missing.join('、')}`);
     const hash = billHash(live.bill);
     await this.prisma.$transaction(async (tx) => {
       const res = await tx.childBill.updateMany({
@@ -342,7 +342,7 @@ export class BillsService {
 
   async setPaid(userId: string, childId: string, period: string, method: 'CASH' | 'TRANSFER' | null) {
     await this.caregiverOnly(userId, childId);
-    if (method !== null && method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選現金或轉帳');
+    if (method !== null && method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選擇現金或轉帳');
     const row = await this.row(childId, period);
     if (method && row.status === 'DRAFT') throw new ConflictException('帳單送出後才能記收款');
     await this.prisma.$transaction(async (tx) => {
@@ -360,7 +360,7 @@ export class BillsService {
   async claimPaid(userId: string, childId: string, period: string, method: 'CASH' | 'TRANSFER') {
     const { side } = await this.sideOf(userId, childId);
     if (side !== 'PARENT') throw new ForbiddenException('由家長告訴保母已付款');
-    if (method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選現金或轉帳');
+    if (method !== 'CASH' && method !== 'TRANSFER') throw new BadRequestException('請選擇現金或轉帳');
     const row = await this.prisma.childBill.findUnique({ where: { child_id_period: { child_id: childId, period } } });
     if (!row || row.status === 'DRAFT') throw new ConflictException('保母還沒送出這個月的帳單');
     if (row.paid_at) return this.month(userId, childId, period);
@@ -377,7 +377,7 @@ export class BillsService {
   /** The bill as a parent would see it, for the PDF. */
   async forPdf(userId: string, childId: string, period: string) {
     const m = await this.month(userId, childId, period);
-    if (!m.bill) throw new ConflictException('保母還沒填收費方式');
+    if (!m.bill) throw new ConflictException('保母還沒填寫收費方式');
     return m;
   }
 
@@ -414,7 +414,7 @@ export class BillsService {
     if (row.status === 'CONFIRMED') throw new ConflictException('這個月的帳單已經確認了，有問題請直接跟保母說');
     const line = (row.sent_bill as unknown as MonthBill).lines.find((l) => l.key === lineKey);
     if (!line) throw new NotFoundException('帳單上沒有這一筆');
-    if (await this.prisma.billQuery.count({ where: { child_id: childId, period, line_key: lineKey, status: 'OPEN' } })) throw new ConflictException('這一筆已經問過了，等保母回覆');
+    if (await this.prisma.billQuery.count({ where: { child_id: childId, period, line_key: lineKey, status: 'OPEN' } })) throw new ConflictException('這一筆已經詢問過了，等保母回覆');
     await this.prisma.$transaction(async (tx) => {
       const q = await tx.billQuery.create({ data: { child_id: childId, period, line_key: lineKey, line_label: line.label, line_amount: line.amount, question: text, asked_by: userId } });
       await this.queryJob(tx, row.id, q.id, 'QUERY', userId, q.asked_at.getTime());
@@ -494,7 +494,7 @@ export class BillsService {
     const { side } = await this.sideOf(userId, childId);
     const saved = await this.prisma.childRatePlan.findUnique({ where: { child_id: childId } });
     const plan = side === 'CAREGIVER' && input.plan ? input.plan : (saved?.plan as unknown as RatePlan | undefined);
-    if (!plan) throw new ConflictException('保母還沒填收費方式');
+    if (!plan) throw new ConflictException('保母還沒填寫收費方式');
     const problems = [...validateRatePlan(plan), ...validateScenario(input.scenario)];
     if (problems.length) throw new BadRequestException(problems.join('、'));
     const next = new Date(Date.now() + 8 * 3600_000);

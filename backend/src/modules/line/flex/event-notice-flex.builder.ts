@@ -117,4 +117,4 @@ export function noticeFace(i: EventNoticeInput): NoticeFace {
 }
 
 export const eventNoticeAltText = (i: EventNoticeInput) => noticeAltText(noticeFace(i));
-export const buildEventNoticeBubble = (i: EventNoticeInput) => buildNoticeBubble(noticeFace(i), { ...i, buttonLabel: i.buttonLabel || '看今日日誌' });
+export const buildEventNoticeBubble = (i: EventNoticeInput) => buildNoticeBubble(noticeFace(i), { ...i, buttonLabel: i.buttonLabel || '查看今日日誌' });

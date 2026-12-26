@@ -72,7 +72,7 @@ export function TimelinePage() {
       <>
         {waiting > 0 && (
           <p role="note" className="mb-3 rounded-[20px] bg-sun-soft border border-rule px-4 py-3 text-[15px] text-ink">
-            還有 {waiting} 筆紀錄存在手機上，有網路時會自動送出，送出後才會出現在日誌裡
+            還有 {waiting} 筆紀錄儲存在手機上，有網路時會自動送出，送出後才會出現在日誌裡
           </p>
         )}
         <DayLog

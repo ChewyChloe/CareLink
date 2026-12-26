@@ -96,15 +96,15 @@ describe('everything else said on LINE (live PostgreSQL)', () => {
     const at = new Date(Date.now() - 2 * 60_000);
     await new ManualEventService(prisma).createManualEvent(kid.id, caregiver.id, { event_type: 'FEED', occurred_at: at.toISOString(), payload: { amount: 150, amount_unit: 'ml' } });
     const card = await say(caregiver, `${hm(at)} 喝奶改成 120`);
-    expect(JSON.stringify(card)).toContain('要這樣改嗎？');
+    expect(JSON.stringify(card)).toContain('要這樣修改嗎？');
     expect(await actions.postback(caregiver.id, button(card, 'la_edit'))).toBe('已改好 喝奶');
     const ev = await prisma.careEvent.findFirstOrThrow({ where: { child_id: kid.id, event_type: 'FEED' }, include: { revisions: true } });
     expect((ev.revisions.find((r) => r.id === ev.current_revision_id)!.payload as any).amount).toBe(120);
 
     expect((await say(mom, '剛剛喝奶刪掉'))!.text).toContain('紀錄由保母修改');
     const gone = await say(caregiver, '剛剛喝奶刪掉');
-    expect(JSON.stringify(gone)).toContain('要刪掉這筆嗎？');
-    expect(await actions.postback(caregiver.id, button(gone, 'la_edit'))).toMatch(/^已刪掉 \d\d:\d\d 喝奶$/);
+    expect(JSON.stringify(gone)).toContain('要刪除這筆嗎？');
+    expect(await actions.postback(caregiver.id, button(gone, 'la_edit'))).toMatch(/^已刪除 \d\d:\d\d 喝奶$/);
     const after = await prisma.careEventRevision.findMany({ where: { care_event_id: ev.id }, orderBy: { revision_no: 'desc' } });
     expect(after[0].action).toBe('VOID');
   });

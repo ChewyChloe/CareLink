@@ -14,8 +14,8 @@ export function trendCard(child: { id: string; name: string }, items: TrendItem[
     flex: bubble([
       cardHeader(assetBase(), { sticker: 'journal', tint: C.sunSoft, kicker: '和自己平常比', title: `${child.name}這幾天有點不一樣` }),
       ...items.map((i) => ({ type: 'box', layout: 'vertical', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', spacing: 'xs', contents: [text(i.title, { weight: 'bold' }), text(i.detail, { size: 'sm', color: C.ink2 })] })),
-      text('只是把紀錄放在一起比，不是診斷，也可能是漏記。覺得寶寶不舒服，請看醫師', { size: 'xs', color: C.ink2 }),
-    ], open('看趨勢', `/reports?child_id=${child.id}`)),
+      text('只是把紀錄放在一起比，不是診斷，也可能是漏掉紀錄。覺得寶寶不舒服，請看醫師', { size: 'xs', color: C.ink2 }),
+    ], open('查看趨勢', `/reports?child_id=${child.id}`)),
   };
 }
 
@@ -32,11 +32,11 @@ export function devCard(child: { id: string; name: string }, stage: DevStage, q:
 
 export function devDoneCard(child: { id: string; name: string }, stage: DevStage): Card {
   return {
-    alt: `${child.name}的觀察記好了`,
+    alt: `${child.name}的觀察已記錄`,
     flex: bubble([
-      cardHeader(assetBase(), { sticker: 'confirm', tint: C.okSoft, kicker: `${child.name}的發展小問題`, title: '記好了，謝謝你' }),
+      cardHeader(assetBase(), { sticker: 'confirm', tint: C.okSoft, kicker: `${child.name}的發展小問題`, title: '已記錄，謝謝你' }),
       text(`保母和家長看到的會放在同一頁。${stage.window}都可以帶寶寶去做免費篩檢`, { size: 'sm', color: C.ink2 }),
-    ], open('看觀察摘要', `/development?child_id=${child.id}`)),
+    ], open('查看觀察摘要', `/development?child_id=${child.id}`)),
   };
 }
 

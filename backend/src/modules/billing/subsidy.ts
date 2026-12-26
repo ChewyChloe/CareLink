@@ -39,9 +39,9 @@ export interface SubsidyView {
 
 export function validateSubsidy(c: any): string[] {
   const money = (n: unknown) => n === null || (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100_000);
-  if (!c || typeof c.quasi_public !== 'boolean') return ['請選是不是準公共'];
-  if (!(c.category in SUBSIDY_TABLE)) return ['請選家庭身分'];
-  if (![1, 2, 3].includes(c.birth_order)) return ['請選第幾名子女'];
+  if (!c || typeof c.quasi_public !== 'boolean') return ['請選擇是不是準公共'];
+  if (!(c.category in SUBSIDY_TABLE)) return ['請選擇家庭身分'];
+  if (![1, 2, 3].includes(c.birth_order)) return ['請選擇第幾名子女'];
   if (!money(c.amount)) return ['補助金額要是整數'];
   if (!money(c.fee_cap)) return ['收費上限要是整數'];
   return [];
@@ -64,7 +64,7 @@ export function subsidyView(c: SubsidyConfig, plan: RatePlan, bill: MonthBill): 
     if (fee < monthly) { amount = fee; notes.push(`月費 ${fee.toLocaleString('en-US')} 低於補助標準，補助以實際月費為準`); }
     const hours = weeklyHours(plan);
     if (hours < MIN_WEEKLY_HOURS) notes.push(`契約每週 ${hours} 小時，補助要每週滿 ${MIN_WEEKLY_HOURS} 小時，請向居家托育服務中心確認`);
-    if (c.fee_cap !== null && fee > c.fee_cap) warnings.push(`月費 ${fee.toLocaleString('en-US')} 超過你填的準公共收費上限 ${c.fee_cap.toLocaleString('en-US')}。超收可能被終止準公共契約`);
+    if (c.fee_cap !== null && fee > c.fee_cap) warnings.push(`月費 ${fee.toLocaleString('en-US')} 超過你填寫的準公共收費上限 ${c.fee_cap.toLocaleString('en-US')}。超收可能被終止準公共契約`);
   }
   notes.push('頭尾兩個月不滿整月時，送托超過半個月算整月，其餘算半個月');
   return { monthly, amount, family_bears: Math.max(0, bill.subtotal - amount), notes, warnings };

@@ -10,8 +10,8 @@ describe('AI fill sheet: diaper, temperature, medicine and more', () => {
     const onSave = vi.fn(async () => {});
     render(<AiFillSheet result={{ transcript: '10點換尿布，餵藥', entries: [entry('DIAPER', {}), entry('MEDICATION', { medication_name: '退燒藥' })], manual: [] }}
       childName="小葵" manualLabels={[]} onClose={() => {}} onSave={onSave} onDone={() => {}} onManual={() => {}} />);
-    expect(screen.getByText('請填尿布狀況')).toBeTruthy();
-    expect(screen.getByText('請填劑量')).toBeTruthy();
+    expect(screen.getByText('請填寫尿布狀況')).toBeTruthy();
+    expect(screen.getByText('請填寫劑量')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '便便' }));
     fireEvent.change(screen.getByLabelText('劑量'), { target: { value: '5ml' } });
     const save = screen.getByRole('button', { name: '記錄這 2 筆' }) as HTMLButtonElement;

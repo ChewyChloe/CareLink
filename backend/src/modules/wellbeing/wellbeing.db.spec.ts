@@ -58,7 +58,7 @@ describe('wellbeing (live PostgreSQL)', () => {
     const now = new Date();
     const due = new Date(now.getTime() + 2 * 3600_000);
     const input = { medicine_name: '退燒藥水', dosage_text: '4 ml', due_at: [due.toISOString()] };
-    await expect(medication.create(cg, kid, input, now)).rejects.toThrow('由家長填');
+    await expect(medication.create(cg, kid, input, now)).rejects.toThrow('由家長填寫');
     await expect(medication.create(other, kid, input, now)).rejects.toThrow('not found');
     await expect(medication.create(mom, kid, { ...input, due_at: ['2020-01-01T00:00:00Z'] }, now)).rejects.toThrow('時間');
     const { orders } = await medication.create(mom, kid, input, now);
@@ -80,7 +80,7 @@ describe('wellbeing (live PostgreSQL)', () => {
     // pressed twice at once: one record
     await prisma.medicationOrder.update({ where: { id: o.id }, data: { due_at: now } });
     const said = (await Promise.all([postback.handle(cg, tap), postback.handle(cg, tap)])).map((r) => r.text!);
-    expect(said.filter((t) => t.startsWith('記好了'))).toHaveLength(1);
+    expect(said.filter((t) => t.startsWith('已記錄'))).toHaveLength(1);
     expect(said.filter((t) => t.includes('請不要再餵'))).toHaveLength(1);
     const events = await prisma.careEvent.findMany({ where: { child_id: kid, event_type: 'MEDICATION' }, include: { revisions: true } });
     expect(events).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('wellbeing (live PostgreSQL)', () => {
     };
     for (const l of ['會了', '會了', '還沒']) flex = (await answer(cg, flex, l)).flex;
     const last = await answer(cg, flex, '沒注意到');
-    expect(last.alt).toContain('記好了');
+    expect(last.alt).toContain('已記錄');
     const evening = at('2026-12-11T20:40');
     const [p] = await worker.devJobs('PARENT', evening, kid);
     await prisma.job.create({ data: p });

@@ -17,7 +17,7 @@ export const EventPhotos: React.FC<{ eventId: string; ids: string[]; canAdd: boo
       for (const f of files) { await uploadPhoto(`/api/care-events/${eventId}/photos`, f); sent++; }
       toast(`已加上 ${sent} 張照片`);
     } catch (e) {
-      toast(sent ? `加上 ${sent} 張，其他沒傳成功：${(e as Error).message}` : (e as Error).message);
+      toast(sent ? `加上 ${sent} 張，其他沒有上傳成功：${(e as Error).message}` : (e as Error).message);
     } finally { setBusy(false); if (sent) onChanged(); }
   };
   const remove = async (id: string) => {

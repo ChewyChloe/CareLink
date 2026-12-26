@@ -77,7 +77,7 @@ describe('handoff: diaper forecast', () => {
     expect(document.body.textContent).toMatch(/尿布大約剩 18 片.*平均一天用 5 片，大約12\/28（一）用完/);
     fireEvent.click(screen.getByRole('button', { name: '重新點數量' }));
     fireEvent.change(screen.getByLabelText(/剩下的片數/), { target: { value: '40' } });
-    fireEvent.click(screen.getByRole('button', { name: '存起來' }));
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await settleAll();
     const put = calls.find((c) => c.init.method === 'PUT');
     expect(put?.url).toBe('/api/children/B/diaper-count');
@@ -88,7 +88,7 @@ describe('handoff: diaper forecast', () => {
     mockFetch(serve({ ...forecast, left: null, per_day: null, runs_out_label: null, care_days_left: null, days_with_records: 0 }));
     renderPage(<HandoffPage />, { path: '/handoff?child_id=B', user: user('GUARDIAN') });
     await settleAll();
-    expect(document.body.textContent).toMatch(/保母點過數量後/);
+    expect(document.body.textContent).toMatch(/保母清點數量後/);
     expect(screen.queryByRole('button', { name: /幾片|點數量/ })).toBeNull();
   });
 });

@@ -181,7 +181,7 @@ export function draftFromReading(r: ContractReading): PlanDraft {
     read.push('副食費');
     if (r.meal_starts_later) {
       p.meals.from = typeof r.meal_start_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.meal_start_date) ? r.meal_start_date : null;
-      if (p.meals.from) read.push('開始餵副食品的日期'); else unread.push('開始餵副食品的日期（填了才會開始收）');
+      if (p.meals.from) read.push('開始餵副食品的日期'); else unread.push('開始餵副食品的日期（填寫後才會開始收費）');
     }
     if (money(r.holiday_per_meal)) { p.meals.holiday_per_meal = r.holiday_per_meal; read.push('假日餐食'); }
   }
@@ -192,8 +192,8 @@ export function draftFromReading(r: ContractReading): PlanDraft {
   } else unread.push('副食費');
 
   if (p.monthly.amount !== null) {
-    take('病假第幾天起退', r.sick_refund_from_day, (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31, (v) => { p.sick_leave.refund_from_day = v; });
-    take('病假退幾成', r.sick_refund_percent, (v) => typeof v === 'number' && v >= 0 && v <= 100, (v) => { p.sick_leave.refund_ratio = v / 100; });
+    take('病假第幾天起退費', r.sick_refund_from_day, (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31, (v) => { p.sick_leave.refund_from_day = v; });
+    take('病假退費比例', r.sick_refund_percent, (v) => typeof v === 'number' && v >= 0 && v <= 100, (v) => { p.sick_leave.refund_ratio = v / 100; });
     if (money(r.sick_daily_fee)) { p.sick_leave.daily_fee = r.sick_daily_fee; read.push('病假退費的日費'); }
     if (Number.isInteger(r.leave_refund_from_day) && r.leave_refund_from_day! >= 1 && r.leave_refund_from_day! <= 31 && typeof r.leave_refund_percent === 'number' && r.leave_refund_percent >= 0 && r.leave_refund_percent <= 100) {
       p.personal_leave = { refund_from_day: r.leave_refund_from_day!, refund_ratio: r.leave_refund_percent / 100 };
@@ -211,7 +211,7 @@ export function draftFromReading(r: ContractReading): PlanDraft {
 
   // A reading that does not hold together is not offered at all.
   const problems = validateRatePlan(p);
-  if (problems.length) throw new Error(`讀出來的數字不合理：${problems.join('、')}`);
+  if (problems.length) throw new Error(`讀取到的數字不合理：${problems.join('、')}`);
   const notes = (r.notes || []).filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 120)).slice(0, 8);
   return { template, plan: p, read, unread, notes };
 }

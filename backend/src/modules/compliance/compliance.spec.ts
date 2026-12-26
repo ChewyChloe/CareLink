@@ -19,11 +19,11 @@ describe('文件與期限的規則', () => {
     expect(docView(rule('REGISTRATION'), { kind: 'REGISTRATION', due_date: '2026-12-20', hours: null, year: null }, T).urgency).toBe('OVERDUE');
   });
 
-  it('沒填日期就說還沒填，不亂猜', () => {
+  it('沒填寫日期就說還沒填寫，不亂猜', () => {
     expect(docView(rule('HEALTH_CHECK'), undefined, T).urgency).toBe('UNSET');
   });
 
-  it('在職訓練：今年時數和 18 小時比；去年填的不算今年', () => {
+  it('在職訓練：今年時數和 18 小時比；去年填寫的不算今年', () => {
     expect(docView(rule('TRAINING'), { kind: 'TRAINING', due_date: null, hours: 18, year: 2026 }, T).urgency).toBe('DONE');
     const short = docView(rule('TRAINING'), { kind: 'TRAINING', due_date: null, hours: 12, year: 2026 }, T);
     expect(short.urgency).toBe('URGENT');

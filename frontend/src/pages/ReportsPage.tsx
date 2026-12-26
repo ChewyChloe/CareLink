@@ -75,7 +75,7 @@ export const ReportsPage: React.FC = () => {
             icon="event_busy"
             title={`${monthLabel}還沒有紀錄`}
             description="保母記錄喝奶、睡眠後，這裡會整理成每天的趨勢"
-            action={<Button variant="outline" size="sm" onClick={() => navigate(ins.hrefFor('calendar'))}>看月曆</Button>}
+            action={<Button variant="outline" size="sm" onClick={() => navigate(ins.hrefFor('calendar'))}>查看月曆</Button>}
             className="py-6"
           />
         ) : (
@@ -139,7 +139,7 @@ export const ReportsPage: React.FC = () => {
 
         <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2 border-t border-rule pt-3">
           <span aria-hidden className="shrink-0 w-6 h-6 rounded-full border-2 border-ink-2 text-[13px] leading-5 text-center">i</span>
-          數字都是保母和家長記的，沒有和別的孩子比較，也不是醫療建議
+          數字都是保母和家長記錄的，沒有和別的孩子比較，也不是醫療建議
         </p>
       </>
     );

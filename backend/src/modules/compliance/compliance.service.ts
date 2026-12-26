@@ -160,7 +160,7 @@ export class ComplianceService {
       records: await this.recordDays(userId, now),
       points_note: city === '臺北市'
         ? '記分依「臺北市居家托育人員輔導管理原則」：一年內累計，3 到 5 分暫停媒合 3 個月，同一項再犯加倍。'
-        : city ? `${city}的考核方式請看你的居家托育服務中心公告；這裡只列全國辦法規定的期限。` : '填了縣市（假日與縣市）後，有公告記分的縣市會顯示分數。',
+        : city ? `${city}的考核方式請看你的居家托育服務中心公告；這裡只列全國辦法規定的期限。` : '填寫縣市（假日與縣市）後，有公告記分的縣市會顯示分數。',
       national_note: NATIONAL_NOTE,
       training_hours: TRAINING_HOURS,
     };

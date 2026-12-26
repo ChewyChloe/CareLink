@@ -39,18 +39,18 @@ export function pairStays(points: Point[], dates: string[], now: Date): { stays:
   let open: Date | null = null;
   for (const p of sorted) {
     if (p.type === 'CHECK_IN') {
-      if (open && inMonth.has(localDate(open))) warnings.push(`${md(localDate(open))} 有到達，但沒有記離開時間，這次沒算進帳單`);
+      if (open && inMonth.has(localDate(open))) warnings.push(`${md(localDate(open))} 有到達，但沒有記錄離開時間，這次沒有計入帳單`);
       open = p.at;
       continue;
     }
     if (!open) {
-      if (inMonth.has(localDate(p.at))) warnings.push(`${md(localDate(p.at))} ${hm(p.at)} 有離開，但前面沒有到達紀錄，這次沒算進帳單`);
+      if (inMonth.has(localDate(p.at))) warnings.push(`${md(localDate(p.at))} ${hm(p.at)} 有離開，但前面沒有到達紀錄，這次沒有計入帳單`);
       continue;
     }
     const day = localDate(open);
     const minutes = (p.at.getTime() - open.getTime()) / 60_000;
     if (inMonth.has(day)) {
-      if (minutes > MAX_STAY_MINUTES) warnings.push(`${md(day)} 到達到離開超過 36 小時，可能少記一次離開，這次沒算進帳單`);
+      if (minutes > MAX_STAY_MINUTES) warnings.push(`${md(day)} 到達到離開超過 36 小時，可能少記錄一次離開，這次沒有計入帳單`);
       else {
         const start = localMinutes(open);
         const list = stays.get(day) || [];
@@ -62,7 +62,7 @@ export function pairStays(points: Point[], dates: string[], now: Date): { stays:
   }
   // Still at the caregiver's now is not a problem; an old open stay is.
   if (open && inMonth.has(localDate(open)) && now.getTime() - open.getTime() > 20 * 3600_000) {
-    warnings.push(`${md(localDate(open))} 有到達，但沒有記離開時間，這次沒算進帳單`);
+    warnings.push(`${md(localDate(open))} 有到達，但沒有記錄離開時間，這次沒有計入帳單`);
   }
   return { stays, warnings };
 }

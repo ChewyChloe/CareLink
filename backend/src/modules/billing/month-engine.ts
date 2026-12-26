@@ -211,7 +211,7 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
     const { from, amount, holiday_per_meal: perMeal } = plan.meals;
     // Charged whole from the month it begins, whatever day that is.
     if (from === undefined || (from !== null && from.slice(0, 7) <= input.period)) {
-      lines.push({ key: 'MEAL', type: 'MEAL', label: '副食費', date: null, detail: from?.slice(0, 7) === input.period ? `${md(from)} 開始餵副食品，當月起收` : '每月固定', amount, cash_paid: false });
+      lines.push({ key: 'MEAL', type: 'MEAL', label: '副食費', date: null, detail: from?.slice(0, 7) === input.period ? `${md(from)} 開始餵副食品，當月起收費` : '每月固定', amount, cash_paid: false });
     }
     if (perMeal && holidayMeals) lines.push({ key: 'MEAL:HOLIDAY', type: 'MEAL', label: '假日餐食', date: null, detail: `假日 ${holidayMeals} 餐，每餐 ${perMeal}`, amount: holidayMeals * perMeal, cash_paid: false });
   } else if (plan.meals.mode === 'PER_DAY') {

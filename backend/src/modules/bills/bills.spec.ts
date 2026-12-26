@@ -83,7 +83,7 @@ describe('帳單 (live PostgreSQL)', () => {
     const by = Object.fromEntries(m.bill!.lines.map((l) => [l.key, l.amount]));
     expect(by).toMatchObject({ BASE: 19000, 'OVERTIME:2026-12-01': 196, 'TEMP:2026-12-05': 800, 'MEAL:WORKDAY': 200, 'MEAL:HOLIDAY': 200, SICK_REFUND: -450 });
     expect(m.bill!.amount_due).toBe(19000 + 196 + 800 + 400 - 450);
-    expect(m.warnings).toEqual(['12/3 有到達，但沒有記離開時間，這次沒算進帳單']);
+    expect(m.warnings).toEqual(['12/3 有到達，但沒有記錄離開時間，這次沒有計入帳單']);
     expect(m.holidays).toContain('2026-12-25');
     expect(m.absences).toHaveLength(4);
     // the month calendar: one cell per day
@@ -97,7 +97,7 @@ describe('帳單 (live PostgreSQL)', () => {
 
   it('festival bonus and cash: a missing amount blocks sending; cash paid is not due again', async () => {
     await bills.setExtras(ids.caregiver, ids.child, P, [{ key: 'spring', label: '春節禮金', amount: null }]);
-    await expect(bills.send(ids.caregiver, ids.child, P)).rejects.toThrow('還有金額沒填：春節禮金');
+    await expect(bills.send(ids.caregiver, ids.child, P)).rejects.toThrow('還有金額沒填寫：春節禮金');
     await bills.setExtras(ids.caregiver, ids.child, P, [{ key: 'spring', label: '春節禮金', amount: 1000 }]);
     const m = await bills.setCash(ids.caregiver, ids.child, P, 'TEMP:2026-12-05', true);
     expect(m.bill!.cash_paid_total).toBe(800);

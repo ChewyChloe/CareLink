@@ -24,19 +24,19 @@ export function describePlan(p: RatePlan): Array<[string, string]> {
   const temp = (t: TempCareRates) => t.day_rate === null
     ? `每小時 ${t.hourly}`
     : `每小時 ${t.hourly}，超過 ${t.day_threshold_hours} 小時算一天 ${t.day_rate}（一天 ${t.day_hours} 小時）`;
-  const meals = p.meals.mode === 'NONE' ? '不另收' : p.meals.mode === 'MONTHLY' ? `每月 ${p.meals.amount}${p.meals.from === null ? '，還沒開始餵，先不收' : p.meals.from ? `，${slash(p.meals.from)} 那個月起收` : ''}${p.meals.holiday_per_meal ? `；假日有來，每餐 ${p.meals.holiday_per_meal}` : ''}` : `平日每天 ${p.meals.weekday}，假日每天 ${p.meals.holiday}`;
+  const meals = p.meals.mode === 'NONE' ? '不另外收費' : p.meals.mode === 'MONTHLY' ? `每月 ${p.meals.amount}${p.meals.from === null ? '，還沒開始餵，先不收費' : p.meals.from ? `，${slash(p.meals.from)} 那個月起收費` : ''}${p.meals.holiday_per_meal ? `；假日有來，每餐 ${p.meals.holiday_per_meal}` : ''}` : `平日每天 ${p.meals.weekday}，假日每天 ${p.meals.holiday}`;
   const days = p.monthly.weekdays.map((d) => WEEKDAY_LABEL[d - 1]).join('、');
   const daily = p.monthly.amount !== null;
   return [
-    ['怎麼來', daily ? `平日日托，每月 ${p.monthly.amount}，週${days} ${p.monthly.start} 到 ${p.monthly.end}` : '沒有月費，每次來才算（臨托、假日、夜托）'],
+    ['怎麼來', daily ? `平日日托，每月 ${p.monthly.amount}，週${days} ${p.monthly.start} 到 ${p.monthly.end}` : '沒有月費，每次來才計費（臨托、假日、夜托）'],
     ...(daily ? [['延托', `${p.monthly.end} 後接，每小時 ${p.overtime_hourly}${(p.overtime_changes || []).map((c) => `（${slash(c.from)} 起 ${c.hourly}）`).join('')}，每 ${p.unit_minutes} 分鐘一單位，不滿一單位算一單位`] as [string, string]] : []),
     ['平日臨托', temp(p.temp.weekday)],
     ['假日臨托', temp(p.temp.holiday)],
     ['夜托', `${p.night.start} 到隔天 ${p.night.end}，平日每晚 ${p.night.weekday_rate}，假日每晚 ${p.night.holiday_rate}${p.night.morning_extra_until ? `；隔天 ${p.night.end} 到 ${p.night.morning_extra_until} 按平日臨托時薪另計` : ''}`],
     ['副食費', meals],
-    ...(daily ? [['病假退費', `有醫院收據，連續病假第 ${p.sick_leave.refund_from_day} 天起退日費的 ${Math.round(p.sick_leave.refund_ratio * 100)}%${p.sick_leave.daily_fee === null ? '（日費還沒填）' : `，日費 ${p.sick_leave.daily_fee}`}`] as [string, string]] : []),
+    ...(daily ? [['病假退費', `有醫院收據，連續病假第 ${p.sick_leave.refund_from_day} 天起退日費的 ${Math.round(p.sick_leave.refund_ratio * 100)}%${p.sick_leave.daily_fee === null ? '（日費還沒填寫）' : `，日費 ${p.sick_leave.daily_fee}`}`] as [string, string]] : []),
     ...(daily && p.personal_leave ? [['家長請假退費', `不是生病、連續請假第 ${p.personal_leave.refund_from_day} 天起退日費的 ${Math.round(p.personal_leave.refund_ratio * 100)}%`] as [string, string]] : []),
-    ['佳節禮金', p.festival_bonuses.length ? p.festival_bonuses.map((b) => `${b.label} ${b.amount ?? '還沒填'}`).join('、') : '沒有'],
+    ['佳節禮金', p.festival_bonuses.length ? p.festival_bonuses.map((b) => `${b.label} ${b.amount ?? '還沒填寫'}`).join('、') : '沒有'],
   ];
 }
 
@@ -94,16 +94,16 @@ export function RatePlanPage() {
   }
 
   const body = () => {
-    if (!childId) return <EmptyState icon="child_care" title="還沒有孩子" description="接受照護邀請後，就能在這裡看收費方式" />;
+    if (!childId) return <EmptyState icon="child_care" title="還沒有孩子" description="接受照護邀請後，就能在這裡查看收費方式" />;
     if (res.error && !res.data) return <ErrorState message={`載入失敗：${res.error.message}`} onRetry={res.reload} />;
     if (!res.data || !plan) return <LoadingState label="載入收費方式" rows={3} />;
     const d = res.data;
 
     if (!d.can_edit) {
-      if (!d.plan) return <EmptyState icon="receipt_long" title="保母還沒填收費方式" description="保母照紙本契約填好後，會在這裡請你核對" />;
+      if (!d.plan) return <EmptyState icon="receipt_long" title="保母還沒填寫收費方式" description="保母照紙本契約填寫完成後，會在這裡請你核對" />;
       return (
         <>
-          <p className="text-[16px] text-ink-2">保母照紙本契約填的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕</p>
+          <p className="text-[16px] text-ink-2">保母照紙本契約填寫的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕</p>
           <ContractPhotos childId={childId} />
           <dl className="rounded-[20px] bg-paper-raised border border-rule px-4">
             {describePlan(d.plan).map(([k, v], i) => (
@@ -115,9 +115,9 @@ export function RatePlanPage() {
           </dl>
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
           {d.parent_checked_at
-            ? <InlineAlert tone="success">{day(d.parent_checked_at)} 已核對，和紙本一樣。保母之後改了數字，會再請你核對</InlineAlert>
+            ? <InlineAlert tone="success">{day(d.parent_checked_at)} 已核對，和紙本一樣。保母之後修改數字，會再請你核對</InlineAlert>
             : <Button block size="lg" loading={busy} onClick={check}>和紙本契約一樣</Button>}
-          <p className="text-[14px] text-ink-2">不一樣的話，請直接跟保母說，保母改好後會再請你核對</p>
+          <p className="text-[14px] text-ink-2">不一樣的話，請直接跟保母說，保母修改後會再請你核對</p>
           <SubsidySettings childId={childId} />
           <EstimateCard childId={childId} enrolled={d.plan.monthly.amount !== null} fullWeek={d.plan.monthly.amount !== null && d.plan.monthly.weekdays.length >= 5} />
         </>
@@ -128,7 +128,7 @@ export function RatePlanPage() {
     return (
       <>
         {d.plan && (d.parent_checked_at && !recheck
-          ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。改了數字會再請家長核對</InlineAlert>
+          ? <InlineAlert tone="success">家長 {day(d.parent_checked_at)} 核對過。修改數字會再請家長核對</InlineAlert>
           : <InlineAlert tone="info">家長還沒核對。儲存後家長會看到，請他們和紙本比對</InlineAlert>)}
 
         <ContractPhotos childId={childId} onChanged={() => { setRecheck(true); photos.reload(); }} />
@@ -148,7 +148,7 @@ export function RatePlanPage() {
             options={[{ value: 'DAILY', label: '平日日托' }, { value: 'ONLY', label: '臨托・假日・夜托' }]} />
           <p className="text-[14px] text-ink-2">{plan.monthly.amount !== null
             ? '每月收月費，固定的日子來；晚接算延托，其他時間算臨托或夜托'
-            : '沒有月費，每次來才算：平日算平日臨托，假日算假日臨托，過夜算夜托'}</p>
+            : '沒有月費，每次來才計費：平日算平日臨托，假日算假日臨托，過夜算夜托'}</p>
           {plan.monthly.amount !== null && (
             <>
               <Num label="每月" value={plan.monthly.amount} onChange={(v) => edit((p) => { p.monthly.amount = v ?? 0; })} unit="元" />
@@ -194,7 +194,7 @@ export function RatePlanPage() {
         {(['weekday', 'holiday'] as const).map((k) => (
           <Section key={k} title={k === 'weekday' ? '平日臨托' : '假日臨托'}>
             <Num label="每小時" value={t[k].hourly} onChange={(v) => edit((p) => { p.temp[k].hourly = v ?? 0; })} unit="元" />
-            <Toggle label="待得久，改收一天的價錢" on={t[k].day_rate !== null} onChange={(on) => edit((p) => { p.temp[k].day_rate = on ? (k === 'weekday' ? 1300 : 2000) : null; })} />
+            <Toggle label="待得久，改以一天的價錢計費" on={t[k].day_rate !== null} onChange={(on) => edit((p) => { p.temp[k].day_rate = on ? (k === 'weekday' ? 1300 : 2000) : null; })} />
             {t[k].day_rate !== null && (
               <>
                 <Num label="一天的價錢" value={t[k].day_rate} onChange={(v) => edit((p) => { p.temp[k].day_rate = v ?? 0; })} unit="元" />
@@ -219,21 +219,21 @@ export function RatePlanPage() {
         </Section>
 
         <Section title="副食費">
-          <ChoiceChips label="副食怎麼算" value={plan.meals.mode} onChange={(m) => edit((p) => { p.meals = m === 'NONE' ? { mode: 'NONE' } : m === 'MONTHLY' ? { mode: 'MONTHLY', amount: 1500 } : { mode: 'PER_DAY', weekday: 200, holiday: 200 }; })}
-            options={[{ value: 'NONE', label: '不另收' }, { value: 'MONTHLY', label: '每月固定' }, { value: 'PER_DAY', label: '有來才算' }]} />
+          <ChoiceChips label="副食費計算方式" value={plan.meals.mode} onChange={(m) => edit((p) => { p.meals = m === 'NONE' ? { mode: 'NONE' } : m === 'MONTHLY' ? { mode: 'MONTHLY', amount: 1500 } : { mode: 'PER_DAY', weekday: 200, holiday: 200 }; })}
+            options={[{ value: 'NONE', label: '不另外收費' }, { value: 'MONTHLY', label: '每月固定' }, { value: 'PER_DAY', label: '有來才計費' }]} />
           {plan.meals.mode === 'MONTHLY' && <Num label="每月" value={plan.meals.amount} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.amount = v ?? 0; })} unit="元" />}
           {plan.meals.mode === 'MONTHLY' && (
             <>
-              <Toggle label="開始餵副食品的那個月才收" on={plan.meals.from !== undefined} onChange={(on) => edit((p) => { if (p.meals.mode !== 'MONTHLY') return; if (on) p.meals.from = null; else delete p.meals.from; })} />
+              <Toggle label="開始餵副食品的那個月才收費" on={plan.meals.from !== undefined} onChange={(on) => edit((p) => { if (p.meals.mode !== 'MONTHLY') return; if (on) p.meals.from = null; else delete p.meals.from; })} />
               {plan.meals.from !== undefined && (
                 <>
-                  <DateField label="哪天開始餵（還沒開始先空著）" value={plan.meals.from || ''} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.from = v || null; })} />
-                  {plan.meals.from === null && <p className="text-[14px] text-ink-2">日期空著的時候，帳單不會收副食費</p>}
+                  <DateField label="哪天開始餵（還沒開始先留空）" value={plan.meals.from || ''} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.from = v || null; })} />
+                  {plan.meals.from === null && <p className="text-[14px] text-ink-2">日期空白的時候，帳單不會收取副食費</p>}
                 </>
               )}
-              <Toggle label="假日餐食另外按餐收" on={plan.meals.holiday_per_meal != null} onChange={(on) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.holiday_per_meal = on ? 100 : null; })} />
+              <Toggle label="假日餐食另外按餐收費" on={plan.meals.holiday_per_meal != null} onChange={(on) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.holiday_per_meal = on ? 100 : null; })} />
               {plan.meals.holiday_per_meal != null && <Num label="假日每餐" value={plan.meals.holiday_per_meal} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.holiday_per_meal = v ?? 0; })} unit="元" />}
-              {plan.meals.holiday_per_meal != null && <p className="text-[14px] text-ink-2">照假日那天的用餐紀錄算餐數</p>}
+              {plan.meals.holiday_per_meal != null && <p className="text-[14px] text-ink-2">照假日那天的用餐紀錄計算餐數</p>}
             </>
           )}
           {plan.meals.mode === 'PER_DAY' && (
@@ -248,10 +248,10 @@ export function RatePlanPage() {
         <Section title="病假退費（要有醫院收據）">
             <div className="grid grid-cols-2 gap-3">
               <Num label="連續第幾天起" value={plan.sick_leave.refund_from_day} onChange={(v) => edit((p) => { p.sick_leave.refund_from_day = v ?? 1; })} unit="天" />
-              <Num label="退幾成" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
+              <Num label="退費比例" value={Math.round(plan.sick_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.sick_leave.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
             </div>
             <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
-            {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出</p>}
+            {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填寫：有病假要退費時，帳單會先寫「待設定」，填寫後才能送出</p>}
           </Section>
         )}
 
@@ -262,9 +262,9 @@ export function RatePlanPage() {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <Num label="連續第幾天起" value={plan.personal_leave.refund_from_day} onChange={(v) => edit((p) => { p.personal_leave!.refund_from_day = v ?? 1; })} unit="天" />
-                  <Num label="請假退幾成" value={Math.round(plan.personal_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.personal_leave!.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
+                  <Num label="請假退費比例" value={Math.round(plan.personal_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.personal_leave!.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
                 </div>
-                <p className="text-[14px] text-ink-2">用上面病假退費的「一天的費用」算</p>
+                <p className="text-[14px] text-ink-2">用上面病假退費的「一天的費用」計算</p>
               </>
             ) : <p className="text-[14px] text-ink-2">現在是事假不退費</p>}
           </Section>
@@ -278,8 +278,8 @@ export function RatePlanPage() {
               <Button type="button" size="sm" variant="ghost" className="h-12" onClick={() => edit((p) => { p.festival_bonuses.splice(i, 1); })}>刪除</Button>
             </div>
           ))}
-          <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => edit((p) => { p.festival_bonuses.push({ label: '', amount: null }); })}>加一個禮金</Button>
-          <p className="text-[14px] text-ink-2">禮金不會自動加進帳單，到了那個月在帳單上按「加上禮金」</p>
+          <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => edit((p) => { p.festival_bonuses.push({ label: '', amount: null }); })}>新增禮金</Button>
+          <p className="text-[14px] text-ink-2">禮金不會自動加入帳單，到了那個月在帳單上按「加上禮金」</p>
         </Section>
 
         <SubsidySettings childId={childId} />
@@ -304,7 +304,7 @@ export function RatePlanPage() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <CareIcon name="billing" size={56} />
-          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填，帳單會照這些數字和到達、離開時間自動算</p>
+          <p className="text-[15px] text-ink-2 flex-1">照紙本契約填寫，帳單會照這些數字和到達、離開時間自動計算</p>
         </div>
         {body()}
       </div>
@@ -323,7 +323,7 @@ const Num: React.FC<{ label: string; value: number | null; onChange: (v: number 
   <label className="flex flex-col justify-between gap-1 text-[14px] text-ink-2 min-w-0">
     {label}
     <span className="relative">
-      <TextInput aria-label={label} inputMode="numeric" value={value === null ? '' : String(value)} placeholder={nullable ? '還沒填' : '0'}
+      <TextInput aria-label={label} inputMode="numeric" value={value === null ? '' : String(value)} placeholder={nullable ? '還沒填寫' : '0'}
         onChange={(e) => { const raw = e.target.value.replace(/[^\d]/g, ''); onChange(raw === '' ? (nullable ? null : 0) : Number(raw)); }}
         className={cx('text-[18px]', unit && (unit.length > 1 ? 'pr-14' : 'pr-9'))} />
       {unit && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-2 pointer-events-none">{unit}</span>}

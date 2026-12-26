@@ -84,7 +84,7 @@ export class SupplyFlexBuilder extends FlexFormat {
       text(daysWaiting ? `提醒過 ${daysWaiting} 天了，保母那邊還沒收到` : '準備好後按一下，保母就知道了', { size: 'xs', color: C.ink2 }),
     ], [
       sunButton('我已準備', { type: 'postback', data: `action=supply_packed&id=${supplyTaskId}`, displayText: `${itemName}準備好了` }),
-      ...(shop ? [linkButton('看購買選項', C.ink2, { type: 'uri', uri: shop })] : []),
+      ...(shop ? [linkButton('查看購買選項', C.ink2, { type: 'uri', uri: shop })] : []),
     ]);
   }
 
@@ -94,6 +94,6 @@ export class SupplyFlexBuilder extends FlexFormat {
     return bubble([
       cardHeader(base, { sticker: 'confirm', tint: C.okSoft, kicker: '用品交班', title: params.title }),
       text(params.detail, { size: 'sm', color: C.ink2 }),
-    ], params.appUrl ? [sunButton('看交班', { type: 'uri', label: '看交班', uri: params.appUrl })] : []);
+    ], params.appUrl ? [sunButton('查看交班', { type: 'uri', label: '查看交班', uri: params.appUrl })] : []);
   }
 }

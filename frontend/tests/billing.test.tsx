@@ -37,7 +37,7 @@ const month = (over: Partial<MonthResponse> = {}): MonthResponse => ({
 
 describe('帳單', () => {
   it('the caregiver marks cash paid on the day, sees what is missing from the records, and sends the bill', async () => {
-    let state = month({ warnings: ['12/3 有到達，但沒有記離開時間，這次沒算進帳單'] });
+    let state = month({ warnings: ['12/3 有到達，但沒有記錄離開時間，這次沒有計入帳單'] });
     const calls = mockFetch((url, init) => {
       if (url === '/api/children/A/bills/2026-12') return json(state);
       if (url.endsWith('/cash')) {
@@ -52,12 +52,12 @@ describe('帳單', () => {
     await settleAll();
     expect(text()).toMatch(/還沒送出/);
     expect(text()).toMatch(/NT\$20,000/);
-    expect(text()).toMatch(/12\/3 有到達，但沒有記離開時間/);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: '當天收了現金' })[0]);
+    expect(text()).toMatch(/12\/3 有到達，但沒有記錄離開時間/);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: '當天已收現金' })[0]);
     await settleAll();
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/cash'))!.init.body))).toEqual({ key: 'TEMP:2026-12-05', paid: true });
     expect(text()).toMatch(/已付現/);
-    expect(screen.getAllByRole('checkbox', { name: '當天收了現金' })[0]).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getAllByRole('checkbox', { name: '當天已收現金' })[0]).toHaveAttribute('aria-checked', 'true');
     expect(text()).toMatch(/已收現金 NT\$800/);
     fireEvent.click(screen.getByRole('button', { name: '送出給家長' }));
     await settleAll();
@@ -71,7 +71,7 @@ describe('帳單', () => {
     mockFetch(() => json(state));
     renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: caregiver });
     await settleAll();
-    expect(text()).toMatch(/還有金額沒填/);
+    expect(text()).toMatch(/還有金額沒填寫/);
     expect(text()).toMatch(/待設定/);
     expect(screen.queryByRole('button', { name: '送出給家長' })).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('帳單', () => {
     });
     renderPage(<BillingPage />, { path: '/billing?period=2026-12', user: mom });
     await settleAll();
-    expect(screen.queryByRole('checkbox', { name: '當天收了現金' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: '當天已收現金' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^12月5日/ }));
     expect(text()).toMatch(/假日臨托/);
     expect(screen.queryByRole('button', { name: '病假・有收據' })).toBeNull();
@@ -160,7 +160,7 @@ describe('收費方式', () => {
     fireEvent.click(screen.getByRole('radio', { name: '臨托・假日・夜托' }));
     expect(screen.queryByLabelText('延托每小時')).toBeNull();
     expect(screen.queryByLabelText('一天的費用')).toBeNull();
-    expect(text()).toMatch(/沒有月費，每次來才算/);
+    expect(text()).toMatch(/沒有月費，每次來才計費/);
     fireEvent.click(screen.getByRole('button', { name: '儲存收費方式' }));
     await settleAll();
     const sent = JSON.parse(String(calls.find((c) => c.init.method === 'PUT')!.init.body));
@@ -180,6 +180,6 @@ describe('收費方式', () => {
     await settleAll();
     expect(calls.some((c) => c.url.endsWith('/rate-plan/check'))).toBe(true);
     expect(text()).toMatch(/已核對，和紙本一樣/);
-    expect(describePlan(plan)[6][1]).toMatch(/日費還沒填/);
+    expect(describePlan(plan)[6][1]).toMatch(/日費還沒填寫/);
   });
 });

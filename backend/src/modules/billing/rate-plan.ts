@@ -134,7 +134,7 @@ export function validateRatePlan(p: RatePlan): string[] {
     if (!money(v)) errors.push(`${label}要是 0 到 1,000,000 的整數`);
   };
   if (!p || p.version !== 1) return ['費率方案格式不正確'];
-  if (!p.name?.trim()) errors.push('請填方案名稱');
+  if (!p.name?.trim()) errors.push('請填寫方案名稱');
   price(p.monthly.amount, '月費', true);
   time(p.monthly.start, '日托開始');
   time(p.monthly.end, '日托結束');
@@ -156,7 +156,7 @@ export function validateRatePlan(p: RatePlan): string[] {
   if (p.overtime_changes !== undefined) {
     if (!Array.isArray(p.overtime_changes) || p.overtime_changes.length > 10) errors.push('延托調整最多 10 次');
     else for (const c of p.overtime_changes) {
-      if (!ISO_DATE.test(c?.from)) errors.push('延托調整要填開始日期');
+      if (!ISO_DATE.test(c?.from)) errors.push('延托調整要填寫開始日期');
       price(c?.hourly, '調整後的延托時薪');
     }
   }

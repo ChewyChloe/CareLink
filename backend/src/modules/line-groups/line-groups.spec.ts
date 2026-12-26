@@ -254,7 +254,7 @@ describe('LINE groups (live PostgreSQL)', () => {
 
     // Without a contract end time it cannot be worked out: asked, with where to set it.
     await say('湯圓延托 30分鐘');
-    expect(texts.pop()).toMatch(/^湯圓的收費方式還沒填日托時間/);
+    expect(texts.pop()).toMatch(/^湯圓的收費方式還沒填寫日托時間/);
     // With the contract's 18:00, 30 minutes more is 18:30: nothing to ask.
     await prisma.childRatePlan.create({ data: { child_id: big.id, template: 'NEW_BABY', plan: RATE_PLAN_TEMPLATES.NEW_BABY as any, updated_by: caregiver.id } });
     await say('湯圓延托 30分鐘');

@@ -20,14 +20,14 @@ export function VisitPackPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!caregiver) return <EmptyState icon="lock" title="訪視資料由保母匯出" description="家長可以到「紀錄驗證」核對紀錄有沒有被改過" />;
+    if (!caregiver) return <EmptyState icon="lock" title="訪視資料由保母匯出" description="家長可以到「紀錄驗證」核對紀錄有沒有被修改過" />;
     const kids = res.data?.children || [];
-    const missing = kids.flatMap((k) => [!k.has_birth_date && `${k.name}還沒填生日`, !k.contract_photos && `${k.name}還沒放契約照片`].filter(Boolean) as string[]);
+    const missing = kids.flatMap((k) => [!k.has_birth_date && `${k.name}還沒填寫生日`, !k.contract_photos && `${k.name}還沒上傳契約照片`].filter(Boolean) as string[]);
     return (
       <>
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
           <div className="flex-1">
-            <h2 className="text-[24px] leading-8 text-ink font-heavy">訪視資料一份印好</h2>
+            <h2 className="text-[24px] leading-8 text-ink font-heavy">訪視資料整理成一份</h2>
             <p className="text-[15px] leading-6 text-ink-2 mt-1">出席、日常紀錄、用藥與健康、契約照片和驗證單，整理成一個 PDF</p>
           </div>
           <CareIcon name="journal" size={84} />
@@ -53,12 +53,12 @@ export function VisitPackPage() {
         <Card className="flex flex-col gap-2">
           <h2 className="text-[21px] text-ink font-heavy">這些要自己準備紙本</h2>
           <ul className="list-disc pl-5 text-[16px] leading-8 text-ink">{BRING.map((x) => <li key={x}>{x}</li>)}</ul>
-          <p className="text-[15px] leading-6 text-ink-2">寶寶的本名和性別，請印出來後在 PDF 的空格手寫</p>
+          <p className="text-[15px] leading-6 text-ink-2">寶寶的本名和性別，請列印後在 PDF 的空格手寫</p>
         </Card>
         <p className="text-[14px] leading-6 text-ink-2">
-          依《居家式托育服務提供者登記及管理辦法》第 18、19 條整理。PDF 裡有寶寶的個人資料，印出前請再看一次契約照片的個資有沒有遮好
+          依《居家式托育服務提供者登記及管理辦法》第 18、19 條整理。PDF 裡有寶寶的個人資料，列印前請再檢查一次契約照片的個資有沒有遮好
         </p>
-        <Link to="/ledger" className="text-[16px] text-accent font-medium-ink py-2 self-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">核對紀錄有沒有被改過 ›</Link>
+        <Link to="/ledger" className="text-[16px] text-accent font-medium-ink py-2 self-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">核對紀錄有沒有被修改過 ›</Link>
       </>
     );
   };

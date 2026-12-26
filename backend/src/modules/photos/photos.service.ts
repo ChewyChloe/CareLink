@@ -69,17 +69,17 @@ export class PhotosService {
   }
 
   async addContract(userId: string, childId: string, file: { buffer: Buffer } | undefined) {
-    if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以放契約照片');
+    if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以上傳契約照片');
     this.check(file);
     if ((await this.prisma.childContractPhoto.count({ where: { child_id: childId } })) >= MAX_CONTRACT_PHOTOS) throw new BadRequestException(`契約照片最多 ${MAX_CONTRACT_PHOTOS} 張`);
     // Personal data is covered before anything is kept; without that, nothing is kept.
-    if (!this.redactor?.ready) throw new ServiceUnavailableException('自動遮個資還沒設定好，暫時不能放契約照片');
+    if (!this.redactor?.ready) throw new ServiceUnavailableException('自動遮個資還沒設定好，暫時不能上傳契約照片');
     let covered: Buffer;
     try {
       covered = (await this.redactor.redact(file!.buffer)).buffer;
     } catch (e: any) {
       this.logger.warn(`contract photo not covered: ${e?.message}`);
-      throw new ServiceUnavailableException('這張照片沒辦法自動遮個資，所以沒有存。請稍後再試，或拍清楚一點再傳');
+      throw new ServiceUnavailableException('這張照片沒辦法自動遮個資，所以沒有儲存。請稍後再試，或拍清楚一點再上傳');
     }
     const id = randomUUID();
     const key = `children/${childId}/contract/${id}.jpg`;
@@ -93,7 +93,7 @@ export class PhotosService {
   }
 
   async removeContract(userId: string, childId: string, photoId: string) {
-    if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以刪契約照片');
+    if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以刪除契約照片');
     const row = await this.prisma.childContractPhoto.findFirst({ where: { id: photoId, child_id: childId } });
     if (!row) throw new NotFoundException('找不到這張照片');
     await this.prisma.$transaction([
@@ -110,16 +110,16 @@ export class PhotosService {
    */
   async readContract(userId: string, childId: string): Promise<PlanDraft & { pages: number }> {
     if ((await this.sideOf(userId, childId)) !== 'CAREGIVER') throw new ForbiddenException('只有保母可以從契約照片帶入收費方式');
-    if (!this.reader?.ready) throw new ServiceUnavailableException('讀契約的功能還沒設定好，請先自己填');
+    if (!this.reader?.ready) throw new ServiceUnavailableException('讀取契約的功能還沒設定好，請先自己填寫');
     const rows = await this.prisma.childContractPhoto.findMany({ where: { child_id: childId }, orderBy: { created_at: 'asc' }, take: MAX_PAGES_READ });
-    if (!rows.length) throw new BadRequestException('請先放契約照片');
+    if (!rows.length) throw new BadRequestException('請先上傳契約照片');
     const pages = (await Promise.all(rows.map((r) => this.storage.get(r.object_key)))).filter((b): b is Buffer => Boolean(b));
     if (!pages.length) throw new NotFoundException('找不到契約照片');
     try {
       return { ...draftFromReading(await this.reader.read(pages)), pages: pages.length };
     } catch (e: any) {
       this.logger.warn(`contract not read: ${e?.message}`);
-      throw new ServiceUnavailableException('這次沒辦法從照片讀出收費方式，請自己填，或把有收費條文的那幾頁拍清楚再試');
+      throw new ServiceUnavailableException('這次沒辦法從照片讀取收費方式，請自己填寫，或把有收費條文的那幾頁拍清楚再試');
     }
   }
 
@@ -147,7 +147,7 @@ export class PhotosService {
     const { ev, side } = await this.eventOf(userId, eventId);
     const row = await this.prisma.careEventAttachment.findFirst({ where: { id: photoId, event_id: ev.id } });
     if (!row) throw new NotFoundException('找不到這張照片');
-    if (side !== 'CAREGIVER' && row.uploaded_by !== userId) throw new ForbiddenException('只有放照片的人或保母可以刪');
+    if (side !== 'CAREGIVER' && row.uploaded_by !== userId) throw new ForbiddenException('只有上傳照片的人或保母可以刪除');
     await this.prisma.careEventAttachment.delete({ where: { id: row.id } });
     await this.storage.remove(row.object_key).catch(() => undefined);
     return { photos: await this.eventPhotoIds(ev.id) };

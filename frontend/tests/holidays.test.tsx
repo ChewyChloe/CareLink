@@ -22,7 +22,7 @@ describe('holidays and city', () => {
     });
     renderPage(<HolidaysPage />, { path: '/holidays', user: { id: 'u', grants: [{ childId: 'A', role: 'CAREGIVER' }] } });
     await settleAll();
-    expect(text()).toMatch(/還沒選縣市/);
+    expect(text()).toMatch(/還沒選擇縣市/);
     expect(text()).toMatch(/12\/25（五） 放假/);
     expect(text()).toMatch(/行憲紀念日/);
     expect(text()).not.toMatch(/12\/26/); // a plain Saturday is not listed

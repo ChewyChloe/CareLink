@@ -29,7 +29,7 @@ describe('對帳', () => {
     const r = reconcile(bill, { total: bill.subtotal - 800 }, trace);
     expect(r.diff).toBe(-800);
     expect(r.hints.map((h) => h.line_key)).toContain('TEMP:2026-12-05');
-    expect(r.hints[0].text).toContain('可能漏算');
+    expect(r.hints[0].text).toContain('可能漏掉');
   });
 
   it('沒有進位：指出實際分鐘和契約的單位', () => {
@@ -51,7 +51,7 @@ describe('對帳', () => {
     expect(r.hints.some((x) => x.line_key === 'TEMP:2026-12-05' && x.text.includes('時薪 196'))).toBe(true);
   });
 
-  it('分項有填時，只在有差的那一項找', () => {
+  it('分項有填寫時，只在有差的那一項找', () => {
     const r = reconcile(bill, { total: bill.subtotal - 800, by_type: { OVERTIME: 196, TEMP: 0 } }, trace);
     expect(r.groups.find((g) => g.group === 'TEMP')?.diff).toBe(-800);
     expect(r.groups.find((g) => g.group === 'OVERTIME')?.diff).toBe(0);
@@ -109,7 +109,7 @@ describe('準公共補助', () => {
     expect(subsidyView(on, p, bill)!.notes.join()).toContain('每週 20 小時');
   });
 
-  it('超過自己填的收費上限會警告保母', () => {
+  it('超過自己填寫的收費上限會警告保母', () => {
     expect(subsidyView({ ...on, fee_cap: 18000 }, plan(), bill)!.warnings.join()).toContain('超過');
     expect(subsidyView({ ...on, fee_cap: 19000 }, plan(), bill)!.warnings).toEqual([]);
   });
@@ -183,7 +183,7 @@ describe('契約照片讀成收費方式草稿', () => {
     overtime_by_year: null, meal_starts_later: null, meal_start_date: null, holiday_per_meal: null, leave_refund_from_day: null, leave_refund_percent: null,
   };
 
-  it('讀到的填進去，沒讀到的列出來請保母自己核對', () => {
+  it('讀到的填寫進去，沒讀到的列出來請保母自己核對', () => {
     const d = draftFromReading({
       ...blank, monthly_amount: 21000, day_start: '07:30', day_end: '17:30', weekdays: [1, 2, 3, 4, 5], unit_minutes: 30, overtime_hourly: 200,
       temp_weekday_hourly: 200, temp_weekday_day_rate: 1400, day_threshold_hours: 6, day_hours: 10,
@@ -209,7 +209,7 @@ describe('契約照片讀成收費方式草稿', () => {
     bonuses: [{ label: '年終獎金', amount: null, months_of_fee: 1 }, { label: '端午禮金', amount: 1800, months_of_fee: null }],
   });
 
-  it('社會局範例契約的手寫條款：逐年延托、開始餵才收副食、假日餐食、請假退費、年終一個月', () => {
+  it('社會局範例契約的手寫條款：逐年延托、開始餵才收費副食、假日餐食、請假退費、年終一個月', () => {
     const d = real();
     expect(d.plan.overtime_hourly).toBe(190);
     expect(d.plan.overtime_changes).toEqual([{ from: '2027-01-01', hourly: 200 }]);

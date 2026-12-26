@@ -33,10 +33,10 @@ const tag = (l: BillLine) => (l.date ? `${Number(l.date.slice(5, 7))}/${Number(l
 
 export function validateHandCheck(h: any): string[] {
   const ok = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= 10_000_000;
-  if (!h || !ok(h.total)) return ['請填你算的總金額（整數）'];
+  if (!h || !ok(h.total)) return ['請填寫你計算的總金額（整數）'];
   for (const [k, v] of Object.entries(h.by_type || {})) {
     if (!GROUPS.includes(k as Group)) return ['分項不正確'];
-    if (!ok(v)) return [`${GROUP_LABEL[k as Group]}要填整數`];
+    if (!ok(v)) return [`${GROUP_LABEL[k as Group]}要填寫整數`];
   }
   return [];
 }
@@ -65,8 +65,8 @@ export function reconcile(bill: MonthBill, hand: HandCheck, trace: Trace = {}): 
       const d = target(GROUP_OF[l.type]);
       const amount = l.amount ?? 0;
       const b = trace[l.key];
-      if (amount !== 0 && d === -amount) hints.push({ line_key: l.key, text: `你算的少了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能漏算了` });
-      else if (amount !== 0 && d === amount) hints.push({ line_key: l.key, text: `你算的多了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能算了兩次` });
+      if (amount !== 0 && d === -amount) hints.push({ line_key: l.key, text: `你計算的少了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能漏掉了` });
+      else if (amount !== 0 && d === amount) hints.push({ line_key: l.key, text: `你計算的多了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能重複計算` });
       if (!b) continue;
       const exact = Math.round((b.minutes * b.hourly) / 60);
       const down = Math.round((Math.floor(b.minutes / b.unit) * b.unit * b.hourly) / 60);
@@ -78,7 +78,7 @@ export function reconcile(bill: MonthBill, hand: HandCheck, trace: Trace = {}): 
         if (d === other - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，剛好是「${name(l)}」用另一種日子的時薪 ${b.other_hourly} 算的差。這天在月曆上是${l.label.startsWith('假日') ? '假日' : '平日'}` });
       }
     }
-    if (bill.cash_paid_total > 0 && diff === -bill.cash_paid_total) hints.push({ text: `你算的少了 ${nt(diff)}，剛好是當天已收的現金。這裡的總計有包含已收現金` });
+    if (bill.cash_paid_total > 0 && diff === -bill.cash_paid_total) hints.push({ text: `你計算的少了 ${nt(diff)}，剛好是當天已收的現金。這裡的總計有包含已收現金` });
   }
   return { system_total: bill.subtotal, hand_total: hand.total, diff, match: diff === 0, groups, hints: hints.slice(0, 6) };
 }
