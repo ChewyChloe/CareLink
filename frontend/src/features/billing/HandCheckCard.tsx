@@ -5,7 +5,7 @@ import { CheckGroup, HandCheckView, money, MonthBill } from './types';
 
 const GROUPS: Array<[CheckGroup, string, string[]]> = [
   ['BASE', '日托月費', ['BASE']], ['OVERTIME', '延托', ['OVERTIME']], ['TEMP', '臨托', ['TEMP']],
-  ['NIGHT', '夜托', ['NIGHT']], ['MEAL', '副食費', ['MEAL']], ['OTHER', '退費・禮金・其他', ['SICK_REFUND', 'EXTRA']],
+  ['NIGHT', '夜托', ['NIGHT']], ['MEAL', '副食費', ['MEAL']], ['OTHER', '退費・禮金・其他', ['SICK_REFUND', 'LEAVE_REFUND', 'EXTRA']],
 ];
 const digits = (v: string) => v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '');
 

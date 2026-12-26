@@ -8,7 +8,7 @@ import { calculateMonth, MonthBill, Trace } from '../billing/month-engine';
 import { HandCheck, reconcile, validateHandCheck } from '../billing/reconcile';
 import { DEFAULT_SUBSIDY, SUBSIDY_SOURCE, SUBSIDY_TABLE, SubsidyConfig, subsidyView, validateSubsidy } from '../billing/subsidy';
 import { estimateDays, Scenario, validateScenario } from '../billing/estimate';
-import { AbsenceRow, buildDays, monthDates, pairStays, Point, shiftDate, sickStreakBefore } from './bill-input';
+import { AbsenceRow, buildDays, leaveStreakBefore, localDate, monthDates, pairStays, Point, shiftDate, sickStreakBefore } from './bill-input';
 
 export const BILL_NOTICE_KIND = 'BILL_NOTICE';
 type Side = 'CAREGIVER' | 'PARENT';
@@ -162,10 +162,25 @@ export class BillsService {
     // A 臨托 that was absence-marked by mistake: say so rather than drop either.
     for (const d of days) if (d.absence && d.stays.length) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 記了請假，也有到達紀錄，請確認`);
 
+    // 假日餐食 per meal goes by the 用餐 records; a holiday stay without one is said, not guessed.
+    if (plan.meals.mode === 'MONTHLY' && plan.meals.holiday_per_meal) {
+      const meals = await this.prisma.careEvent.findMany({ where: { child_id: childId, event_type: 'MEAL', current_revision_id: { not: null } }, select: { current_revision_id: true } });
+      const eaten = meals.length ? await this.prisma.careEventRevision.findMany({
+        where: { id: { in: meals.map((e) => e.current_revision_id!) }, action: { not: 'VOID' }, occurred_at: { gte: new Date(asDate(first).getTime() - 8 * 3600_000), lt: new Date(asDate(last).getTime() + 16 * 3600_000) } },
+        select: { occurred_at: true },
+      }) : [];
+      const count = new Map<string, number>();
+      for (const r of eaten) count.set(localDate(r.occurred_at), (count.get(localDate(r.occurred_at)) || 0) + 1);
+      for (const d of days) {
+        d.meals = count.get(d.date) || 0;
+        if (d.day_type === 'HOLIDAY' && d.stays.length && !d.meals) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 假日有來，但沒有用餐紀錄，沒算假日餐食`);
+      }
+    }
     const trace: Trace = {};
     const bill = calculateMonth({
       period, plan, days,
       sick_streak_before: sickStreakBefore(plan, first, holidays, absences),
+      personal_streak_before: leaveStreakBefore('PERSONAL', plan, first, holidays, absences),
       extras,
       cash_paid_keys: cashKeys,
     }, trace);

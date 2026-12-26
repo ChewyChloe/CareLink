@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { json, mockFetch, renderPage } from './utils';
 import { BillingPage } from '../src/pages/BillingPage';
-import { RatePlanPage } from '../src/pages/RatePlanPage';
+import { describePlan, RatePlanPage } from '../src/pages/RatePlanPage';
 import { PaperworkPage } from '../src/pages/PaperworkPage';
 import { estimateText } from '../src/features/billing/EstimateCard';
 // What the backend really answered for a seeded month (see backend caregiver-load.db.spec.ts).
@@ -92,6 +92,27 @@ describe('收費方式：契約帶入、試算', () => {
     expect(text()).toMatch(/寶寶事假不退費/);
     expect(screen.getByRole('textbox', { name: '延托每小時' })).toHaveValue('196');
     expect(calls.some((c) => c.init.method === 'PUT')).toBe(false);
+  });
+
+  it('契約有逐年延托、還沒開始餵副食品：表單看得到，也能改', async () => {
+    const plan = { ...structuredClone((draft as any).plan), overtime_changes: [{ from: '2027-01-01', hourly: 200 }], meals: { mode: 'MONTHLY', amount: 1600, from: null, holiday_per_meal: 90 }, personal_leave: { refund_from_day: 4, refund_ratio: 0.5 } };
+    const calls = mockFetch((url) => (url.endsWith('/read') ? json({ ...draft, plan }) : handler(url)));
+    renderPage(<RatePlanPage />, { path: '/billing/plan?child_id=A', user: caregiver });
+    await settleAll();
+    fireEvent.click(screen.getByRole('button', { name: '從照片帶入收費方式' }));
+    await settleAll();
+    expect(screen.getByRole('textbox', { name: '改成每小時' })).toHaveValue('200');
+    expect(text()).toMatch(/日期空著的時候，帳單不會收副食費/);
+    fireEvent.change(screen.getByLabelText(/哪天開始餵/), { target: { value: '2027-02-10' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存收費方式' }));
+    await settleAll();
+    const sent = body(calls.find((c) => c.init.method === 'PUT')!).plan;
+    expect(sent.meals).toEqual({ mode: 'MONTHLY', amount: 1600, from: '2027-02-10', holiday_per_meal: 90 });
+    expect(sent.personal_leave).toEqual({ refund_from_day: 4, refund_ratio: 0.5 });
+    const said = Object.fromEntries(describePlan(sent));
+    expect(said['延托']).toContain('（2027/1/1 起 200）');
+    expect(said['副食費']).toContain('2027/2/10 那個月起收');
+    expect(said['家長請假退費']).toContain('第 4 天起');
   });
 
   it('試算用表單上還沒存的數字，結果可以變成一段文字傳給家長', async () => {

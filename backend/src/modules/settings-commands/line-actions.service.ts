@@ -361,11 +361,12 @@ export class LineActionsService {
     const rows = [
       p.monthly?.amount != null ? factRow('月費', money(p.monthly.amount)) : null,
       p.monthly?.start ? factRow('日托時間', `${p.monthly.start} 到 ${p.monthly.end}`) : null,
-      factRow('延托', `每小時 ${money(p.overtime_hourly)}`),
+      factRow('延托', `每小時 ${money(p.overtime_hourly)}${(p.overtime_changes || []).map((c: any) => `，${c.from.replace(/-/g, '/')} 起 ${money(c.hourly)}`).join('')}`),
       factRow('平日臨托', `每小時 ${money(p.temp?.weekday?.hourly)}${p.temp?.weekday?.day_rate ? `，一天 ${money(p.temp.weekday.day_rate)}` : ''}`),
       factRow('假日臨托', `每小時 ${money(p.temp?.holiday?.hourly)}${p.temp?.holiday?.day_rate ? `，一天 ${money(p.temp.holiday.day_rate)}` : ''}`),
       factRow('夜托', `平日 ${money(p.night?.weekday_rate)}，假日 ${money(p.night?.holiday_rate)}`),
-      p.meals?.mode === 'PER_DAY' ? factRow('副食費', `平日每天 ${money(p.meals.weekday)}，假日每天 ${money(p.meals.holiday)}`) : p.meals?.mode === 'MONTHLY' ? factRow('副食費', `每月 ${money(p.meals.amount)}`) : null,
+      p.meals?.mode === 'PER_DAY' ? factRow('副食費', `平日每天 ${money(p.meals.weekday)}，假日每天 ${money(p.meals.holiday)}`) : p.meals?.mode === 'MONTHLY' ? factRow('副食費', `每月 ${money(p.meals.amount)}${p.meals.from === null ? '，開始餵才收' : p.meals.from ? `，${p.meals.from.replace(/-/g, '/')} 那個月起收` : ''}${p.meals.holiday_per_meal ? `；假日每餐 ${money(p.meals.holiday_per_meal)}` : ''}`) : null,
+      p.personal_leave ? factRow('請假退費', `連續第 ${p.personal_leave.refund_from_day} 天起退 ${Math.round(p.personal_leave.refund_ratio * 100)}%`) : null,
     ].filter(Boolean);
     const contents = bubble([
       cardHeader(assetBase(), { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的收費方式`, title: '跟紙本契約一樣嗎？' }),

@@ -175,7 +175,7 @@ export function BillingPage() {
                 <li key={a.date} className={cx('py-3 flex items-center gap-3', i > 0 && 'dash-rule bg-top')}>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[17px] text-ink">{dayLabel(a.date)} {a.kind === 'SICK' ? '病假' : '事假'}</span>
-                    <span className="block text-[14px] text-ink-2">{a.kind === 'SICK' ? (a.receipt ? '有醫院收據，可算退費' : '沒有收據，不算退費') : '事假不退費'}{a.note ? `・${a.note}` : ''}</span>
+                    <span className="block text-[14px] text-ink-2">{a.kind === 'SICK' ? (a.receipt ? '有醫院收據，可算退費' : '沒有收據，不算傳染病退費') : '事假'}{a.note ? `・${a.note}` : ''}</span>
                   </span>
                   <Button size="sm" variant="ghost" onClick={() => reloadAfter(api(`/api/children/${childId}/absences/${a.date}`, { method: 'DELETE' }), '已刪除')}>刪除</Button>
                 </li>
@@ -337,7 +337,7 @@ const DaySheet: React.FC<{
   onClose: () => void; onLeave: (date: string, a: Leave | null) => void;
 }> = ({ cell, lines, childId, caregiver, busy, onClose, onLeave }) => {
   const c = cell;
-  const mine = c ? lines.filter((l) => l.date === c.date && l.type !== 'SICK_REFUND') : [];
+  const mine = c ? lines.filter((l) => l.date === c.date && l.type !== 'SICK_REFUND' && l.type !== 'LEAVE_REFUND') : [];
   const KIND = { TEMP: '臨托', OVERTIME: '延托', NIGHT: '夜托' } as const;
   const leaveText = c?.absence ? (c.absence.kind === 'SICK' ? (c.absence.receipt ? '病假（有醫院收據）' : '病假（沒有收據）') : '事假') : '';
   const same = (a: Leave) => c?.absence?.kind === a.kind && (a.kind === 'PERSONAL' || c.absence.receipt === a.receipt);

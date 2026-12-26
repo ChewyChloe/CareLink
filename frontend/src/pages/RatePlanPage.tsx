@@ -18,22 +18,24 @@ const TEMPLATE_LABEL: Record<Template, { name: string; hint: string }> = {
 };
 const day = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).format(new Date(iso));
 
+const slash = (d: string) => d.split('-').map(Number).join('/');
 /** The plan in plain sentences, as parents check it against the paper contract. */
 export function describePlan(p: RatePlan): Array<[string, string]> {
   const temp = (t: TempCareRates) => t.day_rate === null
     ? `每小時 ${t.hourly}`
     : `每小時 ${t.hourly}，超過 ${t.day_threshold_hours} 小時算一天 ${t.day_rate}（一天 ${t.day_hours} 小時）`;
-  const meals = p.meals.mode === 'NONE' ? '不另收' : p.meals.mode === 'MONTHLY' ? `每月 ${p.meals.amount}` : `平日每天 ${p.meals.weekday}，假日每天 ${p.meals.holiday}`;
+  const meals = p.meals.mode === 'NONE' ? '不另收' : p.meals.mode === 'MONTHLY' ? `每月 ${p.meals.amount}${p.meals.from === null ? '，還沒開始餵，先不收' : p.meals.from ? `，${slash(p.meals.from)} 那個月起收` : ''}${p.meals.holiday_per_meal ? `；假日有來，每餐 ${p.meals.holiday_per_meal}` : ''}` : `平日每天 ${p.meals.weekday}，假日每天 ${p.meals.holiday}`;
   const days = p.monthly.weekdays.map((d) => WEEKDAY_LABEL[d - 1]).join('、');
   const daily = p.monthly.amount !== null;
   return [
     ['怎麼來', daily ? `平日日托，每月 ${p.monthly.amount}，週${days} ${p.monthly.start} 到 ${p.monthly.end}` : '沒有月費，每次來才算（臨托、假日、夜托）'],
-    ...(daily ? [['延托', `${p.monthly.end} 後接，每小時 ${p.overtime_hourly}，每 ${p.unit_minutes} 分鐘一單位，不滿一單位算一單位`] as [string, string]] : []),
+    ...(daily ? [['延托', `${p.monthly.end} 後接，每小時 ${p.overtime_hourly}${(p.overtime_changes || []).map((c) => `（${slash(c.from)} 起 ${c.hourly}）`).join('')}，每 ${p.unit_minutes} 分鐘一單位，不滿一單位算一單位`] as [string, string]] : []),
     ['平日臨托', temp(p.temp.weekday)],
     ['假日臨托', temp(p.temp.holiday)],
     ['夜托', `${p.night.start} 到隔天 ${p.night.end}，平日每晚 ${p.night.weekday_rate}，假日每晚 ${p.night.holiday_rate}${p.night.morning_extra_until ? `；隔天 ${p.night.end} 到 ${p.night.morning_extra_until} 按平日臨托時薪另計` : ''}`],
     ['副食費', meals],
     ...(daily ? [['病假退費', `有醫院收據，連續病假第 ${p.sick_leave.refund_from_day} 天起退日費的 ${Math.round(p.sick_leave.refund_ratio * 100)}%${p.sick_leave.daily_fee === null ? '（日費還沒填）' : `，日費 ${p.sick_leave.daily_fee}`}`] as [string, string]] : []),
+    ...(daily && p.personal_leave ? [['家長請假退費', `不是生病、連續請假第 ${p.personal_leave.refund_from_day} 天起退日費的 ${Math.round(p.personal_leave.refund_ratio * 100)}%`] as [string, string]] : []),
     ['佳節禮金', p.festival_bonuses.length ? p.festival_bonuses.map((b) => `${b.label} ${b.amount ?? '還沒填'}`).join('、') : '沒有'],
   ];
 }
@@ -169,6 +171,20 @@ export function RatePlanPage() {
 
         <Section title={plan.monthly.amount !== null ? '延托與計費單位' : '計費單位'}>
           {plan.monthly.amount !== null && <Num label="延托每小時" value={plan.overtime_hourly} onChange={(v) => edit((p) => { p.overtime_hourly = v ?? 0; })} unit="元" />}
+          {plan.monthly.amount !== null && (plan.overtime_changes || []).map((c, i) => (
+            <div key={i} className="rounded-[18px] bg-paper border border-rule px-3 py-3 grid grid-cols-[1fr_auto] gap-2 items-end">
+              <div className="col-span-2"><DateField label="從這天起" value={c.from} onChange={(v) => edit((p) => { p.overtime_changes![i].from = v; })} /></div>
+              <Num label="改成每小時" value={c.hourly} onChange={(v) => edit((p) => { p.overtime_changes![i].hourly = v ?? 0; })} unit="元" />
+              <Button type="button" size="sm" variant="ghost" className="h-12" aria-label={`刪除第 ${i + 1} 次延托調整`} onClick={() => edit((p) => { p.overtime_changes!.splice(i, 1); })}>刪除</Button>
+            </div>
+          ))}
+          {plan.monthly.amount !== null && (
+            <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => edit((p) => {
+              const last = p.overtime_changes?.[p.overtime_changes.length - 1];
+              const year = last ? Number(last.from.slice(0, 4)) + 1 : new Date().getFullYear() + 1;
+              p.overtime_changes = [...(p.overtime_changes || []), { from: `${year}-01-01`, hourly: last?.hourly ?? p.overtime_hourly }];
+            })}>明年起調整延托費</Button>
+          )}
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] text-ink">每幾分鐘算一單位（不滿一單位算一單位）</span>
             <ChoiceChips label="計費單位" value={String(plan.unit_minutes) as '15' | '30' | '60'} onChange={(v) => edit((p) => { p.unit_minutes = Number(v); })} options={[{ value: '15', label: '15 分鐘' }, { value: '30', label: '30 分鐘' }, { value: '60', label: '1 小時' }]} />
@@ -206,6 +222,20 @@ export function RatePlanPage() {
           <ChoiceChips label="副食怎麼算" value={plan.meals.mode} onChange={(m) => edit((p) => { p.meals = m === 'NONE' ? { mode: 'NONE' } : m === 'MONTHLY' ? { mode: 'MONTHLY', amount: 1500 } : { mode: 'PER_DAY', weekday: 200, holiday: 200 }; })}
             options={[{ value: 'NONE', label: '不另收' }, { value: 'MONTHLY', label: '每月固定' }, { value: 'PER_DAY', label: '有來才算' }]} />
           {plan.meals.mode === 'MONTHLY' && <Num label="每月" value={plan.meals.amount} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.amount = v ?? 0; })} unit="元" />}
+          {plan.meals.mode === 'MONTHLY' && (
+            <>
+              <Toggle label="開始餵副食品的那個月才收" on={plan.meals.from !== undefined} onChange={(on) => edit((p) => { if (p.meals.mode !== 'MONTHLY') return; if (on) p.meals.from = null; else delete p.meals.from; })} />
+              {plan.meals.from !== undefined && (
+                <>
+                  <DateField label="哪天開始餵（還沒開始先空著）" value={plan.meals.from || ''} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.from = v || null; })} />
+                  {plan.meals.from === null && <p className="text-[14px] text-ink-2">日期空著的時候，帳單不會收副食費</p>}
+                </>
+              )}
+              <Toggle label="假日餐食另外按餐收" on={plan.meals.holiday_per_meal != null} onChange={(on) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.holiday_per_meal = on ? 100 : null; })} />
+              {plan.meals.holiday_per_meal != null && <Num label="假日每餐" value={plan.meals.holiday_per_meal} onChange={(v) => edit((p) => { if (p.meals.mode === 'MONTHLY') p.meals.holiday_per_meal = v ?? 0; })} unit="元" />}
+              {plan.meals.holiday_per_meal != null && <p className="text-[14px] text-ink-2">照假日那天的用餐紀錄算餐數</p>}
+            </>
+          )}
           {plan.meals.mode === 'PER_DAY' && (
             <div className="grid grid-cols-2 gap-3">
               <Num label="平日每天" value={plan.meals.weekday} onChange={(v) => edit((p) => { if (p.meals.mode === 'PER_DAY') p.meals.weekday = v ?? 0; })} unit="元" />
@@ -222,6 +252,21 @@ export function RatePlanPage() {
             </div>
             <Num label="一天的費用" value={plan.sick_leave.daily_fee} nullable onChange={(v) => edit((p) => { p.sick_leave.daily_fee = v; })} unit="元" />
             {plan.sick_leave.daily_fee === null && <p className="text-[14px] text-ink-2">一天的費用還沒填：有病假要退費時，帳單會先寫「待設定」，填了才能送出</p>}
+          </Section>
+        )}
+
+        {plan.monthly.amount !== null && (
+          <Section title="家長請假退費（不是生病）">
+            <Toggle label="連續請假久了要退費" on={Boolean(plan.personal_leave)} onChange={(on) => edit((p) => { p.personal_leave = on ? { refund_from_day: 4, refund_ratio: 0.5 } : null; })} />
+            {plan.personal_leave ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Num label="連續第幾天起" value={plan.personal_leave.refund_from_day} onChange={(v) => edit((p) => { p.personal_leave!.refund_from_day = v ?? 1; })} unit="天" />
+                  <Num label="請假退幾成" value={Math.round(plan.personal_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.personal_leave!.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
+                </div>
+                <p className="text-[14px] text-ink-2">用上面病假退費的「一天的費用」算</p>
+              </>
+            ) : <p className="text-[14px] text-ink-2">現在是事假不退費</p>}
           </Section>
         )}
 
@@ -284,6 +329,9 @@ const Num: React.FC<{ label: string; value: number | null; onChange: (v: number 
       {unit && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-2 pointer-events-none">{unit}</span>}
     </span>
   </label>
+);
+const DateField: React.FC<{ label: string; value: string; onChange: (v: string) => void }> = ({ label, value, onChange }) => (
+  <label className="flex flex-col gap-1 text-[14px] text-ink-2 min-w-0">{label}<TextInput type="date" value={value} onChange={(e) => onChange(e.target.value)} /></label>
 );
 const Time: React.FC<{ label: string; value: string; onChange: (v: string) => void }> = ({ label, value, onChange }) => (
   <label className="flex flex-col gap-1 text-[14px] text-ink-2">{label}<TextInput type="time" value={value} onChange={(e) => onChange(e.target.value)} /></label>

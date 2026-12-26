@@ -81,15 +81,18 @@ export function buildDays(dates: string[], holidays: Set<string>, stays: Map<str
   }));
 }
 
-/** Consecutive refundable sick days on regular care days just before `firstDate`. */
-export function sickStreakBefore(plan: RatePlan, firstDate: string, holidays: Set<string>, absences: Map<string, AbsenceRow>, lookBack = 45): number {
+/** Consecutive days of one kind of leave on regular care days just before `firstDate`. */
+export function leaveStreakBefore(kind: 'SICK' | 'PERSONAL', plan: RatePlan, firstDate: string, holidays: Set<string>, absences: Map<string, AbsenceRow>, lookBack = 45): number {
   if (plan.monthly.amount === null) return 0;
   let streak = 0;
   for (let i = 1; i <= lookBack; i++) {
     const d = shiftDate(firstDate, -i);
     if (holidays.has(d) || !plan.monthly.weekdays.includes(isoWeekday(d))) continue;
-    if (absenceFor(absences.get(d)) === 'SICK') streak++;
+    if (absenceFor(absences.get(d)) === kind) streak++;
     else break;
   }
   return streak;
 }
+/** Consecutive refundable sick days on regular care days just before `firstDate`. */
+export const sickStreakBefore = (plan: RatePlan, firstDate: string, holidays: Set<string>, absences: Map<string, AbsenceRow>, lookBack = 45) =>
+  leaveStreakBefore('SICK', plan, firstDate, holidays, absences, lookBack);

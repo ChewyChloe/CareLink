@@ -6,7 +6,7 @@ import { BillLine, LineType, MonthBill, Trace } from './month-engine';
  */
 export type Group = 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'OTHER';
 export const GROUP_LABEL: Record<Group, string> = { BASE: '日托月費', OVERTIME: '延托', TEMP: '臨托', NIGHT: '夜托', MEAL: '副食費', OTHER: '退費・禮金・其他' };
-const GROUP_OF: Record<LineType, Group> = { BASE: 'BASE', OVERTIME: 'OVERTIME', TEMP: 'TEMP', NIGHT: 'NIGHT', MEAL: 'MEAL', SICK_REFUND: 'OTHER', EXTRA: 'OTHER' };
+const GROUP_OF: Record<LineType, Group> = { BASE: 'BASE', OVERTIME: 'OVERTIME', TEMP: 'TEMP', NIGHT: 'NIGHT', MEAL: 'MEAL', SICK_REFUND: 'OTHER', LEAVE_REFUND: 'OTHER', EXTRA: 'OTHER' };
 export const GROUPS = Object.keys(GROUP_LABEL) as Group[];
 
 export interface HandCheck {

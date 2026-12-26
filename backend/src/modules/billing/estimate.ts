@@ -58,5 +58,7 @@ export function estimateDays(plan: RatePlan, dates: string[], holidays: Set<stri
   // From the end of the list, so nights and 延托 or 臨托 fall on different days where they can.
   place([...days.filter((d) => d.day_type === 'WORKDAY')].reverse(), s.night_weekday, '平日夜托', night);
   place([...off].reverse(), s.night_holiday, '假日夜托', night);
+  // Two meals for a ten-hour day, one for a short one.
+  for (const d of days) if (d.day_type === 'HOLIDAY') d.meals = d.stays.filter((x) => x.start < nightStart).reduce((n, x) => n + Math.max(1, Math.round((x.end - x.start) / 300)), 0);
   return { days, regular_days: regular.length, left_out: left };
 }

@@ -1,4 +1,4 @@
-import { RatePlan, TempCareRates } from './rate-plan';
+import { overtimeOn, RatePlan, TempCareRates } from './rate-plan';
 
 /**
  * Deterministic monthly bill. Pure: no clock, no database, no AI.
@@ -19,6 +19,8 @@ export interface DayInput {
   stays: Stay[];
   /** A scheduled day the child stayed home. Only SICK (with receipt) can be refunded. */
   absence?: 'SICK' | 'PERSONAL' | null;
+  /** Meals recorded that day; only used where the plan charges 假日餐食 per meal. */
+  meals?: number;
 }
 
 export interface MonthInput {
@@ -28,13 +30,15 @@ export interface MonthInput {
   days: DayInput[];
   /** Consecutive sick scheduled days carried over from the previous month. */
   sick_streak_before?: number;
+  /** The same for days the family kept the child home. */
+  personal_streak_before?: number;
   /** One-off items for this month, e.g. a festival bonus the caregiver added. amount null = not agreed yet. */
   extras?: Array<{ key: string; label: string; amount: number | null }>;
   /** Line keys the caregiver marked as paid in cash on the day. */
   cash_paid_keys?: string[];
 }
 
-export type LineType = 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'SICK_REFUND' | 'EXTRA';
+export type LineType = 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'SICK_REFUND' | 'LEAVE_REFUND' | 'EXTRA';
 
 export interface BillLine {
   key: string;
@@ -125,6 +129,11 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
   let sickStreak = input.sick_streak_before || 0;
   let sickRefundDays = 0;
   let sickFirstRefund: string | null = null;
+  const leave = plan.personal_leave || null;
+  let leaveStreak = input.personal_streak_before || 0;
+  let leaveRefundDays = 0;
+  let leaveFirstRefund: string | null = null;
+  let holidayMeals = 0;
 
   for (const day of input.days) {
     const holiday = day.day_type === 'HOLIDAY';
@@ -136,6 +145,12 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
         if (sickStreak >= plan.sick_leave.refund_from_day) { sickRefundDays += 1; sickFirstRefund ??= day.date; }
       } else {
         sickStreak = 0;
+      }
+      if (day.absence === 'PERSONAL') {
+        leaveStreak += 1;
+        if (leave && leaveStreak >= leave.refund_from_day) { leaveRefundDays += 1; leaveFirstRefund ??= day.date; }
+      } else {
+        leaveStreak = 0;
       }
     }
 
@@ -151,13 +166,14 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
       if (regular) {
         const over = Math.max(0, dayEnd - Math.max(schedEnd, stay.start));
         if (over > 0) {
-          const amount = hourlyCharge(over, plan.overtime_hourly, unit);
+          const hourly = overtimeOn(plan, day.date);
+          const amount = hourlyCharge(over, hourly, unit);
           lines.push({
             key: `OVERTIME:${day.date}${suffix}`, type: 'OVERTIME', label: '延托', date: day.date,
-            detail: `${md(day.date)} 晚接 ${fmtHours(over)}，算 ${billedUnits(over, unit)} 個 ${unit} 分鐘，每小時 ${plan.overtime_hourly}`,
+            detail: `${md(day.date)} 晚接 ${fmtHours(over)}，算 ${billedUnits(over, unit)} 個 ${unit} 分鐘，每小時 ${hourly}`,
             amount, cash_paid: false,
           });
-          if (trace) trace[`OVERTIME:${day.date}${suffix}`] = { minutes: over, hourly: plan.overtime_hourly, unit };
+          if (trace) trace[`OVERTIME:${day.date}${suffix}`] = { minutes: over, hourly, unit };
         }
       } else if (dayMinutes > 0) {
         const t = tempCharge(dayMinutes, holiday ? plan.temp.holiday : plan.temp.weekday, unit);
@@ -188,10 +204,16 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
       }
     });
     if (attendedDaytime) mealDays[day.day_type] += 1;
+    if (holiday && day.stays.length) holidayMeals += day.meals || 0;
   }
 
   if (plan.meals.mode === 'MONTHLY') {
-    lines.push({ key: 'MEAL', type: 'MEAL', label: '副食費', date: null, detail: '每月固定', amount: plan.meals.amount, cash_paid: false });
+    const { from, amount, holiday_per_meal: perMeal } = plan.meals;
+    // Charged whole from the month it begins, whatever day that is.
+    if (from === undefined || (from !== null && from.slice(0, 7) <= input.period)) {
+      lines.push({ key: 'MEAL', type: 'MEAL', label: '副食費', date: null, detail: from?.slice(0, 7) === input.period ? `${md(from)} 開始餵副食品，當月起收` : '每月固定', amount, cash_paid: false });
+    }
+    if (perMeal && holidayMeals) lines.push({ key: 'MEAL:HOLIDAY', type: 'MEAL', label: '假日餐食', date: null, detail: `假日 ${holidayMeals} 餐，每餐 ${perMeal}`, amount: holidayMeals * perMeal, cash_paid: false });
   } else if (plan.meals.mode === 'PER_DAY') {
     const { weekday, holiday } = plan.meals;
     if (mealDays.WORKDAY) lines.push({ key: 'MEAL:WORKDAY', type: 'MEAL', label: '副食費', date: null, detail: `平日 ${mealDays.WORKDAY} 天，每天 ${weekday}`, amount: mealDays.WORKDAY * weekday, cash_paid: false });
@@ -206,6 +228,17 @@ export function calculateMonth(input: MonthInput, trace?: Trace): MonthBill {
       key: 'SICK_REFUND', type: 'SICK_REFUND', label: '病假退費', date: sickFirstRefund,
       detail: `連續病假第 ${plan.sick_leave.refund_from_day} 天起 ${sickRefundDays} 天，退日費的 ${pct}%`,
       amount: fee === null ? null : -Math.round(sickRefundDays * fee * plan.sick_leave.refund_ratio),
+      cash_paid: false,
+    });
+  }
+
+  if (leave && leaveRefundDays > 0) {
+    const fee = plan.sick_leave.daily_fee;
+    if (fee === null) missing.add('請假退費的日費');
+    lines.push({
+      key: 'LEAVE_REFUND', type: 'LEAVE_REFUND', label: '請假退費', date: leaveFirstRefund,
+      detail: `連續請假第 ${leave.refund_from_day} 天起 ${leaveRefundDays} 天，退日費的 ${Math.round(leave.refund_ratio * 100)}%`,
+      amount: fee === null ? null : -Math.round(leaveRefundDays * fee * leave.refund_ratio),
       cash_paid: false,
     });
   }
