@@ -106,7 +106,7 @@ class LiffService {
       const res = await liff.shareTargetPicker([
         {
           type: 'text',
-          text: message ? `${message}\n${fullUrl}` : `【CareLink 托育邀請】您好！請點擊以下連結接受「${childAlias}」的照護邀請：\n${fullUrl}`,
+          text: message ? `${message}\n${fullUrl}` : `【CareLink 托育邀請】你好，請點選下方連結，接受「${childAlias}」的照護邀請：\n${fullUrl}`,
         },
       ]);
 

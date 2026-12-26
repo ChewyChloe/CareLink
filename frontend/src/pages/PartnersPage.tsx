@@ -12,7 +12,7 @@ export interface PartnerStatus {
 }
 
 const STEPS = ['建立連結，用 LINE 傳給另一位保母', '對方打開連結，按下接受', '兩邊核對碼一樣，你按確認，兩人的寶寶就會共用'];
-const SHARE_TEXT = '【CareLink 夥伴保母邀請】請點下面的連結，接受後我們就能一起照顧、記錄所有寶寶：';
+const SHARE_TEXT = '【CareLink 夥伴保母邀請】請點選下方連結，接受後我們就能一起照顧、記錄所有寶寶：';
 
 /**
  * Two caregivers who work together: once partners, each sees and looks after all of the other's
@@ -71,7 +71,7 @@ export function PartnersPage() {
           <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4 text-[16px] leading-7 text-ink">
             <li className="py-3">兩人的寶寶都共用，之後新增的寶寶也會自動共用</li>
             <li className="py-3 dash-rule bg-top">兩人都能記錄、交班，也都能修改收費方式、帳單和契約照片</li>
-            <li className="py-3 dash-rule bg-top">假日和縣市兩人一起用，一個人修改，另一個人也會同步</li>
+            <li className="py-3 dash-rule bg-top">假日和縣市由兩人共用，一人修改後，另一人會同步更新</li>
           </ul>
           <Button variant="outline" block onClick={() => setSheet('end')} disabled={busy}>結束夥伴關係</Button>
           <BottomSheet

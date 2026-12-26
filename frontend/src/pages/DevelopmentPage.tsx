@@ -78,7 +78,7 @@ export function DevelopmentPage() {
     if (dev.error && !dev.data) return <ErrorState message={`載入失敗：${dev.error.message}`} onRetry={dev.reload} />;
     const d = dev.data;
     if (!d) return <LoadingState label="載入發展小問題" rows={3} />;
-    if (d.months === null) return <EmptyState icon="cake" title="還沒有填寫生日" description={child.caregiver ? '到首頁最下面的「寶寶資料」填寫生日，就會依月齡出現問題' : '請保母在「寶寶資料」填寫生日，就會依月齡出現問題'} />;
+    if (d.months === null) return <EmptyState icon="cake" title="還沒有填寫生日" description={child.caregiver ? '到首頁最下方的「寶寶資料」填寫生日，就會依月齡出現問題' : '請保母在「寶寶資料」填寫生日，就會依月齡出現問題'} />;
     const s = d.stage;
     const mine = (q: Question) => (d.side === 'CAREGIVER' ? q.caregiver : q.parent);
     const done = s ? s.questions.filter(mine).length : 0;

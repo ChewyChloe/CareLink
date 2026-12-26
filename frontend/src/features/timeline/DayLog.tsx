@@ -112,7 +112,7 @@ export const DayLog: React.FC<{
             onPhotosChanged={() => timeline.reload()}
           />
         )}
-        {isPreview && <p className="text-[13px] text-ink-3">摘要依上面的合成紀錄計算</p>}
+        {isPreview && <p className="text-[13px] text-ink-3">摘要依上方的合成紀錄計算</p>}
       </section>
 
       <CorrectionSheet editing={editing} onClose={() => setEditing(null)} onSaved={onSaved} />

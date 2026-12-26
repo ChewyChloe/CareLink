@@ -173,7 +173,7 @@ export class BillsService {
       for (const r of eaten) count.set(localDate(r.occurred_at), (count.get(localDate(r.occurred_at)) || 0) + 1);
       for (const d of days) {
         d.meals = count.get(d.date) || 0;
-        if (d.day_type === 'HOLIDAY' && d.stays.length && !d.meals) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 假日有來，但沒有用餐紀錄，沒有計算假日餐食`);
+        if (d.day_type === 'HOLIDAY' && d.stays.length && !d.meals) warnings.push(`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))} 假日有來，但沒有用餐紀錄，因此假日餐食沒有計入帳單`);
       }
     }
     const trace: Trace = {};

@@ -168,7 +168,7 @@ export function InvitationsPage() {
         title="作廢這個邀請連結？"
         footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setCancelling(null)} disabled={busy}>先不要</Button><Button variant="danger" onClick={() => cancelling && cancelInvite(cancelling)} loading={busy}>作廢</Button></div>}
       >
-        <p className="text-[15px] leading-6 text-ink">作廢後，就算有人拿到這個連結也不能用了。傳錯人或不需要時可以作廢</p>
+        <p className="text-[15px] leading-6 text-ink">傳錯人或不需要時可以作廢，作廢後任何人都無法使用這個連結</p>
       </BottomSheet>
       <BottomSheet
         open={Boolean(confirming)}

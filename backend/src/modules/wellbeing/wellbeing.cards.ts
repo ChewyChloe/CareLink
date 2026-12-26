@@ -14,7 +14,7 @@ export function trendCard(child: { id: string; name: string }, items: TrendItem[
     flex: bubble([
       cardHeader(assetBase(), { sticker: 'journal', tint: C.sunSoft, kicker: '和自己平常比', title: `${child.name}這幾天有點不一樣` }),
       ...items.map((i) => ({ type: 'box', layout: 'vertical', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', spacing: 'xs', contents: [text(i.title, { weight: 'bold' }), text(i.detail, { size: 'sm', color: C.ink2 })] })),
-      text('只是把紀錄放在一起比，不是診斷，也可能是漏掉紀錄。覺得寶寶不舒服，請看醫師', { size: 'xs', color: C.ink2 }),
+      text('這只是紀錄的比較，不是診斷，也可能是遺漏紀錄。覺得寶寶不舒服，請看醫師', { size: 'xs', color: C.ink2 }),
     ], open('查看趨勢', `/reports?child_id=${child.id}`)),
   };
 }

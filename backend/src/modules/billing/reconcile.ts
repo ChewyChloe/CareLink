@@ -65,20 +65,20 @@ export function reconcile(bill: MonthBill, hand: HandCheck, trace: Trace = {}): 
       const d = target(GROUP_OF[l.type]);
       const amount = l.amount ?? 0;
       const b = trace[l.key];
-      if (amount !== 0 && d === -amount) hints.push({ line_key: l.key, text: `你計算的少了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能漏掉了` });
-      else if (amount !== 0 && d === amount) hints.push({ line_key: l.key, text: `你計算的多了 ${nt(d)}，剛好是「${name(l)}」這一筆，可能重複計算` });
+      if (amount !== 0 && d === -amount) hints.push({ line_key: l.key, text: `你計算的金額少 ${nt(d)}，剛好等於「${name(l)}」這一筆，可能遺漏了` });
+      else if (amount !== 0 && d === amount) hints.push({ line_key: l.key, text: `你計算的金額多 ${nt(d)}，剛好等於「${name(l)}」這一筆，可能重複計算` });
       if (!b) continue;
       const exact = Math.round((b.minutes * b.hourly) / 60);
       const down = Math.round((Math.floor(b.minutes / b.unit) * b.unit * b.hourly) / 60);
       const billed = Math.ceil(b.minutes / b.unit) * b.unit;
-      if (amount !== exact && d === exact - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，剛好是「${tag(l)}」進位的差：實際 ${b.minutes} 分鐘，契約每 ${b.unit} 分鐘一單位、不滿算一單位，所以算 ${billed} 分鐘` });
-      else if (amount !== down && d === down - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，剛好是「${tag(l)}」不滿一單位那段：實際 ${b.minutes} 分鐘，契約不滿 ${b.unit} 分鐘也算一單位，所以算 ${billed} 分鐘` });
+      if (amount !== exact && d === exact - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，可能是「${tag(l)}」沒有進位：實際 ${b.minutes} 分鐘，契約約定不滿 ${b.unit} 分鐘以 ${b.unit} 分鐘計算，應計算 ${billed} 分鐘` });
+      else if (amount !== down && d === down - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，可能是「${tag(l)}」遺漏了不滿 ${b.unit} 分鐘的時間：實際 ${b.minutes} 分鐘，契約約定不滿 ${b.unit} 分鐘以 ${b.unit} 分鐘計算，應計算 ${billed} 分鐘` });
       if (b.other_hourly !== undefined && b.other_hourly !== b.hourly) {
         const other = Math.round((billed * b.other_hourly) / 60);
-        if (d === other - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，剛好是「${name(l)}」用另一種日子的時薪 ${b.other_hourly} 算的差。這天在月曆上是${l.label.startsWith('假日') ? '假日' : '平日'}` });
+        if (d === other - amount) hints.push({ line_key: l.key, text: `差 ${nt(d)}，可能是「${name(l)}」使用了時薪 ${b.other_hourly} 元計算。這天在月曆上是${l.label.startsWith('假日') ? '假日' : '平日'}，應使用時薪 ${b.hourly} 元` });
       }
     }
-    if (bill.cash_paid_total > 0 && diff === -bill.cash_paid_total) hints.push({ text: `你計算的少了 ${nt(diff)}，剛好是當天已收的現金。這裡的總計有包含已收現金` });
+    if (bill.cash_paid_total > 0 && diff === -bill.cash_paid_total) hints.push({ text: `你計算的金額少 ${nt(diff)}，剛好等於當天已收的現金。系統的總計包含已收現金` });
   }
   return { system_total: bill.subtotal, hand_total: hand.total, diff, match: diff === 0, groups, hints: hints.slice(0, 6) };
 }

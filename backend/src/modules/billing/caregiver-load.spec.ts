@@ -29,7 +29,7 @@ describe('對帳', () => {
     const r = reconcile(bill, { total: bill.subtotal - 800 }, trace);
     expect(r.diff).toBe(-800);
     expect(r.hints.map((h) => h.line_key)).toContain('TEMP:2026-12-05');
-    expect(r.hints[0].text).toContain('可能漏掉');
+    expect(r.hints[0].text).toContain('可能遺漏');
   });
 
   it('沒有進位：指出實際分鐘和契約的單位', () => {
@@ -42,7 +42,7 @@ describe('對帳', () => {
 
   it('只算了整單位（30 分鐘）也認得出來', () => {
     const r = reconcile(bill, { total: bill.subtotal - 98 }, trace);
-    expect(r.hints.some((x) => x.line_key === 'OVERTIME:2026-12-08' && x.text.includes('不滿一單位'))).toBe(true);
+    expect(r.hints.some((x) => x.line_key === 'OVERTIME:2026-12-08' && x.text.includes('遺漏了不滿 30 分鐘'))).toBe(true);
   });
 
   it('假日用了平日的時薪', () => {

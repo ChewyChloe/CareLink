@@ -159,7 +159,7 @@ export class LineActionsService {
         after = `${e.newNumber}°C`;
       } else if (ev.event_type === 'FEED' || ev.event_type === 'MEAL') {
         after = `${e.newNumber}${p.amount_unit ? ` ${p.amount_unit}` : ''}`;
-      } else return { text: `${label}沒有數字可以修改。要修改內容請到 App 的日誌裡修改` };
+      } else return { text: `${label}沒有可以修改的數字，其他內容請到 App 的日誌修改` };
       data += `&a=N&v=${e.newNumber}`;
     }
     const base = assetBase();
@@ -302,7 +302,7 @@ export class LineActionsService {
       const lines = (month?.bill?.lines || []).filter((l: any) => l.date === date && (l.key as string).startsWith(`${type}:`));
       if (!lines.length) return { text: `${md(date)}沒有${child.displayAlias}的${label}紀錄，記錄接送後再說一次` };
       for (const l of lines) await this.bills!.setCash(i.userId, child.id, period, l.key, true);
-      return { text: `已記下${child.displayAlias} ${md(date)}的${label}已收現金，月底帳單不會重複計算` };
+      return { text: `已記錄${child.displayAlias} ${md(date)}的${label}現金收款，月底帳單不會重複計算` };
     } catch (e: any) {
       return { text: this.why(e, '現金') };
     }
@@ -457,7 +457,7 @@ export class LineActionsService {
     if (!kids.length) return { text: `找不到叫「${named}」的寶寶` };
     try {
       const code = await this.groups!.createCode(i.userId, kids.map((k) => k.id));
-      return { text: `把下面這段字貼到${kids.map((k) => k.displayAlias).join('、')}的 LINE 群組（${hm(new Date(code.expiresAt))} 前有效）：\n\n${code.text}\n\n群組要先邀請家長和 CareLink 官方帳號` };
+      return { text: `把下方這段文字貼到${kids.map((k) => k.displayAlias).join('、')}的 LINE 群組（${hm(new Date(code.expiresAt))} 前有效）：\n\n${code.text}\n\n群組要先邀請家長和 CareLink 官方帳號` };
     } catch (e: any) {
       return { text: e?.status === 403 ? '只有保母可以綁定群組喔' : this.why(e, '綁定碼') };
     }

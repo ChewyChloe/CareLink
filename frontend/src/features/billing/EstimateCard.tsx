@@ -50,7 +50,7 @@ export const EstimateCard: React.FC<{ childId: string; plan?: RatePlan; enrolled
   return (
     <section aria-labelledby="estimate" className="rounded-[22px] bg-paper-raised border border-rule px-4 py-4 flex flex-col gap-3">
       <h2 id="estimate" className="text-[19px] text-ink font-heavy">試算下個月</h2>
-      <p className="text-[14px] text-ink-2">填寫大概的次數，照上面的收費方式和下個月的日曆試算一次</p>
+      <p className="text-[14px] text-ink-2">填寫大概的次數，照上方的收費方式和下個月的日曆試算一次</p>
       {enrolled && <Row label="延托" a={['次', s.overtime_times, 31, (v) => set('overtime_times', v)]} b={['每次幾分鐘', s.overtime_minutes, 600, (v) => set('overtime_minutes', v), 10]} />}
       {!fullWeek && <Row label="平日臨托" a={['次', s.temp_weekday_times, 31, (v) => set('temp_weekday_times', v)]} b={['每次幾小時', s.temp_weekday_hours, 24, (v) => set('temp_weekday_hours', v)]} />}
       <Row label="假日臨托" a={['次', s.temp_holiday_times, 15, (v) => set('temp_holiday_times', v)]} b={['每次幾小時', s.temp_holiday_hours, 24, (v) => set('temp_holiday_hours', v)]} />

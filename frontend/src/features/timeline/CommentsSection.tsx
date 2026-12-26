@@ -55,10 +55,10 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
         throw new Error(e instanceof ApiError && e.status === 401 ? '請重新登入；原文已保留' : '留言保存失敗；原文已保留');
       }
       if (active.current !== forChild) return;
-      if (!saved?.id || saved.child_id !== forChild || !saved.created_at || saved.author_user_id !== userId) throw new Error('無法核對保存結果；原文已保留');
+      if (!saved?.id || saved.child_id !== forChild || !saved.created_at || saved.author_user_id !== userId) throw new Error('無法確認留言是否儲存成功，你填寫的內容已保留');
       setNotes((old) => [saved, ...old.filter((n) => n.id !== saved.id)]);
       setText('');
-      setFeedback('已保存留言，保母打開這一頁就能看到');
+      setFeedback('留言已儲存，保母打開這一頁就能看到');
     } catch (e) {
       if (active.current === forChild) setSaveError((e as Error).message);
     } finally {
@@ -72,7 +72,7 @@ export const CommentsSection: React.FC<{ childId: string; userId?: string; canCo
     ? '合成預覽不提供留言保存'
     : !canComment
       ? '只有家長可以在這裡留言，保母可以閱讀'
-      : '保存成功後才會清空文字；這裡不代表 LINE 已送達或保母已讀';
+      : '儲存成功後才會清空文字，但不代表 LINE 已送達或保母已讀';
 
   const [latest, ...older] = notes;
   const who = (n: GuardianNote) => (n.author_user_id === userId ? '你' : '家長');

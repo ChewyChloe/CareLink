@@ -121,7 +121,7 @@ export function BillingPage() {
         </section>
 
         {d.subsidy && <SubsidyNote view={d.subsidy} total={b.subtotal} preview={d.preview} />}
-        {caregiver && unanswered > 0 && <InlineAlert tone="warning" title={`家長有 ${unanswered} 個疑問等你回覆`}>在下面「對帳單的疑問」回覆</InlineAlert>}
+        {caregiver && unanswered > 0 && <InlineAlert tone="warning" title={`家長有 ${unanswered} 個疑問等你回覆`}>在下方的「對帳單的疑問」回覆</InlineAlert>}
         {d.preview && <InlineAlert tone="info">保母還沒送出這個月的帳單，數字可能還會變</InlineAlert>}
         {caregiver && d.changed_since_sent && (
           <InlineAlert tone="warning" title="送出後有變動">紀錄或項目有修改，家長看到的還是送出時的帳單。確認沒問題後請重新送出</InlineAlert>
@@ -162,7 +162,7 @@ export function BillingPage() {
           )}
         </section>
 
-        {canAsk && <p className="text-[14px] text-ink-2">哪一筆看不懂或覺得不對，按那一筆下面的「這筆有疑問」，不用退回整張帳單</p>}
+        {canAsk && <p className="text-[14px] text-ink-2">哪一筆看不懂或覺得不對，按那一筆下方的「這筆有疑問」，不用退回整張帳單</p>}
         <BillQueries queries={queries} busy={busy === 'query'}
           onAnswer={(id, answer) => act('query', `${base}/queries/${id}/answer`, 'PUT', { answer }, '已回覆，家長會收到 LINE')}
           onClose={(id) => act('query', `${base}/queries/${id}/close`, 'POST', undefined, '好的')} />
@@ -191,7 +191,7 @@ export function BillingPage() {
             <div className="grid grid-cols-1 gap-2">
               <Button variant="tonal" onClick={() => setSheet('extra')}>加上禮金</Button>
             </div>
-            <p className="text-[14px] text-ink-2">要記錄請假，點上面月曆的那一天</p>
+            <p className="text-[14px] text-ink-2">要記錄請假，點上方月曆的那一天</p>
           </section>
         )}
 
@@ -252,7 +252,7 @@ export function BillingPage() {
         )}
         {!caregiver && (
           <BottomSheet open={sheet === 'claim'} onClose={() => setSheet(null)} title="告訴保母已付款">
-            <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，付款方式是？保母確認收到後會記錄</p>
+            <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，請選擇付款方式。保母確認收到後會記錄</p>
             <div className="grid grid-cols-2 gap-2">
               <Button size="lg" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'TRANSFER' }, '已告訴保母')) setSheet(null); }}>轉帳</Button>
               <Button size="lg" variant="tonal" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'CASH' }, '已告訴保母')) setSheet(null); }}>現金</Button>
@@ -264,7 +264,7 @@ export function BillingPage() {
             <ExtraSheet open={sheet === 'extra'} bonuses={d.bonuses} onClose={() => setSheet(null)}
               onSave={async (x) => { if (await act('extra', `${base}/extras`, 'PUT', { extras: [...extras, x] }, `已加上${x.label}`)) setSheet(null); }} />
             <BottomSheet open={sheet === 'paid'} onClose={() => setSheet(null)} title="記錄收款">
-              <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，收款方式是？</p>
+              <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，請選擇收款方式</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button size="lg" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'CASH' }, '已記錄收到現金')) setSheet(null); }}>現金</Button>
                 <Button size="lg" variant="tonal" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'TRANSFER' }, '已記錄收到轉帳')) setSheet(null); }}>轉帳</Button>

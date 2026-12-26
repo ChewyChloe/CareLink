@@ -62,12 +62,25 @@ describe('帳單：疑問、補助、對帳', () => {
     renderPage(<BillingPage />, { path: '/billing?period=2026-11', user: caregiver });
     await settleAll();
     expect(text()).toMatch(/差 NT\$98/);
-    expect(text()).toMatch(/11\/10 延托」不滿一單位那段：實際 40 分鐘/);
+    expect(text()).toMatch(/11\/10 延托」遺漏了不滿 30 分鐘的時間：實際 40 分鐘/);
+    expect(text()).toMatch(/有 2 種可能，通常只有其中一種是差額的原因/);
     fireEvent.click(screen.getByRole('button', { name: '分項填寫，找得更準' }));
     fireEvent.change(screen.getByRole('textbox', { name: '我計算的延托' }), { target: { value: '392' } });
     fireEvent.click(screen.getByRole('button', { name: '開始核對' }));
     await settleAll();
     expect(body(calls.find((c) => c.url.endsWith('/hand-check'))!)).toEqual({ hand: { total: 22392, by_type: { OVERTIME: 392 } } });
+  });
+});
+
+describe('對帳：兩個項目各有差額', () => {
+  it('不說「只有其中一種」，因為兩筆可能都有誤', async () => {
+    const state = structuredClone(monthCaregiver) as any;
+    state.hand_check.groups = state.hand_check.groups.map((g: any, i: number) => (i < 2 ? { ...g, hand: g.system - 98, diff: -98 } : g));
+    mockFetch((url) => (url.includes('/contract-photos') ? json({ photos: [], can_edit: true, enabled: true }) : json(state)));
+    renderPage(<BillingPage />, { path: '/billing?period=2026-11', user: caregiver });
+    await settleAll();
+    expect(text()).toMatch(/11\/5 延托/);
+    expect(text()).not.toMatch(/通常只有其中一種/);
   });
 });
 
@@ -87,7 +100,7 @@ describe('收費方式：契約帶入、試算', () => {
     await settleAll();
     fireEvent.click(screen.getByRole('button', { name: '從照片帶入收費方式' }));
     await settleAll();
-    expect(text()).toMatch(/讀取 3 張，帶入 19 項/);
+    expect(text()).toMatch(/從 3 張照片帶入 19 項記錄/);
     expect(text()).toMatch(/假日臨托時薪、佳節禮金。請照紙本核對/);
     expect(text()).toMatch(/寶寶事假不退費/);
     expect(screen.getByRole('textbox', { name: '延托每小時' })).toHaveValue('196');
