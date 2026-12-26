@@ -172,7 +172,7 @@ export function ArrangementsPage() {
               <section aria-labelledby="ar-next" className="flex flex-col gap-3">
                 <h2 id="ar-next" className="text-[20px] text-ink font-heavy">接下來的安排</h2>
                 {rest.length === 0 ? (
-                  <p className="text-[15px] text-ink-2">還沒有安排。需要臨托、延托或夜托時，按上面的「提出安排」</p>
+                  <p className="text-[15px] text-ink-2">還沒有安排。需要臨托、延托或夜托時，按上方的「提出安排」</p>
                 ) : (
                   <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4">
                     {rest.map((a, i) => {

@@ -51,7 +51,7 @@ describe('Stage 6.5.1: Flex Message Builder & Golden Path Regression Tests', () 
       expect(bubbleRawJson).toContain('FDF9EA');
       expect(bubbleRawJson).toContain('湯圓的今日照護');
       expect(bubbleRawJson).toContain('待確認');
-      expect(bubbleRawJson).toContain('還沒儲存成紀錄，確認沒問題再按確認');
+      expect(bubbleRawJson).toContain('目前是草稿，內容沒問題請按確認');
 
       // Verify FEED content
       expect(bubbleRawJson).toContain('11:40');

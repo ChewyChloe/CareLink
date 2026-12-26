@@ -60,7 +60,7 @@ export function PaperworkPage() {
         <section aria-labelledby="pw-tasks" className="flex flex-col gap-2">
           <h2 id="pw-tasks" className="text-[22px] font-heavy text-ink">要交給居托中心的文件</h2>
           {open.length === 0 ? (
-            <p className="rounded-[22px] bg-ok-soft px-4 py-4 text-[17px] text-ink">現在沒有要交的文件。有新收托、停托、修改時間，這裡會自己出現</p>
+            <p className="rounded-[22px] bg-ok-soft px-4 py-4 text-[17px] text-ink">目前沒有需要繳交的文件。有新收托、停托或修改時間時，會自動列在這裡</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {open.map((t) => (
@@ -139,7 +139,7 @@ export function PaperworkPage() {
         <InlineAlert tone="info" title="這些期限怎麼來的">
           <p>期限照《居家式托育服務提供者登記及管理辦法》。{d.points_note}</p>
           <p className="mt-1">{d.national_note}</p>
-          <p className="mt-1">每個居托中心要的表單不完全一樣，以你的中心公告為準。這裡只提醒，不會幫你送出任何東西</p>
+          <p className="mt-1">每個居托中心需要的表單不完全相同，請以你的中心公告為準。這裡只提供提醒，不會替你送出文件</p>
           {!d.city && <Link to="/holidays" className="text-accent font-heavy">前往填寫縣市</Link>}
         </InlineAlert>
 
@@ -154,7 +154,7 @@ export function PaperworkPage() {
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3">
           <CareIcon name="journal" size={56} />
-          <p className="text-[15px] text-ink-2 flex-1">居托中心要的文件，什麼時候要交、要交哪幾張，幫你整理好</p>
+          <p className="text-[15px] text-ink-2 flex-1">系統會整理居托中心需要的文件和繳交期限</p>
         </div>
         {body()}
       </div>
@@ -187,7 +187,7 @@ const DocSheet: React.FC<{
                 <TextInput type="date" value={due} onChange={(e) => { setDue(e.target.value); setLast(''); }} />
               </label>
               {doc.every_years && (
-                <label className="flex flex-col gap-1 text-[15px] text-ink">不記得的話，填寫上次做的日期，自動計算 {doc.every_years} 年後
+                <label className="flex flex-col gap-1 text-[15px] text-ink">不記得的話，請填寫上次的日期，系統會自動計算 {doc.every_years} 年後的期限
                   <TextInput type="date" value={last} onChange={(e) => setLast(e.target.value)} />
                 </label>
               )}

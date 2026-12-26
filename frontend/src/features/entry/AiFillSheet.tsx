@@ -158,7 +158,7 @@ export const AiFillSheet: React.FC<{
             {result.numbersApart.other.length > 0 && `。也可能是 ${result.numbersApart.other.join('、')}`}
           </InlineAlert>
         )}
-        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的事。可以再說一次，或用上面的按鈕記錄</p>}
+        {rows.length === 0 && <p className="text-[16px] text-ink-2">這段話裡沒有可以直接記錄的事。可以再說一次，或用上方的按鈕記錄</p>}
         <ul className="flex flex-col gap-3" aria-label={`${childName}的紀錄草稿`}>
           {rows.map((r, i) => {
             const need = r.keep ? missing(r) : null;

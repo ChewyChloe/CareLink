@@ -38,7 +38,7 @@ export const ConnectionBar: React.FC = () => {
     try {
       const r = await flushPending(user.id);
       if (r.sent) toast(`已送出 ${r.sent} 筆沒網路時記錄的內容`);
-      if (r.failed) toast(`${r.failed} 筆紀錄沒有送出成功，請看上方說明`, 'error');
+      if (r.failed) toast(`有 ${r.failed} 筆紀錄沒有送出，請看上方說明`, 'error');
     } finally { setSending(false); }
   }, [user?.id, toast]);
 
@@ -62,7 +62,7 @@ export const ConnectionBar: React.FC = () => {
   if (!online) text = waiting.length ? `沒有網路・${waiting.length} 筆紀錄先儲存在手機，有網路會自動送出` : '沒有網路・畫面是上次載入的內容，新紀錄會先儲存在手機';
   else if (sending && waiting.length) text = `正在送出 ${waiting.length} 筆紀錄…`;
   else if (waiting.length) text = `${waiting.length} 筆紀錄等待送出`;
-  else if (failed.length) text = `${failed.length} 筆紀錄沒有送出成功`;
+  else if (failed.length) text = `有 ${failed.length} 筆紀錄沒有送出`;
 
   return (
     <>
@@ -76,7 +76,7 @@ export const ConnectionBar: React.FC = () => {
           </div>
         </div>
       )}
-      <BottomSheet open={open && failed.length > 0} onClose={() => setOpen(false)} title="沒有送出成功的紀錄">
+      <BottomSheet open={open && failed.length > 0} onClose={() => setOpen(false)} title="沒有送出的紀錄">
         <ul className="flex flex-col gap-3">
           {failed.map((p) => (
             <li key={p.id} className="rounded-[20px] bg-paper-raised border border-rule px-4 py-3 flex flex-col gap-2">

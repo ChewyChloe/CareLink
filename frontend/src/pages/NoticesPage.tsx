@@ -86,7 +86,7 @@ export function NoticesPage() {
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
           <div className="flex-1">
             <h2 className="text-[24px] leading-8 text-ink font-heavy">哪些紀錄要馬上通知</h2>
-            <p className="text-[15px] leading-6 text-ink-2 mt-1">打開的項目，一記下就用 LINE 通知對方。沒打開的，晚上整理在每日摘要</p>
+            <p className="text-[15px] leading-6 text-ink-2 mt-1">已開啟的項目，記錄後會立即用 LINE 通知對方；未開啟的項目，會整理在晚上的每日摘要</p>
           </div>
           <CareIcon name="message" size={84} />
         </section>

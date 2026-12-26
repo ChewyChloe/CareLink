@@ -142,11 +142,11 @@ export async function renderVisitPack(p: VisitPack, photo: (key: string) => Prom
   }
   section('怎麼核對');
   say('1. 留好這張紙。核對碼印出來之後，之前的紀錄就不能悄悄改掉', { gap: 4 });
-  say('2. 以後要核對時，保母或家長打開 CareLink 的「紀錄驗證」，輸入上面的核對碼', { gap: 4 });
+  say('2. 以後要核對時，保母或家長打開 CareLink 的「紀錄驗證」，輸入上方的核對碼', { gap: 4 });
   say('3. 找得到這個碼，而且結果是「全部對得上」，表示印這張紙之前的紀錄都沒有被修改過', { gap: 10 });
   section('這張單能證明和不能證明的');
   say('更正紀錄是允許的，會留下新的一筆和原因，舊的那一筆也還在。這張單確認的是沒有人在背後改資料', { size: 10, color: INK2, gap: 4 });
-  say('CareLink 加上封存之前就有的紀錄，從上面寫的「開始」時間起受保護。照片核對的是上傳和刪除紀錄，不包括影像內容', { size: 10, color: INK2, gap: 4 });
+  say('CareLink 加上封存之前就有的紀錄，從上方的「開始」時間起受保護。照片核對的是上傳和刪除紀錄，不包括影像內容', { size: 10, color: INK2, gap: 4 });
   say('紀錄內容是不是符合當時的實際情況，仍以保母和家長的確認為準', { size: 10, color: INK2, gap: 10 });
   section('完整封存碼');
   table(cols(['寶寶', 1], ['最後一筆的封存碼（SHA-256）', 5]), p.children.map((c) => [c.name, c.ledger.hash || '']), { size: 9 });

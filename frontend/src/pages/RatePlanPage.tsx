@@ -103,7 +103,7 @@ export function RatePlanPage() {
       if (!d.plan) return <EmptyState icon="receipt_long" title="保母還沒填寫收費方式" description="保母照紙本契約填寫完成後，會在這裡請你核對" />;
       return (
         <>
-          <p className="text-[16px] text-ink-2">保母照紙本契約填寫的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下面的按鈕</p>
+          <p className="text-[16px] text-ink-2">保母照紙本契約填寫的收費方式（{d.plan.name}）。請和紙本比對，一樣的話按下方的按鈕</p>
           <ContractPhotos childId={childId} />
           <dl className="rounded-[20px] bg-paper-raised border border-rule px-4">
             {describePlan(d.plan).map(([k, v], i) => (
@@ -138,7 +138,7 @@ export function RatePlanPage() {
 
         <Section title="從哪個範本開始">
           <ChoiceChips label="範本" columns={2} value={template} onChange={pickTemplate} options={(['NEW_BABY', 'OLD_BABY'] as Template[]).map((k) => ({ value: k, label: TEMPLATE_LABEL[k].name }))} />
-          <p className="text-[14px] text-ink-2">{TEMPLATE_LABEL[template].hint}。換範本會換掉下面的數字</p>
+          <p className="text-[14px] text-ink-2">{TEMPLATE_LABEL[template].hint}。換範本會替換下方的數字</p>
           <Text label="方案名稱（家長會看到）" value={plan.name} onChange={(v) => edit((p) => { p.name = v; })} />
         </Section>
 
@@ -264,7 +264,7 @@ export function RatePlanPage() {
                   <Num label="連續第幾天起" value={plan.personal_leave.refund_from_day} onChange={(v) => edit((p) => { p.personal_leave!.refund_from_day = v ?? 1; })} unit="天" />
                   <Num label="請假退費比例" value={Math.round(plan.personal_leave.refund_ratio * 100)} onChange={(v) => edit((p) => { p.personal_leave!.refund_ratio = Math.min(100, v ?? 0) / 100; })} unit="%" />
                 </div>
-                <p className="text-[14px] text-ink-2">用上面病假退費的「一天的費用」計算</p>
+                <p className="text-[14px] text-ink-2">用上方病假退費的「一天的費用」計算</p>
               </>
             ) : <p className="text-[14px] text-ink-2">現在是事假不退費</p>}
           </Section>

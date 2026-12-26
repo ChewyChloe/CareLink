@@ -87,7 +87,7 @@ describe('收費方式：契約帶入、試算', () => {
     await settleAll();
     fireEvent.click(screen.getByRole('button', { name: '從照片帶入收費方式' }));
     await settleAll();
-    expect(text()).toMatch(/讀取 3 張，帶入 19 項/);
+    expect(text()).toMatch(/從 3 張照片帶入 19 項記錄/);
     expect(text()).toMatch(/假日臨托時薪、佳節禮金。請照紙本核對/);
     expect(text()).toMatch(/寶寶事假不退費/);
     expect(screen.getByRole('textbox', { name: '延托每小時' })).toHaveValue('196');

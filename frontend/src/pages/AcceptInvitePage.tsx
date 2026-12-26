@@ -39,7 +39,7 @@ export function AcceptInvitePage() {
     setBusy(true); setAcceptError('');
     try {
       const r = await fetch(`/api/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true }) });
-      if (!r.ok) throw new Error(r.status === 401 ? '登入已過期，請重新登入後再接受' : '接受失敗；請重新載入確認邀請狀態');
+      if (!r.ok) throw new Error(r.status === 401 ? '登入已過期，請重新登入後再接受' : '接受失敗，請重新載入並確認邀請是否有效');
       setDetails((d) => (d ? { ...d, status: 'ACCEPTED' } : d));
       sessionStorage.removeItem(key);
       await refreshMe();
@@ -75,7 +75,7 @@ export function AcceptInvitePage() {
       );
     }
     if (details.status === 'ACTIVE') return <InviteResult tone="done" title="邀請已啟用" action={home}>你已經看得到{details.childAlias}的日誌了</InviteResult>;
-    if (details.status !== 'PENDING') return <InviteResult role="alert" title="這個邀請無法使用" action={home}>邀請目前的狀態無法接受。請向保母索取新的邀請連結</InviteResult>;
+    if (details.status !== 'PENDING') return <InviteResult role="alert" title="這個邀請無法使用" action={home}>這份邀請目前無法接受，請向保母索取新的邀請連結</InviteResult>;
     return (
       <InviteResult
         title={`${details.inviter}邀請你成為${details.childAlias}的${role}`}
