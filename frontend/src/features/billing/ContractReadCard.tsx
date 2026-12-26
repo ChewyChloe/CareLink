@@ -26,28 +26,28 @@ export const ContractReadCard: React.FC<{ childId: string; hasPlan: boolean; onD
   return (
     <section className="rounded-[22px] bg-sun-soft px-4 py-4 flex flex-col gap-3">
       <h2 className="text-[19px] text-ink font-heavy">不想自己打？從契約照片帶入</h2>
-      <p className="text-[14px] text-ink-2">讀已經遮好個資的照片，把月費、延托、臨托、夜托的數字先填好，你再核對</p>
+      <p className="text-[14px] text-ink-2">讀取已經遮好個資的照片，把月費、延托、臨托、夜托的數字先填寫好，你再核對</p>
       {asking ? (
         <div className="rounded-[18px] bg-paper-raised border border-rule px-3 py-3 flex flex-col gap-2">
-          <p className="text-[16px] text-ink">下面填好的數字會換成照片讀到的，還不會儲存</p>
+          <p className="text-[16px] text-ink">下面已填寫的數字會換成照片讀到的，還不會儲存</p>
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={read}>換掉</Button>
             <Button variant="ghost" onClick={() => setAsking(false)}>先不要</Button>
           </div>
         </div>
-      ) : <Button loading={busy} onClick={() => (hasPlan ? setAsking(true) : read())}>{draft ? '重新讀一次' : '從照片帶入收費方式'}</Button>}
-      {busy && <p role="status" className="text-[14px] text-ink-2">正在讀契約，大約要半分鐘…</p>}
+      ) : <Button loading={busy} onClick={() => (hasPlan ? setAsking(true) : read())}>{draft ? '重新讀取' : '從照片帶入收費方式'}</Button>}
+      {busy && <p role="status" className="text-[14px] text-ink-2">正在讀取契約，大約要半分鐘…</p>}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {draft && (
         <div className="flex flex-col gap-2">
-          <InlineAlert tone={draft.read.length ? 'success' : 'warning'} title={draft.read.length ? `讀了 ${draft.pages} 張，帶入 ${draft.read.length} 項` : '照片上沒讀到收費的數字'}>
-            {draft.read.length ? draft.read.join('、') : '下面是範本的數字，請照紙本自己改'}
+          <InlineAlert tone={draft.read.length ? 'success' : 'warning'} title={draft.read.length ? `讀取 ${draft.pages} 張，帶入 ${draft.read.length} 項` : '照片上沒有讀取到收費的數字'}>
+            {draft.read.length ? draft.read.join('、') : '下面是範本的數字，請照紙本自己修改'}
           </InlineAlert>
           {draft.unread.length > 0 && draft.read.length > 0 && (
-            <InlineAlert tone="warning" title="這些契約上沒讀到，還是範本的數字">{draft.unread.join('、')}。請照紙本核對</InlineAlert>
+            <InlineAlert tone="warning" title="這些契約上沒有讀取到，還是範本的數字">{draft.unread.join('、')}。請照紙本核對</InlineAlert>
           )}
           {draft.notes.length > 0 && (
-            <InlineAlert tone="info" title="契約上還寫了這些，表格放不下">
+            <InlineAlert tone="info" title="契約上還有這些條款，表格放不下">
               <ul className="list-disc pl-5">{draft.notes.map((n) => <li key={n}>{n}</li>)}</ul>
             </InlineAlert>
           )}

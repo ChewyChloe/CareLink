@@ -143,7 +143,7 @@ export async function renderVisitPack(p: VisitPack, photo: (key: string) => Prom
   section('怎麼核對');
   say('1. 留好這張紙。核對碼印出來之後，之前的紀錄就不能悄悄改掉', { gap: 4 });
   say('2. 以後要核對時，保母或家長打開 CareLink 的「紀錄驗證」，輸入上面的核對碼', { gap: 4 });
-  say('3. 找得到這個碼，而且結果是「全部對得上」，表示印這張紙之前的紀錄都沒有被改過', { gap: 10 });
+  say('3. 找得到這個碼，而且結果是「全部對得上」，表示印這張紙之前的紀錄都沒有被修改過', { gap: 10 });
   section('這張單能證明和不能證明的');
   say('更正紀錄是允許的，會留下新的一筆和原因，舊的那一筆也還在。這張單確認的是沒有人在背後改資料', { size: 10, color: INK2, gap: 4 });
   say('CareLink 加上封存之前就有的紀錄，從上面寫的「開始」時間起受保護。照片核對的是上傳和刪除紀錄，不包括影像內容', { size: 10, color: INK2, gap: 4 });
@@ -179,7 +179,7 @@ export async function renderVisitPack(p: VisitPack, photo: (key: string) => Prom
     ]), { size: 9, fill: (i) => (c.days[i].stays.length ? OK : c.days[i].holiday ? SOFT : null) });
 
     page();
-    title(`${c.name}・日常紀錄`, '一天一列，都是保母和家長當天記的。空白表示那天沒有記');
+    title(`${c.name}・日常紀錄`, '一天一列，都是保母和家長當天記錄的。空白表示那天沒有紀錄');
     const any = c.days.filter((d) => d.milk_ml || d.meals || d.sleep_min || d.diapers || d.bowels);
     if (!any.length) say('這個月沒有吃、睡、換尿布的紀錄', { color: INK2 });
     else table(cols(['日期', 1], ['喝奶 ml', 1, 'right'], ['副食品 餐', 1, 'right'], ['睡眠 小時', 1, 'right'], ['換尿布 次', 1, 'right'], ['排便 次', 1, 'right']),
@@ -197,7 +197,7 @@ export async function renderVisitPack(p: VisitPack, photo: (key: string) => Prom
 
     for (let i = 0; i < c.contract_photos.length; i++) {
       page();
-      title(`${c.name}・書面契約 ${i + 1} / ${c.contract_photos.length}`, '交給別人之前，請再看一次個資有沒有遮好。內容以契約原本為準');
+      title(`${c.name}・書面契約 ${i + 1} / ${c.contract_photos.length}`, '交給別人之前，請再檢查一次個資有沒有遮好。內容以契約原本為準');
       const img = await photo(c.contract_photos[i]);
       if (img) doc.image(img, left, top, { fit: [width, bottom - top], align: 'center' });
       else say('這張照片讀不到，請看契約原本', { color: INK2 });

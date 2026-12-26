@@ -152,16 +152,16 @@ export class SettingsCommandService {
   }
 
   private async rateCard(i: SettingsCommandInput, changes: RateChanges): Promise<SettingsReply> {
-    if (i.inGroup) return { text: '收費方式請私訊我改，例如「湯圓月費 19000」' };
+    if (i.inGroup) return { text: '收費方式請私訊我修改，例如「湯圓月費 19000」' };
     const { kids } = this.pick(i);
-    if (kids.length > 1) return { text: `要改哪個寶寶的收費方式？請寫名字，例如「${kids[0].displayAlias} ${i.text.trim()}」` };
+    if (kids.length > 1) return { text: `要修改哪個寶寶的收費方式？請寫名字，例如「${kids[0].displayAlias} ${i.text.trim()}」` };
     const child = kids[0];
     const caregiver = await this.prisma.accessGrant.count({ where: { user_id: i.userId, child_id: child.id, role: 'CAREGIVER', revoked_at: null } });
     if (!caregiver) return { text: '收費方式由保母設定喔' };
     const row = await this.prisma.childRatePlan.findUnique({ where: { child_id: child.id } });
     const plan = (row?.plan as any) || null;
     const data = `action=rate_plan&c=${child.id}&k=${encodeRateChanges(changes)}`;
-    if (data.length > 300) return { text: '一次要改的太多了，請分成兩則訊息傳' };
+    if (data.length > 300) return { text: '一次要修改的太多了，請分成兩則訊息傳' };
     const rows = Object.entries(changes).map(([k, v]) => {
       const before = currentRateValue(plan, k);
       const now = rateValueText(k, v);
@@ -170,17 +170,17 @@ export class SettingsCommandService {
     const base = assetBase();
     const contents = bubble(
       [
-        cardHeader(base, { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的收費方式`, title: '要這樣改嗎？' }),
+        cardHeader(base, { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的收費方式`, title: '要這樣修改嗎？' }),
         { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', contents: rows },
-        ...(changes.tp ? [text('換範本會把全部價錢換成範本的，之前改過的會不見', { size: 'xs', color: C.alert })] : []),
-        text(plan ? '改了之後，家長會再核對一次' : '還沒有收費方式，會從新寶寶範本開始，其他的可以到 App 調整', { size: 'xs', color: C.ink2 }),
+        ...(changes.tp ? [text('換範本會把全部價錢換成範本的，之前修改過的會不見', { size: 'xs', color: C.alert })] : []),
+        text(plan ? '修改之後，家長會再核對一次' : '還沒有收費方式，會從新寶寶範本開始，其他的可以到 App 調整', { size: 'xs', color: C.ink2 }),
       ],
       [
         sunButton('確認修改', { type: 'postback', label: '確認修改', data, displayText: '確認修改收費方式' }),
         softButton('先不要', { type: 'postback', label: '先不要', data: 'action=rate_plan_cancel', displayText: '先不要' }),
       ],
     );
-    return { flex: { alt: `${child.displayAlias}的收費方式要這樣改嗎？`, contents } };
+    return { flex: { alt: `${child.displayAlias}的收費方式要這樣修改嗎？`, contents } };
   }
 
   /** The child's notice settings for the app: every kind, and whether it is sent at once. */
@@ -217,9 +217,9 @@ export class SettingsCommandService {
 
   /** 確認修改 tapped: the changes on the card are saved, from the plan as it is now. */
   async confirmRatePlan(userId: string, childId: string, encoded: string): Promise<string> {
-    if (!this.bills) return '現在沒辦法改，請打開 CareLink 再試一次';
+    if (!this.bills) return '現在沒辦法修改，請打開 CareLink 再試一次';
     const changes = decodeRateChanges(encoded);
-    if (!Object.keys(changes).length) return '看不懂要改什麼，請再傳一次';
+    if (!Object.keys(changes).length) return '看不懂要修改什麼，請再傳一次';
     try {
       const current = await this.bills.getPlan(userId, childId);
       // 「改用舊寶寶範本」 starts again from that template; the other changes go on top of it.

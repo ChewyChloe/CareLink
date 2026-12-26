@@ -196,11 +196,11 @@ export function ArrangementsPage() {
                             </div>
                           ) : (
                             <div className="flex gap-2">
-                              {a.can_change && <Button size="sm" variant="tonal" onClick={() => setChanging(a)}>改時間</Button>}
+                              {a.can_change && <Button size="sm" variant="tonal" onClick={() => setChanging(a)}>修改時間</Button>}
                               <Button size="sm" variant="tonal" onClick={() => setConfirmCancel(a.id)}>取消這個安排</Button>
                             </div>
                           ))}
-                          {!a.can_cancel && a.can_change && <Button size="sm" variant="tonal" className="self-start" onClick={() => setChanging(a)}>改時間</Button>}
+                          {!a.can_cancel && a.can_change && <Button size="sm" variant="tonal" className="self-start" onClick={() => setChanging(a)}>修改時間</Button>}
                         </li>
                       );
                     })}
@@ -281,8 +281,8 @@ const AskSheet: React.FC<{
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!date) { setError('請選日期'); return; }
-    if (kind === 'OVERTIME' && !end) { setError('延托請填預計幾點接'); return; }
+    if (!date) { setError('請選擇日期'); return; }
+    if (kind === 'OVERTIME' && !end) { setError('延托請填寫預計幾點接'); return; }
     if (kind === 'TEMP' && start && end && end <= start) { setError('接回時間要晚於開始時間'); return; }
     setSending(true); setError('');
     try {
@@ -310,7 +310,7 @@ const AskSheet: React.FC<{
 
         <div className="flex flex-col gap-2">
           <span className="text-[15px] text-ink font-medium-ink">哪一天</span>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="快速選日期">
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="快速選擇日期">
             {quick.map((d, i) => (
               <button key={d} type="button" role="radio" aria-checked={date === d} onClick={() => setDate(d)}
                 className={cx('min-h-[48px] rounded-2xl border-2 text-[15px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
@@ -323,7 +323,7 @@ const AskSheet: React.FC<{
           {dayNote && <p className={cx('text-[15px]', day?.holiday ? 'text-ink font-medium-ink' : 'text-ink-2')}>{dayNote}</p>}
           {day?.holiday && kind === 'OVERTIME' && (
             <div className="rounded-2xl bg-sun-soft px-4 py-3 flex flex-col gap-2">
-              <p className="text-[15px] text-ink">這天放假，保母平常不收托，所以不算延托。這天要托的話，請選「臨托」（假日臨托）</p>
+              <p className="text-[15px] text-ink">這天放假，保母平常不收托，所以不算延托。這天要托的話，請選擇「臨托」（假日臨托）</p>
               <Button type="button" size="sm" variant="tonal" className="self-start" onClick={() => pickKind('TEMP')}>改成臨托</Button>
             </div>
           )}
@@ -362,7 +362,7 @@ const DeclineSheet: React.FC<{ arrangement: Arrangement | null; busy: boolean; o
       {arrangement && (
         <div className="flex flex-col gap-3">
           <p className="text-[17px] text-ink">{dayLabel(arrangement.care_date)} {KIND[arrangement.kind].label} {timeText(arrangement)}</p>
-          <Field label="想說的話（選填）" hint="例如：那天要帶孩子回診，下週二可以">
+          <Field label="留言（選填）" hint="例如：那天要帶孩子回診，下週二可以">
             {(id) => <TextArea id={id} rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}
           </Field>
         </div>

@@ -37,7 +37,7 @@ describe('托育安排', () => {
     expect(text()).not.toMatch(/NT\$|元/);
 
     fireEvent.click(within(card).getByRole('button', { name: '這次沒辦法' }));
-    fireEvent.change(screen.getByLabelText('想說的話（選填）'), { target: { value: '那天要回診' } });
+    fireEvent.change(screen.getByLabelText('留言（選填）'), { target: { value: '那天要回診' } });
     fireEvent.click(screen.getByRole('button', { name: '送出回覆' }));
     await settleAll();
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/respond'))!.init.body))).toEqual({ decision: 'DECLINE', note: '那天要回診', lock_version: 1 });
@@ -89,7 +89,7 @@ describe('托育安排', () => {
       : json([]));
     renderPage(<ArrangementsPage />, { path: '/arrangements?child_id=A', user: { id: 'u', grants: [{ childId: 'A', childAlias: '湯圓', role: 'CAREGIVER' }] } });
     await settleAll();
-    fireEvent.click(screen.getByRole('button', { name: '改時間' }));
+    fireEvent.click(screen.getByRole('button', { name: '修改時間' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('button', { name: '送出新的時間' })).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText('預計幾點接'), { target: { value: '18:30' } });

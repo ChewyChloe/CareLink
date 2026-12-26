@@ -48,8 +48,8 @@ export class DraftFlexBuilder extends FlexFormat {
 
     const rows = this.sectionedRows(base, draft.items);
 
-    const numbers = draft.check_numbers ? [text('語音裡的數字聽得不太確定，請看一下時間和數量', { size: 'sm', weight: 'bold', color: C.alert, margin: 'md' })] : [];
-    const note = needsInput ? [] : [text('還沒存成紀錄，看過沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
+    const numbers = draft.check_numbers ? [text('語音裡的數字聽得不太確定，請確認時間和數量', { size: 'sm', weight: 'bold', color: C.alert, margin: 'md' })] : [];
+    const note = needsInput ? [] : [text('還沒儲存成紀錄，確認沒問題再按確認', { size: 'xs', color: C.ink2, margin: 'md' })];
 
     const footer: any[] = [];
     if (!needsInput) {

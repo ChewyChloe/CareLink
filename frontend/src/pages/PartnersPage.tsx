@@ -70,8 +70,8 @@ export function PartnersPage() {
           </div>
           <ul className="flex flex-col rounded-[20px] bg-paper-raised border border-rule px-4 text-[16px] leading-7 text-ink">
             <li className="py-3">兩人的寶寶都共用，之後新增的寶寶也會自動共用</li>
-            <li className="py-3 dash-rule bg-top">兩人都能記錄、交班，也都能改收費方式、帳單和契約照片</li>
-            <li className="py-3 dash-rule bg-top">假日和縣市兩人一起用，一個人改了，另一個人也會一起改</li>
+            <li className="py-3 dash-rule bg-top">兩人都能記錄、交班，也都能修改收費方式、帳單和契約照片</li>
+            <li className="py-3 dash-rule bg-top">假日和縣市兩人一起用，一個人修改，另一個人也會同步</li>
           </ul>
           <Button variant="outline" block onClick={() => setSheet('end')} disabled={busy}>結束夥伴關係</Button>
           <BottomSheet
@@ -131,7 +131,7 @@ export function PartnersPage() {
           title="確定和這位保母成為夥伴？"
           footer={<div className="grid grid-cols-2 gap-2"><Button variant="tonal" onClick={() => setSheet(null)} disabled={busy}>再確認一下</Button><Button loading={busy} onClick={() => open && confirm(open.id)}>確定</Button></div>}
         >
-          <p className="text-[15px] leading-6 text-ink">確定後，你們兩人的寶寶會全部共用。對方可以看所有紀錄，也能改收費方式、帳單和契約照片。家長的資料也會讓對方看到</p>
+          <p className="text-[15px] leading-6 text-ink">確定後，你們兩人的寶寶會全部共用。對方可以看所有紀錄，也能修改收費方式、帳單和契約照片。家長的資料也會讓對方看到</p>
         </BottomSheet>
         <BottomSheet
           open={sheet === 'cancel'}

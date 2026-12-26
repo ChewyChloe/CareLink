@@ -45,7 +45,7 @@ export function eveningPickup(iso: string | null | undefined, sentAt: Date): any
   return iso;
 }
 
-export const NOTHING_FOUND_TEXT = '這則訊息沒有看到要記的照護內容。要記錄的話，可以像這樣寫：「11:40 喝奶 150」';
+export const NOTHING_FOUND_TEXT = '這則訊息沒有看到要記錄的照護內容。要記錄的話，可以像這樣寫：「11:40 喝奶 150」';
 export const NOT_RECORDED_TEXT = '這則訊息這次沒有整理成紀錄。可以過幾分鐘再傳一次，或從選單「快速記錄」自己記';
 export const NO_CHILDREN_TEXT = '還沒有可以記錄的寶寶。請先從選單打開 CareLink：保母先新增寶寶，家長先接受保母的邀請。之後傳來的訊息就會整理成紀錄';
 @Injectable()
@@ -341,7 +341,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
           const hasEnd = Boolean(((await this.prisma.childRatePlan.findUnique({ where: { child_id: child.id } }))?.plan as any)?.monthly?.end);
           await reply(hasEnd || !ask.extra_minutes
             ? `${child.displayAlias}延托到幾點接？例如「今天延托到 18:30」`
-            : `${child.displayAlias}的收費方式還沒填日托時間，算不出延托到幾點。請回覆幾點接，例如「今天延托到 18:30」\n填好日托時間後（例如傳「${child.displayAlias}日托 8:00-18:00」），之後說「延托 30 分鐘」就會自動算`);
+            : `${child.displayAlias}的收費方式還沒填寫日托時間，無法計算延托。請回覆幾點接，例如「今天延托到 18:30」\n填寫日托時間後（例如傳「${child.displayAlias}日托 8:00-18:00」），之後說「延托 30 分鐘」就會自動計算`);
         } else {
           try {
             const a = await this.arrangementsService.create(sourceMessage.author_user_id, child.id, input);
@@ -391,7 +391,7 @@ export class ExtractionWorker implements OnModuleInit, OnModuleDestroy {
             // In the group, as with any complete message there: saved at once, then said in one line.
             try {
               const res = await this.draftService.confirmDraft({ draftId: draft.id, userId: sourceMessage.author_user_id, expectedVersion: draft.lock_version });
-              await reply(`已照昨天幫${child.displayAlias}記好 ${res.eventCount} 筆${kindsText(items.map((i) => i.event_type))}`);
+              await reply(`已照昨天幫${child.displayAlias}記錄好 ${res.eventCount} 筆${kindsText(items.map((i) => i.event_type))}`);
             } catch (e: any) {
               this.logger.warn(`same-as-yesterday draft ${draft.id} left for the app: ${e.message}`);
             }

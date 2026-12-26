@@ -87,7 +87,7 @@ export class PickupService {
    */
   async pickedUp(userId: string, eventId: string) {
     const p = await this.planned(eventId);
-    if (!p) throw new NotFoundException('找不到這筆接送，可能已經改掉了');
+    if (!p) throw new NotFoundException('找不到這筆接送，可能已經修改過了');
     await this.assertCaregiver(userId, p.childId);
     const earlier = await this.checkedOutSince(p.childId, new Date(p.at.getTime() - 2 * 3600_000));
     const at = earlier?.occurred_at || p.at;
@@ -124,7 +124,7 @@ export class PickupService {
   /** 還沒: asks again in 20 minutes, up to MAX_ASKS in all. */
   async askLater(userId: string, eventId: string, round: number, now = new Date()) {
     const p = await this.planned(eventId);
-    if (!p) throw new NotFoundException('找不到這筆接送，可能已經改掉了');
+    if (!p) throw new NotFoundException('找不到這筆接送，可能已經修改過了');
     await this.assertCaregiver(userId, p.childId);
     const next = Math.min(MAX_ASKS, Math.max(1, round) + 1);
     await this.prisma.job.createMany({

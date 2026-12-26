@@ -50,13 +50,13 @@ export const EstimateCard: React.FC<{ childId: string; plan?: RatePlan; enrolled
   return (
     <section aria-labelledby="estimate" className="rounded-[22px] bg-paper-raised border border-rule px-4 py-4 flex flex-col gap-3">
       <h2 id="estimate" className="text-[19px] text-ink font-heavy">試算下個月</h2>
-      <p className="text-[14px] text-ink-2">填大概的次數，照上面的收費方式和下個月的日曆算一次</p>
+      <p className="text-[14px] text-ink-2">填寫大概的次數，照上面的收費方式和下個月的日曆試算一次</p>
       {enrolled && <Row label="延托" a={['次', s.overtime_times, 31, (v) => set('overtime_times', v)]} b={['每次幾分鐘', s.overtime_minutes, 600, (v) => set('overtime_minutes', v), 10]} />}
       {!fullWeek && <Row label="平日臨托" a={['次', s.temp_weekday_times, 31, (v) => set('temp_weekday_times', v)]} b={['每次幾小時', s.temp_weekday_hours, 24, (v) => set('temp_weekday_hours', v)]} />}
       <Row label="假日臨托" a={['次', s.temp_holiday_times, 15, (v) => set('temp_holiday_times', v)]} b={['每次幾小時', s.temp_holiday_hours, 24, (v) => set('temp_holiday_hours', v)]} />
       <Row label="夜托" a={['平日幾晚', s.night_weekday, 31, (v) => set('night_weekday', v)]} b={['假日幾晚', s.night_holiday, 15, (v) => set('night_holiday', v)]} />
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
-      <Button variant="tonal" loading={busy} onClick={run}>算算看</Button>
+      <Button variant="tonal" loading={busy} onClick={run}>開始試算</Button>
 
       {res && (
         <div className="flex flex-col gap-3">
@@ -71,7 +71,7 @@ export const EstimateCard: React.FC<{ childId: string; plan?: RatePlan; enrolled
           </ul>
           <p className="text-[14px] text-ink-2">{Number(res.period.slice(5))} 月有 {res.regular_days} 個日托日、{res.holidays} 天假日{res.left_out.length ? `；${res.left_out.join('、')}` : ''}</p>
           {res.subsidy && <SubsidyNote view={res.subsidy} total={res.bill.subtotal} preview />}
-          <Button variant="tonal" onClick={share}>傳給家長看</Button>
+          <Button variant="tonal" onClick={share}>傳送給家長</Button>
         </div>
       )}
     </section>

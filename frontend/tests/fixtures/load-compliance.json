@@ -62,7 +62,7 @@
    "points": null,
    "days_left": null,
    "urgency": "UNSET",
-   "status": "還沒填日期"
+   "status": "還沒填寫日期"
   },
   {
    "kind": "INSURANCE",
@@ -92,7 +92,7 @@
    "points": null,
    "days_left": null,
    "urgency": "UNSET",
-   "status": "還沒填日期"
+   "status": "還沒填寫日期"
   }
  ],
  "tasks": [
@@ -148,7 +148,7 @@
    "kind": "CHANGE",
    "child": "湯圓",
    "child_id": "00000000-0000-4000-8000-000000000000",
-   "label": "收托時間或費用改了，向居托中心報備",
+   "label": "收托時間或費用有變動，向居托中心報備",
    "docs": [
     "收托異動通報單",
     "重新簽訂或改過簽章的契約書影本"

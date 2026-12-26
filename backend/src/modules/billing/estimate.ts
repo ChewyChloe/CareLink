@@ -21,7 +21,7 @@ export const EMPTY_SCENARIO: Scenario = { overtime_times: 0, overtime_minutes: 3
 
 export function validateScenario(s: any): string[] {
   const int = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
-  if (!s) return ['請填試算的次數'];
+  if (!s) return ['請填寫試算的次數'];
   for (const k of ['overtime_times', 'temp_weekday_times', 'temp_holiday_times', 'night_weekday', 'night_holiday'] as const) if (!int(s[k], 31)) return ['次數要是 0 到 31 的整數'];
   if (!int(s.overtime_minutes, 600)) return ['延托一次的分鐘數要在 0 到 600 之間'];
   for (const k of ['temp_weekday_hours', 'temp_holiday_hours'] as const) if (!(typeof s[k] === 'number' && s[k] >= 0 && s[k] <= 24)) return ['臨托一次的時數要在 0 到 24 之間'];
@@ -58,5 +58,7 @@ export function estimateDays(plan: RatePlan, dates: string[], holidays: Set<stri
   // From the end of the list, so nights and 延托 or 臨托 fall on different days where they can.
   place([...days.filter((d) => d.day_type === 'WORKDAY')].reverse(), s.night_weekday, '平日夜托', night);
   place([...off].reverse(), s.night_holiday, '假日夜托', night);
+  // Two meals for a ten-hour day, one for a short one.
+  for (const d of days) if (d.day_type === 'HOLIDAY') d.meals = d.stays.filter((x) => x.start < nightStart).reduce((n, x) => n + Math.max(1, Math.round((x.end - x.start) / 300)), 0);
   return { days, regular_days: regular.length, left_out: left };
 }

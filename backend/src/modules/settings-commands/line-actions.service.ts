@@ -134,7 +134,7 @@ export class LineActionsService {
   private async recordEdit(i: ActionInput, e: RecordEdit): Promise<ActionReply> {
     const { child, reply } = this.one(i, '改', i.text.trim());
     if (!child) return reply!;
-    if (PARENT.includes((await this.roleOf(i.userId, child.id)) || '')) return { text: '紀錄由保母修改。可以直接跟保母說哪一筆要改' };
+    if (PARENT.includes((await this.roleOf(i.userId, child.id)) || '')) return { text: '紀錄由保母修改。可以直接跟保母說哪一筆要修改' };
     const today = dayKey(i.now);
     const events = await this.prisma.careEvent.findMany({
       where: { child_id: child.id, ...(e.types ? { event_type: { in: e.types } } : {}), ...(e.latest && !e.at && !e.types ? { created_by: i.userId } : {}) },
@@ -143,7 +143,7 @@ export class LineActionsService {
     const live = events.map((ev) => ({ ev, rev: ev.revisions.find((r) => r.id === ev.current_revision_id) }))
       .filter((x) => x.rev && x.rev.action !== 'VOID' && dayKey(x.rev.occurred_at) === today)
       .filter((x) => !e.at || hm(x.rev!.occurred_at) === e.at);
-    if (!live.length) return { text: `今天找不到${e.at ? ` ${e.at} 的` : ''}${e.types ? recordLabel(e.types[0]) : ''}紀錄。可以到 App 的日誌裡改` };
+    if (!live.length) return { text: `今天找不到${e.at ? ` ${e.at} 的` : ''}${e.types ? recordLabel(e.types[0]) : ''}紀錄。可以到 App 的日誌裡修改` };
     if (live.length > 1 && !e.latest && !e.types) return { text: `${e.at} 有 ${live.length} 筆紀錄，請寫是哪一種，例如「${e.at} 喝奶${e.action === 'VOID' ? '刪掉' : '改成 120'}」` };
     const { ev, rev } = live[0];
     const p = (rev!.payload || {}) as Record<string, any>;
@@ -159,18 +159,18 @@ export class LineActionsService {
         after = `${e.newNumber}°C`;
       } else if (ev.event_type === 'FEED' || ev.event_type === 'MEAL') {
         after = `${e.newNumber}${p.amount_unit ? ` ${p.amount_unit}` : ''}`;
-      } else return { text: `${label}沒有數字可以改。要改內容請到 App 的日誌裡改` };
+      } else return { text: `${label}沒有數字可以修改。要修改內容請到 App 的日誌裡修改` };
       data += `&a=N&v=${e.newNumber}`;
     }
     const base = assetBase();
     const contents = bubble([
-      cardHeader(base, { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的紀錄`, title: e.action === 'VOID' ? '要刪掉這筆嗎？' : '要這樣改嗎？' }),
+      cardHeader(base, { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的紀錄`, title: e.action === 'VOID' ? '要刪除這筆嗎？' : '要這樣修改嗎？' }),
       { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', contents: [
         factRow(e.action === 'VOID' ? '這筆' : '原本', before, true),
         ...(after ? [factRow('改成', after, true)] : []),
       ] },
-    ], [yes(e.action === 'VOID' ? '確認刪掉' : '確認修改', data), no()]);
-    return { flex: { alt: e.action === 'VOID' ? `要刪掉 ${before} 嗎？` : `${before} 要改成 ${after} 嗎？`, contents } };
+    ], [yes(e.action === 'VOID' ? '確認刪除' : '確認修改', data), no()]);
+    return { flex: { alt: e.action === 'VOID' ? `要刪除 ${before} 嗎？` : `${before} 要改成 ${after} 嗎？`, contents } };
   }
 
   // 3 ------------------------------------------------------------ a parent's instruction
@@ -210,7 +210,7 @@ export class LineActionsService {
     const targets = await this.caregiversOf(child.id);
     const card = a.clear
       ? null
-      : this.absenceCard(child, a.date, said, a.kind ? '按一下記下來' : '是病假還是事假？', a.kind, a.receipt);
+      : this.absenceCard(child, a.date, said, a.kind ? '按一下就記錄' : '是病假還是事假？', a.kind, a.receipt);
     const push = targets.map((t) => (card ? { to: t.to, alt: card.alt, flex: card.contents } : { to: t.to, text: `${said}。要取消的話，傳「取消${when.replace(/（.）/, '')}請假」` }));
     return { text: targets.length ? `已告訴保母：${child.displayAlias} ${when}${a.clear ? '不請假了' : '請假'}` : '保母還沒加 CareLink 好友，請直接告訴保母', push };
   }
@@ -274,15 +274,15 @@ export class LineActionsService {
       // send: shown first, sent on 確認
       const month: any = await this.bills!.month(i.userId, child.id, period);
       const bill = month?.bill;
-      if (!bill) return { text: `${name}還沒填收費方式，沒辦法算帳單` };
-      if (bill.missing?.length) return { text: `${m} 月帳單還有金額沒填：${bill.missing.join('、')}。請到 App 填好再寄` };
+      if (!bill) return { text: `${name}還沒填寫收費方式，沒辦法計算帳單` };
+      if (bill.missing?.length) return { text: `${m} 月帳單還有金額沒填寫：${bill.missing.join('、')}。請到 App 填寫後再寄出` };
       const contents = bubble([
         cardHeader(assetBase(), { sticker: 'billing', tint: C.sunSoft, kicker: `${name}的帳單`, title: `要寄出 ${m} 月帳單嗎？` }),
         { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', contents: [
           factRow('應收', money(bill.amount_due), true),
           ...(bill.cash_paid_total ? [factRow('已收現金', money(bill.cash_paid_total))] : []),
         ] },
-        text('寄出後家長會在 LINE 收到，可以到 App 看明細', { size: 'xs', color: C.ink2 }),
+        text('寄出後家長會在 LINE 收到，可以到 App 查看明細', { size: 'xs', color: C.ink2 }),
       ], [yes('確認寄出', `action=la_bill_send&c=${child.id}&p=${period}`), no()]);
       return { flex: { alt: `要寄出${name} ${m} 月帳單嗎？`, contents } };
     } catch (e: any) {
@@ -300,9 +300,9 @@ export class LineActionsService {
       const period = date.slice(0, 7);
       const month: any = await this.bills!.month(i.userId, child.id, period);
       const lines = (month?.bill?.lines || []).filter((l: any) => l.date === date && (l.key as string).startsWith(`${type}:`));
-      if (!lines.length) return { text: `${md(date)}沒有${child.displayAlias}的${label}紀錄，記好接送後再說一次` };
+      if (!lines.length) return { text: `${md(date)}沒有${child.displayAlias}的${label}紀錄，記錄接送後再說一次` };
       for (const l of lines) await this.bills!.setCash(i.userId, child.id, period, l.key, true);
-      return { text: `已記下${child.displayAlias} ${md(date)}的${label}收了現金，月底帳單不會再算一次` };
+      return { text: `已記下${child.displayAlias} ${md(date)}的${label}已收現金，月底帳單不會重複計算` };
     } catch (e: any) {
       return { text: this.why(e, '現金') };
     }
@@ -355,22 +355,23 @@ export class LineActionsService {
     if (!child) return reply!;
     if (!PARENT.includes((await this.roleOf(i.userId, child.id)) || '')) return { text: '收費方式由家長核對。家長可以傳「收費方式沒問題」' };
     const row = await this.prisma.childRatePlan.findUnique({ where: { child_id: child.id } });
-    if (!row) return { text: '保母還沒填收費方式' };
-    if (row.parent_checked_at) return { text: '收費方式已經核對過了，保母改過的話會再請你核對' };
+    if (!row) return { text: '保母還沒填寫收費方式' };
+    if (row.parent_checked_at) return { text: '收費方式已經核對過了，保母修改後會再請你核對' };
     const p = row.plan as any;
     const rows = [
       p.monthly?.amount != null ? factRow('月費', money(p.monthly.amount)) : null,
       p.monthly?.start ? factRow('日托時間', `${p.monthly.start} 到 ${p.monthly.end}`) : null,
-      factRow('延托', `每小時 ${money(p.overtime_hourly)}`),
+      factRow('延托', `每小時 ${money(p.overtime_hourly)}${(p.overtime_changes || []).map((c: any) => `，${c.from.replace(/-/g, '/')} 起 ${money(c.hourly)}`).join('')}`),
       factRow('平日臨托', `每小時 ${money(p.temp?.weekday?.hourly)}${p.temp?.weekday?.day_rate ? `，一天 ${money(p.temp.weekday.day_rate)}` : ''}`),
       factRow('假日臨托', `每小時 ${money(p.temp?.holiday?.hourly)}${p.temp?.holiday?.day_rate ? `，一天 ${money(p.temp.holiday.day_rate)}` : ''}`),
       factRow('夜托', `平日 ${money(p.night?.weekday_rate)}，假日 ${money(p.night?.holiday_rate)}`),
-      p.meals?.mode === 'PER_DAY' ? factRow('副食費', `平日每天 ${money(p.meals.weekday)}，假日每天 ${money(p.meals.holiday)}`) : p.meals?.mode === 'MONTHLY' ? factRow('副食費', `每月 ${money(p.meals.amount)}`) : null,
+      p.meals?.mode === 'PER_DAY' ? factRow('副食費', `平日每天 ${money(p.meals.weekday)}，假日每天 ${money(p.meals.holiday)}`) : p.meals?.mode === 'MONTHLY' ? factRow('副食費', `每月 ${money(p.meals.amount)}${p.meals.from === null ? '，開始餵才收費' : p.meals.from ? `，${p.meals.from.replace(/-/g, '/')} 那個月起收費` : ''}${p.meals.holiday_per_meal ? `；假日每餐 ${money(p.meals.holiday_per_meal)}` : ''}`) : null,
+      p.personal_leave ? factRow('請假退費', `連續第 ${p.personal_leave.refund_from_day} 天起退費 ${Math.round(p.personal_leave.refund_ratio * 100)}%`) : null,
     ].filter(Boolean);
     const contents = bubble([
       cardHeader(assetBase(), { sticker: 'journal', tint: C.sunSoft, kicker: `${child.displayAlias}的收費方式`, title: '跟紙本契約一樣嗎？' }),
       { type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: C.well, cornerRadius: 'lg', paddingAll: 'md', contents: rows },
-      text('其他項目（病假退費、禮金）可以到 App 看', { size: 'xs', color: C.ink2 }),
+      text('其他項目（病假退費、禮金）可以到 App 查看', { size: 'xs', color: C.ink2 }),
     ], [yes('跟紙本一樣', `action=la_plan_check&c=${child.id}`), no('有不一樣')]);
     return { flex: { alt: `${child.displayAlias}的收費方式跟紙本一樣嗎？`, contents } };
   }
@@ -474,19 +475,19 @@ export class LineActionsService {
       include: { revisions: true }, orderBy: { created_at: 'desc' }, take: 12,
     });
     const live = events.map((ev) => ({ ev, rev: ev.revisions.find((r) => r.id === ev.current_revision_id) })).filter((x) => x.rev && x.rev.action !== 'VOID').slice(0, 4);
-    if (!live.length) return { text: '照片要放在紀錄裡。今天還沒有紀錄，先記一筆（例如「10:30 活動 公園散步」），再傳一次照片' };
+    if (!live.length) return { text: '照片要放在紀錄裡。今天還沒有紀錄，先記錄一筆（例如「10:30 活動 公園散步」），再傳一次照片' };
     const alias = (childId: string) => grants.find((g) => g.child_id === childId)?.child?.display_alias || '寶寶';
     const many = new Set(live.map((x) => x.ev.child_id)).size > 1;
     const buttons = live.map(({ ev, rev }) => {
       const label = `${hm(rev!.occurred_at)} ${many ? alias(ev.child_id) : ''}${recordLabel(ev.event_type)}`.slice(0, 40);
       return softButton(label, { type: 'postback', label: label.slice(0, 20), data: `action=la_photo&j=${jobId}&e=${ev.id}`, displayText: `照片放在 ${label}` });
     });
-    const contents = bubble([cardHeader(assetBase(), { sticker: 'journal', tint: C.sky, kicker: '收到照片', title: '要放在哪一筆紀錄？' })], [...buttons, no('不用存')]);
+    const contents = bubble([cardHeader(assetBase(), { sticker: 'journal', tint: C.sky, kicker: '收到照片', title: '要放在哪一筆紀錄？' })], [...buttons, no('不用儲存')]);
     return { flex: { alt: '照片要放在哪一筆紀錄？', contents } };
   }
 
   private async attachPhotos(userId: string, jobId: string, eventId: string): Promise<string> {
-    if (!this.photos) return '現在沒辦法存照片，請到 App 加';
+    if (!this.photos) return '現在沒辦法儲存照片，請到 App 新增';
     const job = await this.prisma.job.findUnique({ where: { id: jobId } });
     const refs = (job?.payload_refs || {}) as any;
     if (!job || job.kind !== LINE_PHOTO_KIND || refs.userId !== userId) return '找不到這張照片了，請再傳一次';
@@ -494,7 +495,7 @@ export class LineActionsService {
     const set = refs.setId
       ? await this.prisma.job.findMany({ where: { kind: LINE_PHOTO_KIND, status: 'HELD', dedupe_key: { startsWith: `photo:${refs.setId}:` } } })
       : job.status === 'HELD' ? [job] : [];
-    if (!set.length) return '這些照片已經存過了';
+    if (!set.length) return '這些照片已經儲存過了';
     let saved = 0;
     let problem = '';
     for (const j of set) {
@@ -507,11 +508,11 @@ export class LineActionsService {
         saved += 1;
         await this.prisma.job.update({ where: { id: j.id }, data: { status: 'SUCCEEDED' } });
       } catch (e: any) {
-        problem = e?.message || '沒存成';
+        problem = e?.message || '沒有儲存成功';
       }
     }
-    if (!saved) return `照片沒有存成：${problem}`;
-    return `已把 ${saved} 張照片放進紀錄${problem ? `，有的沒存成：${problem}` : ''}`;
+    if (!saved) return `照片沒有儲存成功：${problem}`;
+    return `已把 ${saved} 張照片放進紀錄${problem ? `，有的沒有儲存成功：${problem}` : ''}`;
   }
 
   // ---------------------------------------------------------------- buttons on the cards
@@ -523,7 +524,7 @@ export class LineActionsService {
     try {
       switch (action) {
         case 'la_no':
-          return '好，沒有改';
+          return '好，沒有修改';
         case 'la_edit': {
           const a = params.get('a');
           const v = params.get('v') || '';
@@ -534,7 +535,7 @@ export class LineActionsService {
           if (a === 'T') dto.occurred_at = new Date(`${dayKey(rev.occurred_at)}T${v}:00+08:00`).toISOString();
           if (a === 'N') dto.payload = ev.event_type === 'TEMPERATURE' ? { value_celsius: Number(v) } : { amount: Number(v) };
           await this.timeline!.createCorrection(ev.id, userId, dto);
-          return a === 'V' ? `已刪掉 ${hm(rev.occurred_at)} ${recordLabel(ev.event_type)}` : `已改好 ${recordLabel(ev.event_type)}`;
+          return a === 'V' ? `已刪除 ${hm(rev.occurred_at)} ${recordLabel(ev.event_type)}` : `已改好 ${recordLabel(ev.event_type)}`;
         }
         case 'la_abs': {
           const kind = params.get('k') as 'SICK' | 'PERSONAL';

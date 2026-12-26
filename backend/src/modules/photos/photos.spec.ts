@@ -84,7 +84,7 @@ describe('照片 (live PostgreSQL)', () => {
     expect(b.photos).toEqual([a.id, b.id]);
     expect((await photos.read(ids.caregiver, a.id)).mimeType).toBe('image/png');
     await expect(photos.addToEvent(ids.stranger, ids.event, { buffer: JPEG })).rejects.toThrow('找不到');
-    await expect(photos.removeFromEvent(ids.mom, ids.event, b.id)).rejects.toThrow('只有放照片的人或保母');
+    await expect(photos.removeFromEvent(ids.mom, ids.event, b.id)).rejects.toThrow('只有上傳照片的人或保母');
     expect((await photos.removeFromEvent(ids.mom, ids.event, a.id)).photos).toEqual([b.id]);
     expect((await photos.removeFromEvent(ids.caregiver, ids.event, b.id)).photos).toEqual([]);
   });

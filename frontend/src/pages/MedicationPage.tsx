@@ -32,7 +32,7 @@ export function doseTimes(from: string, days: number, times: string[], now = Dat
 }
 
 const STATUS: Record<MedOrder['status'], { text: string; tone: 'primary' | 'success' | 'error' | 'neutral' }> = {
-  PENDING: { text: '保母還沒看', tone: 'neutral' }, SEEN: { text: '保母看過了', tone: 'primary' },
+  PENDING: { text: '保母還沒查看', tone: 'neutral' }, SEEN: { text: '保母看過了', tone: 'primary' },
   GIVEN: { text: '餵完了', tone: 'success' }, SKIPPED: { text: '沒有餵', tone: 'error' }, CANCELLED: { text: '家長取消', tone: 'neutral' },
 };
 
@@ -81,12 +81,12 @@ export function MedicationPage() {
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
           <div className="flex-1">
             <h2 className="text-[24px] leading-8 text-ink font-heavy">{open.length ? `還有 ${open.length} 次要餵` : '現在沒有要餵的藥'}</h2>
-            <p className="text-[15px] leading-6 text-ink-2 mt-1">{caregiver ? '時間到會用 LINE 提醒你，餵完按一下就記好了' : '寫好藥名、劑量和時間，保母看過、餵完都會記在這裡'}</p>
+            <p className="text-[15px] leading-6 text-ink-2 mt-1">{caregiver ? '時間到會用 LINE 提醒你，餵完按一下就會記錄' : '填寫藥名、劑量和時間，保母看過、餵完都會記錄在這裡'}</p>
           </div>
           <CareIcon name="medicine" size={84} />
         </section>
-        {!caregiver && <Button block size="lg" onClick={() => { setError(''); setAdding(true); }}>寫餵藥單</Button>}
-        {caregiver && !open.length && <p className="text-[15px] leading-6 text-ink-2">餵藥單由家長填。家長口頭交代時，也請對方在這裡填一次，兩邊才對得起來</p>}
+        {!caregiver && <Button block size="lg" onClick={() => { setError(''); setAdding(true); }}>填寫餵藥單</Button>}
+        {caregiver && !open.length && <p className="text-[15px] leading-6 text-ink-2">餵藥單由家長填寫。家長口頭交代時，也請對方在這裡填寫一次，兩邊才對得起來</p>}
         {error && !sheet && !adding && <InlineAlert tone="error">{error}</InlineAlert>}
         {open.length > 0 && (
           <ul aria-label="要餵的藥" className="flex flex-col gap-3">
@@ -159,12 +159,12 @@ export function MedicationPage() {
               <dt className="text-ink-2">時間</dt><dd>{at(o.due_at)}</dd>
               {o.note && <><dt className="text-ink-2">備註</dt><dd>{o.note}</dd></>}
             </dl>
-            {sheet?.kind === 'skip' && <Field label="原因（可以不填）">{(id) => <TextInput id={id} maxLength={200} placeholder="例如 吐出來了、家長接走了" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>}
+            {sheet?.kind === 'skip' && <Field label="原因（選填）">{(id) => <TextInput id={id} maxLength={200} placeholder="例如 吐出來了、家長接走了" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>}
             {error && <InlineAlert tone="error">{error}</InlineAlert>}
           </div>
         )}
       </BottomSheet>
-      <BottomSheet open={adding} onClose={() => setAdding(false)} title="寫餵藥單"
+      <BottomSheet open={adding} onClose={() => setAdding(false)} title="填寫餵藥單"
         footer={<Button block size="lg" loading={busy} disabled={!form.name.trim() || !form.dose.trim() || !doses.length || doses.length > MAX_DOSES} onClick={create}>{doses.length ? `傳給保母，共 ${doses.length} 次` : '傳給保母'}</Button>}>
         <div className="flex flex-col gap-4 pt-1">
           <Field label="藥名">{(id) => <TextInput id={id} maxLength={60} placeholder="照藥袋上寫的" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
@@ -179,10 +179,10 @@ export function MedicationPage() {
                 {form.times.length > 1 && <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setForm({ ...form, times: form.times.filter((_, j) => j !== i) })}>拿掉</Button>}
               </div>
             ))}
-            {form.times.length < 4 && <Button variant="tonal" size="sm" icon="add" className="self-start" onClick={() => setForm({ ...form, times: [...form.times, ''] })}>再加一個時間</Button>}
+            {form.times.length < 4 && <Button variant="tonal" size="sm" icon="add" className="self-start" onClick={() => setForm({ ...form, times: [...form.times, ''] })}>再新增一個時間</Button>}
           </div>
-          <Field label="備註（可以不填）">{(id) => <TextInput id={id} maxLength={300} placeholder="例如 飯後、要冷藏" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />}</Field>
-          {doses.length > MAX_DOSES && <InlineAlert tone="warning">一次最多排 {MAX_DOSES} 次，現在是 {doses.length} 次，請分兩張寫</InlineAlert>}
+          <Field label="備註（選填）">{(id) => <TextInput id={id} maxLength={300} placeholder="例如 飯後、要冷藏" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />}</Field>
+          {doses.length > MAX_DOSES && <InlineAlert tone="warning">一次最多排 {MAX_DOSES} 次，現在是 {doses.length} 次，請分成兩張填寫</InlineAlert>}
           {form.times.some(Boolean) && !doses.length && <InlineAlert tone="warning">這些時間都已經過了</InlineAlert>}
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
         </div>

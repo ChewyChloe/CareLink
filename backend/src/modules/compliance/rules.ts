@@ -4,7 +4,7 @@
  * item says its source and the page tells the caregiver to go by her own centre's notice. Pure.
  */
 export type DocKind = 'REGISTRATION' | 'HEALTH_CHECK' | 'TRAINING' | 'FIRST_AID' | 'INSURANCE' | 'QUASI_PUBLIC';
-export type TaskKind = 'START' | 'SUBSIDY' | 'END' | 'CHANGE' | 'INFECTION';
+export type TaskKind = 'START' | 'SUBSIDY' | 'END' | 'CHANGE' | 'INFECTION' | 'SUBSIDY_CHANGE' | 'CARD_REVIEW';
 export type Urgency = 'DONE' | 'OK' | 'SOON' | 'URGENT' | 'OVERDUE' | 'UNSET';
 
 export const TRAINING_HOURS = 18;
@@ -45,13 +45,17 @@ export const DOC_KINDS = DOC_RULES.map((r) => r.kind);
 export interface TaskRule { label: string; days: number; hours?: number; source: string; docs: string[]; needs_child: boolean }
 export const TASK_RULES: Record<TaskKind, TaskRule> = {
   START: { label: '開始收托，向居托中心報備', days: 7, source: '管理辦法第 16 條', needs_child: true,
-    docs: ['收托兒童異動通報單（新收托）', '托育服務契約書影本', '家長及幼兒個人資料同意書', '幼兒健康狀況表'] },
+    docs: ['托育服務契約書影本', '家長及幼兒個人資料同意書', '寶寶家庭資料表（正本）', '收托兒童健康狀況表', '兒童資料卡'] },
   SUBSIDY: { label: '提醒家長申請準公共補助', days: 15, source: '準公共服務作業要點第 14 點', needs_child: true,
-    docs: ['補助申請表', '家長與幼兒的身分證明', '托育契約', '家長帳戶封面影本', '福利身分或胎次證明（有的話）'] },
+    docs: ['補助申請表（父母分開填寫、都要簽章）', '幼兒和父母的身分證明（戶口名簿或戶籍謄本）', '托育契約書', '郵局帳戶封面（用悠遊付的，再加收款碼截圖）', '最新年度所得稅核定通知書（沒有就免附）', '中低收、低收或弱勢證明（有的話）', '第 2 個孩子以上：胎次證明'] },
   END: { label: '結束收托，向居托中心報備', days: 7, source: '管理辦法第 16 條', needs_child: true,
     docs: ['結束收托異動通報單（保母和家長都要簽章）'] },
-  CHANGE: { label: '收托時間或費用改了，向居托中心報備', days: 7, source: '管理辦法第 16 條', needs_child: true,
+  CHANGE: { label: '收托時間或費用有變動，向居托中心報備', days: 7, source: '管理辦法第 16 條', needs_child: true,
     docs: ['收托異動通報單', '重新簽訂或改過簽章的契約書影本'] },
+  SUBSIDY_CHANGE: { label: '通報補助異動', days: 15, source: '托育費用補助異動通報單注意事項', needs_child: true,
+    docs: ['托育費用補助異動通報單（父母都要簽章，保母也要簽章）', '提醒家長：停托後未滿 2 歲，要到區公所重新申請育兒津貼'] },
+  CARD_REVIEW: { label: '半年到了，更新兒童資料卡', days: 14, source: '兒童資料卡備註：至少每半年檢視更新', needs_child: true,
+    docs: ['量身高、體重並填寫', '跟家長核對過敏、疾病史、緊急聯絡人有沒有變', '簽名'] },
   INFECTION: { label: '孩子得了傳染病，通報居托中心', days: 2, hours: 48, source: '各縣市規定（臺北市：知悉 48 小時內）', needs_child: true,
     docs: ['依居托中心的方式通報（電話或通報單）'] },
 };
@@ -83,12 +87,12 @@ export function docView(rule: DocRule, s: DocState | undefined, today: string, c
     const year = Number(today.slice(0, 4));
     const hours = s && s.year === year ? s.hours ?? 0 : null;
     const left = daysUntil(today, `${year}-12-31`);
-    if (hours === null) return { ...base, days_left: left, urgency: 'UNSET', status: '還沒填今年的時數' };
+    if (hours === null) return { ...base, days_left: left, urgency: 'UNSET', status: '還沒填寫今年的時數' };
     const short = TRAINING_HOURS - hours;
     if (short <= 0) return { ...base, hours, days_left: left, urgency: 'DONE', status: `今年 ${hours} 小時，夠了` };
     return { ...base, hours, days_left: left, urgency: left <= 30 ? 'URGENT' : left <= rule.open_days ? 'SOON' : 'OK', status: `今年 ${hours} 小時，還差 ${short} 小時，年底前要補齊` };
   }
-  if (!s?.due_date) return { ...base, days_left: null, urgency: 'UNSET', status: '還沒填日期' };
+  if (!s?.due_date) return { ...base, days_left: null, urgency: 'UNSET', status: '還沒填寫日期' };
   const left = daysUntil(today, s.due_date);
   if (left < 0) return { ...base, days_left: left, urgency: 'OVERDUE', status: `過期 ${-left} 天了` };
   const urgency: Urgency = left <= 14 ? 'URGENT' : left <= rule.open_days ? 'SOON' : 'OK';
@@ -99,10 +103,10 @@ export function docView(rule: DocRule, s: DocState | undefined, today: string, c
 export interface TaskState { kind: TaskKind; happened_at: Date; due_at: Date; done_at: Date | null; skipped_at: Date | null }
 export function taskUrgency(t: TaskState, now: Date): { urgency: Urgency; status: string; hours_left: number } {
   const hours = Math.floor((t.due_at.getTime() - now.getTime()) / 3600_000);
-  if (t.done_at) return { urgency: 'DONE', status: '已送', hours_left: hours };
-  if (t.skipped_at) return { urgency: 'DONE', status: '不用送', hours_left: hours };
-  if (hours < 0) return { urgency: 'OVERDUE', status: `超過期限 ${Math.ceil(-hours / 24)} 天了，請盡快補送`, hours_left: hours };
-  if (hours < 48) return { urgency: 'URGENT', status: hours < 24 ? `今天內要送（剩 ${Math.max(1, hours)} 小時）` : '明天到期', hours_left: hours };
+  if (t.done_at) return { urgency: 'DONE', status: '已送出', hours_left: hours };
+  if (t.skipped_at) return { urgency: 'DONE', status: '不用送出', hours_left: hours };
+  if (hours < 0) return { urgency: 'OVERDUE', status: `超過期限 ${Math.ceil(-hours / 24)} 天了，請盡快補交`, hours_left: hours };
+  if (hours < 48) return { urgency: 'URGENT', status: hours < 24 ? `今天內要送出（剩 ${Math.max(1, hours)} 小時）` : '明天到期', hours_left: hours };
   return { urgency: 'SOON', status: `還有 ${Math.floor(hours / 24)} 天`, hours_left: hours };
 }
 

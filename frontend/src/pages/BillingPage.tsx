@@ -83,8 +83,8 @@ export function BillingPage() {
 
     if (!d.bill) {
       return caregiver
-        ? <EmptyState icon="receipt_long" title="先設定收費方式" description="照紙本契約填一次月費、延托、臨托、夜托的價錢，帳單就會照到達、離開時間自動算" action={<Link to={planLink}><Button>設定收費方式</Button></Link>} />
-        : <EmptyState icon="receipt_long" title="保母還沒設定收費方式" description="保母照紙本契約填好後，這裡就會有每個月的帳單" />;
+        ? <EmptyState icon="receipt_long" title="先設定收費方式" description="照紙本契約填寫一次月費、延托、臨托、夜托的價錢，帳單就會照到達、離開時間自動計算" action={<Link to={planLink}><Button>設定收費方式</Button></Link>} />
+        : <EmptyState icon="receipt_long" title="保母還沒設定收費方式" description="保母照紙本契約填寫完成後，這裡就會有每個月的帳單" />;
     }
     const b = d.bill;
     const extras = extrasOf(b);
@@ -97,7 +97,7 @@ export function BillingPage() {
     return (
       <>
         {!caregiver && d.plan && !d.plan.parent_checked_at && (
-          <InlineAlert tone="info">保母填的收費方式還沒核對<Link to={planLink} className="text-accent font-heavy">去核對</Link></InlineAlert>
+          <InlineAlert tone="info">保母填寫的收費方式還沒核對<Link to={planLink} className="text-accent font-heavy">去核對</Link></InlineAlert>
         )}
 
         <section className="rounded-[24px] bg-paper-raised border border-rule px-5 py-5">
@@ -124,15 +124,15 @@ export function BillingPage() {
         {caregiver && unanswered > 0 && <InlineAlert tone="warning" title={`家長有 ${unanswered} 個疑問等你回覆`}>在下面「對帳單的疑問」回覆</InlineAlert>}
         {d.preview && <InlineAlert tone="info">保母還沒送出這個月的帳單，數字可能還會變</InlineAlert>}
         {caregiver && d.changed_since_sent && (
-          <InlineAlert tone="warning" title="送出後有變動">紀錄或項目改過了，家長看到的還是送出時的帳單。確認沒問題後請重新送出</InlineAlert>
+          <InlineAlert tone="warning" title="送出後有變動">紀錄或項目有修改，家長看到的還是送出時的帳單。確認沒問題後請重新送出</InlineAlert>
         )}
         {b.missing.length > 0 && (
-          <InlineAlert tone="warning" title="還有金額沒填">
-            {b.missing.join('、')}。{caregiver ? <Link to={planLink} className="text-accent font-heavy">到收費方式填</Link> : '保母填好後才會送出'}
+          <InlineAlert tone="warning" title="還有金額沒填寫">
+            {b.missing.join('、')}。{caregiver ? <Link to={planLink} className="text-accent font-heavy">到收費方式填寫</Link> : '保母填寫完成後才會送出'}
           </InlineAlert>
         )}
         {caregiver && d.warnings.length > 0 && (
-          <InlineAlert tone="warning" title="這些沒算進帳單">
+          <InlineAlert tone="warning" title="這些沒有計入帳單">
             <ul className="list-disc pl-5">{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
             <Link to={`/timeline?child_id=${childId}`} className="text-accent font-heavy">到日誌補記</Link>
           </InlineAlert>
@@ -162,7 +162,7 @@ export function BillingPage() {
           )}
         </section>
 
-        {canAsk && <p className="text-[14px] text-ink-2">哪一筆看不懂或覺得不對，按那一筆下面的「這筆有疑問」，不用整張退回</p>}
+        {canAsk && <p className="text-[14px] text-ink-2">哪一筆看不懂或覺得不對，按那一筆下面的「這筆有疑問」，不用退回整張帳單</p>}
         <BillQueries queries={queries} busy={busy === 'query'}
           onAnswer={(id, answer) => act('query', `${base}/queries/${id}/answer`, 'PUT', { answer }, '已回覆，家長會收到 LINE')}
           onClose={(id) => act('query', `${base}/queries/${id}/close`, 'POST', undefined, '好的')} />
@@ -175,7 +175,7 @@ export function BillingPage() {
                 <li key={a.date} className={cx('py-3 flex items-center gap-3', i > 0 && 'dash-rule bg-top')}>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[17px] text-ink">{dayLabel(a.date)} {a.kind === 'SICK' ? '病假' : '事假'}</span>
-                    <span className="block text-[14px] text-ink-2">{a.kind === 'SICK' ? (a.receipt ? '有醫院收據，可算退費' : '沒有收據，不算退費') : '事假不退費'}{a.note ? `・${a.note}` : ''}</span>
+                    <span className="block text-[14px] text-ink-2">{a.kind === 'SICK' ? (a.receipt ? '有醫院收據，可算退費' : '沒有收據，不算傳染病退費') : '事假'}{a.note ? `・${a.note}` : ''}</span>
                   </span>
                   <Button size="sm" variant="ghost" onClick={() => reloadAfter(api(`/api/children/${childId}/absences/${a.date}`, { method: 'DELETE' }), '已刪除')}>刪除</Button>
                 </li>
@@ -191,7 +191,7 @@ export function BillingPage() {
             <div className="grid grid-cols-1 gap-2">
               <Button variant="tonal" onClick={() => setSheet('extra')}>加上禮金</Button>
             </div>
-            <p className="text-[14px] text-ink-2">要記請假，點上面月曆的那一天</p>
+            <p className="text-[14px] text-ink-2">要記錄請假，點上面月曆的那一天</p>
           </section>
         )}
 
@@ -211,7 +211,7 @@ export function BillingPage() {
           {!caregiver && d.status === 'SENT' && (
             <Button block size="lg" loading={busy === 'confirm'} onClick={() => act('confirm', `${base}/confirm`, 'POST', undefined, '已確認，保母會收到通知')}>確認帳單</Button>
           )}
-          {!caregiver && d.status === 'CONFIRMED' && <InlineAlert tone="success">你已確認這個月的帳單{d.paid_at ? '，保母也記了收款' : ''}</InlineAlert>}
+          {!caregiver && d.status === 'CONFIRMED' && <InlineAlert tone="success">你已確認這個月的帳單{d.paid_at ? '，保母也已記錄收款' : ''}</InlineAlert>}
           {!caregiver && d.status !== 'DRAFT' && !d.paid_at && (
             d.paid_claimed_at
               ? <InlineAlert tone="info">已告訴保母你付款了，保母確認收到後你會收到 LINE</InlineAlert>
@@ -230,7 +230,7 @@ export function BillingPage() {
               : <span className="w-16 h-16 rounded-[14px] bg-well inline-flex items-center justify-center text-ink-2"><Icon name="add_a_photo" size={28} /></span>}
             <span className="flex-1 min-w-0">
               <span className="block text-[17px] text-ink font-heavy">紙本契約</span>
-              <span className="block text-[14px] text-ink-2">{contract.data.photos.length ? `${contract.data.photos.length} 張照片・收費方式` : '還沒放照片，點這裡拍契約'}</span>
+              <span className="block text-[14px] text-ink-2">{contract.data.photos.length ? `${contract.data.photos.length} 張照片・收費方式` : '還沒上傳照片，點這裡拍攝契約'}</span>
             </span>
             <Icon name="arrow_forward" size={22} />
           </Link>
@@ -248,11 +248,11 @@ export function BillingPage() {
 
         {!caregiver && (
           <AskSheet line={asking} busy={busy === 'ask'} onClose={() => setAsking(null)}
-            onAsk={async (question) => { if (asking && await act('ask', `${base}/queries`, 'POST', { key: asking.key, question }, '已問保母，回覆後你會收到 LINE')) setAsking(null); }} />
+            onAsk={async (question) => { if (asking && await act('ask', `${base}/queries`, 'POST', { key: asking.key, question }, '已詢問保母，回覆後你會收到 LINE')) setAsking(null); }} />
         )}
         {!caregiver && (
           <BottomSheet open={sheet === 'claim'} onClose={() => setSheet(null)} title="告訴保母已付款">
-            <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，怎麼付的？保母確認收到後會記下來</p>
+            <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，付款方式是？保母確認收到後會記錄</p>
             <div className="grid grid-cols-2 gap-2">
               <Button size="lg" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'TRANSFER' }, '已告訴保母')) setSheet(null); }}>轉帳</Button>
               <Button size="lg" variant="tonal" loading={busy === 'claim'} onClick={async () => { if (await act('claim', `${base}/paid-claim`, 'POST', { method: 'CASH' }, '已告訴保母')) setSheet(null); }}>現金</Button>
@@ -264,7 +264,7 @@ export function BillingPage() {
             <ExtraSheet open={sheet === 'extra'} bonuses={d.bonuses} onClose={() => setSheet(null)}
               onSave={async (x) => { if (await act('extra', `${base}/extras`, 'PUT', { extras: [...extras, x] }, `已加上${x.label}`)) setSheet(null); }} />
             <BottomSheet open={sheet === 'paid'} onClose={() => setSheet(null)} title="記錄收款">
-              <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，怎麼收的？</p>
+              <p className="text-[16px] text-ink mb-3">{money(b.amount_due)}，收款方式是？</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button size="lg" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'CASH' }, '已記錄收到現金')) setSheet(null); }}>現金</Button>
                 <Button size="lg" variant="tonal" onClick={async () => { if (await act('paid', `${base}/paid`, 'PUT', { method: 'TRANSFER' }, '已記錄收到轉帳')) setSheet(null); }}>轉帳</Button>
@@ -322,11 +322,11 @@ const Line: React.FC<{ line: BillLine; first: boolean; caregiver: boolean; busy:
         <span aria-hidden className={cx('w-6 h-6 rounded-[7px] border-2 inline-flex items-center justify-center', l.cash_paid ? 'border-accent' : 'border-rule bg-paper')}>
           {l.cash_paid && <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         </span>
-        當天收了現金
+        當天已收現金
       </button>
     )}
     {onAsk && <button type="button" onClick={onAsk} className="self-start min-h-[40px] text-[15px] text-accent font-heavy focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink rounded-control">這筆有疑問</button>}
-    {asked && <span className="self-start inline-flex h-7 items-center px-3 rounded-full bg-accent-soft text-accent text-[13px]">已問保母，等回覆</span>}
+    {asked && <span className="self-start inline-flex h-7 items-center px-3 rounded-full bg-accent-soft text-accent text-[13px]">已詢問保母，等回覆</span>}
   </li>
 );
 
@@ -337,7 +337,7 @@ const DaySheet: React.FC<{
   onClose: () => void; onLeave: (date: string, a: Leave | null) => void;
 }> = ({ cell, lines, childId, caregiver, busy, onClose, onLeave }) => {
   const c = cell;
-  const mine = c ? lines.filter((l) => l.date === c.date && l.type !== 'SICK_REFUND') : [];
+  const mine = c ? lines.filter((l) => l.date === c.date && l.type !== 'SICK_REFUND' && l.type !== 'LEAVE_REFUND') : [];
   const KIND = { TEMP: '臨托', OVERTIME: '延托', NIGHT: '夜托' } as const;
   const leaveText = c?.absence ? (c.absence.kind === 'SICK' ? (c.absence.receipt ? '病假（有醫院收據）' : '病假（沒有收據）') : '事假') : '';
   const same = (a: Leave) => c?.absence?.kind === a.kind && (a.kind === 'PERSONAL' || c.absence.receipt === a.receipt);
@@ -352,7 +352,7 @@ const DaySheet: React.FC<{
             {c.arrangements.length > 0 && (<><dt className="text-ink-2">約好的</dt><dd className="text-ink">{c.arrangements.map((a) => `${KIND[a.kind]}${a.start_time ? ` ${a.start_time}` : ''}${a.end_time ? `–${a.end_time}` : ''}`).join('、')}</dd></>)}
           </dl>
           <div>
-            <p className="text-[15px] text-ink-2 mb-1">這天另外算的錢</p>
+            <p className="text-[15px] text-ink-2 mb-1">這天另外計算的費用</p>
             {mine.length === 0 ? <p className="text-[16px] text-ink">無{c.stays.length ? '（在月費裡）' : ''}</p> : (
               <ul className="rounded-[18px] bg-paper border border-rule px-3">
                 {mine.map((l, i) => (
@@ -375,7 +375,7 @@ const DaySheet: React.FC<{
               {c.absence && <Button variant="ghost" disabled={busy} onClick={() => onLeave(c.date, null)}>取消請假</Button>}
             </div>
           )}
-          <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-accent font-heavy">看這天的日誌</Link>
+          <Link to={`/timeline?child_id=${childId}&date=${c.date}`} className="text-[15px] text-accent font-heavy">查看這天的日誌</Link>
         </div>
       )}
     </BottomSheet>
@@ -400,9 +400,9 @@ const ExtraSheet: React.FC<{ open: boolean; bonuses: Array<{ label: string; amou
         )}
         <label className="flex flex-col gap-1 text-[15px] text-ink">名稱<TextInput value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} /></label>
         <label className="flex flex-col gap-1 text-[15px] text-ink">金額
-          <TextInput inputMode="numeric" value={amount} placeholder="還沒決定可以先空著" onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} />
+          <TextInput inputMode="numeric" value={amount} placeholder="還沒決定可以先留空" onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} />
         </label>
-        <p className="text-[14px] text-ink-2">金額空著的話帳單會寫「待設定」，填了才能送出</p>
+        <p className="text-[14px] text-ink-2">金額空白的話帳單會寫「待設定」，填寫後才能送出</p>
       </div>
     </BottomSheet>
   );

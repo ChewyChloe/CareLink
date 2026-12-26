@@ -87,7 +87,7 @@ export const CorrectionSheet: React.FC<{ editing: Editing; onClose: () => void; 
               id={id}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={isCorrect ? '例：時間記錯了' : '例：重複記錄'}
+              placeholder={isCorrect ? '例：時間有誤' : '例：重複記錄'}
             />
           )}
         </Field>

@@ -73,7 +73,7 @@ export class FlexFormat {
    * Formats item payload into readable summary string.
    */
   public static formatItemSummary(item: FlexDraftItem): string {
-    if (item.missing_fields?.includes('requires_manual_entry')) return '這項還沒記，請改用手動記錄';
+    if (item.missing_fields?.includes('requires_manual_entry')) return '這項還沒記錄，請改用手動記錄';
     const p = item.payload || {};
     const parts: string[] = [];
 

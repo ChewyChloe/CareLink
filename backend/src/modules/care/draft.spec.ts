@@ -228,7 +228,7 @@ describe('Stage 5: Flex Confirmation & Draft Lifecycle Tests', () => {
 
       // Check brand label, child alias, and status pill in body
       const bodyTexts = JSON.stringify(bubble.body);
-      expect(bodyTexts).toContain('看過沒問題再按確認');
+      expect(bodyTexts).toContain('確認沒問題再按確認');
       expect(bodyTexts).toContain('小安的今日照護');
       expect(bodyTexts).toContain('待確認');
 
