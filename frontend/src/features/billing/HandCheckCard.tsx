@@ -61,9 +61,13 @@ export const HandCheckCard: React.FC<{
             你計算的金額是 {money(check.hand_total)}，系統計算的金額是 {money(check.system_total)}
           </InlineAlert>
           {check.hints.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {check.hints.map((h) => <li key={h.text} className="rounded-[16px] bg-sun-soft px-3 py-2 text-[16px] text-ink">{h.text}</li>)}
-            </ul>
+            <div className="rounded-[16px] bg-sun-soft px-3 py-2 text-[16px] text-ink">
+              {/* The total alone cannot tell which line it was: several can explain the same gap. */}
+              {check.hints.length > 1 && check.groups.filter((g) => g.diff).length <= 1 && <p className="pb-2 font-heavy">有 {check.hints.length} 種可能，通常只有其中一種是差額的原因，請逐筆核對</p>}
+              <ul>
+                {check.hints.map((h, i) => <li key={h.text} className={cx(check.hints.length > 1 && 'py-2', i > 0 && 'dash-rule bg-top')}>{h.text}</li>)}
+              </ul>
+            </div>
           ) : <p className="text-[15px] text-ink-2">看不出是哪一筆。{detail ? '對一下各項的數字' : '按「分項填寫」，一項一項比比看'}</p>}
           {check.groups.some((g) => g.diff !== null) && (
             <ul className="rounded-[18px] bg-paper border border-rule px-3">
