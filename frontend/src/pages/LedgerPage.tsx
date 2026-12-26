@@ -46,7 +46,7 @@ export function LedgerPage() {
           <section className="flex flex-col gap-1">
             <h2 className="text-[21px] text-ink font-heavy">現在的核對碼</h2>
             <p className="text-[24px] leading-10 text-ink tracking-wide select-all">{c.code}</p>
-            <p className="text-[15px] leading-6 text-ink-2">截圖或抄下來。以後用它就能確認今天以前的紀錄有沒有被改過</p>
+            <p className="text-[15px] leading-6 text-ink-2">截圖或抄下來。以後用它就能確認今天以前的紀錄有沒有被修改過</p>
           </section>
         )}
         <section className="rounded-[20px] bg-paper-raised border border-rule p-4 flex flex-col gap-3">
@@ -56,11 +56,11 @@ export function LedgerPage() {
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
           {found && (found.found
             ? found.ok
-              ? <InlineAlert tone="success" title="對得上">這個碼是 {day(found.at)} 的，那之前的紀錄都沒有被改過。之後又多了 {found.after} 筆</InlineAlert>
+              ? <InlineAlert tone="success" title="對得上">這個碼是 {day(found.at)} 的，那之前的紀錄都沒有被修改過。之後又多了 {found.after} 筆</InlineAlert>
               : <InlineAlert tone="error" title="找得到這個碼，但有紀錄對不上">{found.problems.join('。')}</InlineAlert>
             : <InlineAlert tone="error" title="找不到這個碼">先看看有沒有抄錯、有沒有選對寶寶。都沒錯的話，表示以前的紀錄被改寫過</InlineAlert>)}
         </section>
-        <p className="text-[14px] leading-6 text-ink-2">每筆紀錄存下時會算出一個碼，並接在前一筆後面，改了任何一筆，碼就對不上。正常的更正會留下新的一筆，不會影響核對</p>
+        <p className="text-[14px] leading-6 text-ink-2">每筆紀錄存下時會算出一個碼，並接在前一筆後面，修改任何一筆，碼就對不上。正常的更正會留下新的一筆，不會影響核對</p>
       </>
     );
   };

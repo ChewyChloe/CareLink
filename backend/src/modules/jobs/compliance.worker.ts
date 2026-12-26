@@ -74,9 +74,9 @@ export class ComplianceWorker implements OnModuleInit, OnModuleDestroy {
     if (!lines.length) return null;
     const late = tasks.some((t) => t.urgency === 'OVERDUE') || docs.some((d) => d.urgency === 'OVERDUE');
     return {
-      title: late ? '有文件過期限了' : '要送居托中心的文件',
+      title: late ? '有文件過期限了' : '要交給居托中心的文件',
       big: String(lines.length), unit: '件',
-      detail: [...lines.slice(0, 4), ...(lines.length > 4 ? [`還有 ${lines.length - 4} 件，打開 CareLink 看`] : []), '送出後在 CareLink 按「已送」，就不會再提醒'],
+      detail: [...lines.slice(0, 4), ...(lines.length > 4 ? [`還有 ${lines.length - 4} 件，打開 CareLink 查看`] : []), '送出後在 CareLink 按「已送出」，就不會再提醒'],
       sticker: 'journal', tint: late ? NOTICE_TINT.peach : NOTICE_TINT.sun, byline: 'CareLink 提醒，只有你看得到',
     };
   }
@@ -96,7 +96,7 @@ export class ComplianceWorker implements OnModuleInit, OnModuleDestroy {
     const face = ComplianceWorker.face(await this.compliance.overview(refs.userId!, now));
     if (!face) return this.finish(jobId, 'SUCCEEDED', 'nothing open');
     const liffId = liffIdFromEnv();
-    const flex = buildNoticeBubble(face, { appUrl: liffId ? `https://liff.line.me/${liffId}/paperwork` : null, assetBase: publicAssetBase(), buttonLabel: '看要送什麼' });
+    const flex = buildNoticeBubble(face, { appUrl: liffId ? `https://liff.line.me/${liffId}/paperwork` : null, assetBase: publicAssetBase(), buttonLabel: '查看文件' });
     const ok = await this.line.pushFlexMessage(user.line_sub, noticeAltText(face), flex, retryKey(`compliance:${job.dedupe_key}`));
     const status = ok ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
     await this.prisma.job.update({

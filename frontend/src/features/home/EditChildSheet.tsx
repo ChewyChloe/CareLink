@@ -45,7 +45,7 @@ export const EditChildSheet: React.FC<{ childId: string | null; onClose: () => v
         <Field label="稱呼" hint="日誌和 LINE 訊息都用這個名字">
           {(id) => <TextInput id={id} value={name} maxLength={20} disabled={!loaded} onChange={(e) => setName(e.target.value)} autoComplete="off" />}
         </Field>
-        <Field label="生日（可不填）" hint="用來顯示月齡，清空就不顯示">
+        <Field label="生日（選填）" hint="用來顯示月齡，清空就不顯示">
           {(id) => <TextInput id={id} type="date" value={birth} max={getTodayKey()} disabled={!loaded} onChange={(e) => setBirth(e.target.value)} />}
         </Field>
         {error && <InlineAlert tone="error">{error}</InlineAlert>}

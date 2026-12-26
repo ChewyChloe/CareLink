@@ -66,11 +66,11 @@ describe('發展小問題', () => {
     fireEvent.click(screen.getByText('還沒'));
     await settle();
     expect(body(calls.find((c) => c.init.method === 'PUT'))).toEqual({ stage: 2, question: 'wave', answer: 'NOT_YET' });
-    expect(text()).toMatch(/都填好了/);
+    expect(text()).toMatch(/已全部填寫/);
   });
 
   it('the summary carries both answers and says it is not a diagnosis', () => {
-    expect(summaryText('小安', 13, dev.stage as any, dev as any)).toBe('小安的發展觀察（10 個月到 1 歲半），目前 1 歲 1 個月\n1. 會揮手說再見嗎\n   保母：會了　家長：未填\n不是診斷');
+    expect(summaryText('小安', 13, dev.stage as any, dev as any)).toBe('小安的發展觀察（10 個月到 1 歲半），目前 1 歲 1 個月\n1. 會揮手說再見嗎\n   保母：會了　家長：未填寫\n不是診斷');
   });
 });
 
@@ -89,7 +89,7 @@ describe('副食品試吃', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toMatch(/常見的過敏原/);
     fireEvent.click(within(dialog).getByText('先不要吃'));
-    fireEvent.click(within(dialog).getByRole('button', { name: '存起來' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await settle();
     expect(body(calls.find((c) => c.init.method === 'PUT'))).toEqual({ food: '蛋', status: 'AVOID' });
   });
@@ -102,7 +102,7 @@ describe('餵藥單', () => {
     const calls = mockFetch((_u, init) => json(init.method === 'POST' ? { message: '記好了' } : { side: 'CAREGIVER', orders: [order] }));
     renderPage(<MedicationPage />, { path: '/medication', user: user('CAREGIVER') });
     await settle();
-    expect(screen.queryByRole('button', { name: '寫餵藥單' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '填寫餵藥單' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '餵完了' }));
     expect(calls.some((c) => c.init.method === 'POST')).toBe(false);
     const dialog = screen.getByRole('dialog');
@@ -116,7 +116,7 @@ describe('餵藥單', () => {
     mockFetch(() => json({ side: 'PARENT', orders: [order] }));
     renderPage(<MedicationPage />, { path: '/medication', user: user('GUARDIAN') });
     await settle();
-    expect(screen.getByRole('button', { name: '寫餵藥單' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '填寫餵藥單' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '取消這次' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '餵完了' })).toBeNull();
   });
@@ -133,7 +133,7 @@ describe('訪視資料 and 紀錄驗證', () => {
     renderPage(<VisitPackPage />, { path: '/visit-pack', user: user('CAREGIVER') });
     await settle();
     expect(screen.getByRole('link', { name: /下載訪視 PDF/ }).getAttribute('href')).toMatch(/^\/api\/visit-pack\?month=\d{4}-\d{2}$/);
-    expect(text()).toMatch(/小安還沒填生日、小安還沒放契約照片/);
+    expect(text()).toMatch(/小安還沒填寫生日、小安還沒上傳契約照片/);
   });
 
   it('is not for parents', async () => {

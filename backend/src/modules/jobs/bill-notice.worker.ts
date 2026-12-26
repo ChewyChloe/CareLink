@@ -68,12 +68,12 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
     const how = (m?: string | null) => (m === 'CASH' ? '現金' : '轉帳');
     const faces: Record<string, NoticeFace> = {
       SENT: { title: `${child} ${month} 月的帳單好了`, big: String(month), unit: '月帳單', detail: ['請打開 CareLink 核對，沒問題按「確認帳單」'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '保母送出' },
-      CONFIRMED: { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' },
-      PAID_CLAIMED: { title: `家長說${child} ${month} 月的費用已付款`, big: how(refs.method), detail: ['確認收到後，在帳單上記「已收款」，家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長告知' },
+      CONFIRMED: { title: `家長確認了${child} ${month} 月的帳單`, big: String(month), unit: '月帳單', detail: ['收到款項後，可以在帳單上記錄「已收款」'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '家長確認' },
+      PAID_CLAIMED: { title: `家長說${child} ${month} 月的費用已付款`, big: how(refs.method), detail: ['確認收到後，在帳單上記錄「已收款」，家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長告知' },
       PAID: { title: `保母已收到${child} ${month} 月的費用`, big: how(bill.paid_method), detail: ['謝謝'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母記錄' },
       // Which line, never how much: amounts stay in the app.
-      QUERY: { title: `家長對${child} ${month} 月帳單有一個疑問`, big: query?.line_label || '', detail: ['打開 CareLink 看家長問了什麼，回覆後家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長提出' },
-      ANSWER: { title: `保母回覆了${child} ${month} 月帳單的疑問`, big: query?.line_label || '', detail: ['打開 CareLink 看回覆。沒問題就可以確認帳單'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母回覆' },
+      QUERY: { title: `家長對${child} ${month} 月帳單有一個疑問`, big: query?.line_label || '', detail: ['打開 CareLink 查看家長的疑問，回覆後家長會收到通知'], sticker: 'billing', tint: NOTICE_TINT.sun, byline: '家長提出' },
+      ANSWER: { title: `保母回覆了${child} ${month} 月帳單的疑問`, big: query?.line_label || '', detail: ['打開 CareLink 查看回覆。沒問題就可以確認帳單'], sticker: 'billing', tint: NOTICE_TINT.okSoft, byline: '保母回覆' },
     };
     const face = faces[refs.event];
     const toParents = refs.event === 'SENT' || refs.event === 'PAID' || refs.event === 'ANSWER';
@@ -86,7 +86,7 @@ export class BillNoticeWorker implements OnModuleInit, OnModuleDestroy {
       now,
     });
     const sent = new Set(refs.sent || []);
-    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '看帳單' : refs.event === 'PAID_CLAIMED' ? '記收款' : refs.event === 'QUERY' ? '看疑問' : refs.event === 'ANSWER' ? '看回覆' : '打開 CareLink' });
+    const flex = buildNoticeBubble(face, { appUrl, assetBase: publicAssetBase(), buttonLabel: refs.event === 'SENT' ? '查看帳單' : refs.event === 'PAID_CLAIMED' ? '記錄收款' : refs.event === 'QUERY' ? '查看疑問' : refs.event === 'ANSWER' ? '查看回覆' : '打開 CareLink' });
     const failed = await pushToTargets(this.line, targets, noticeAltText(face), flex, sent, `bill:${bill.id}:${refs.event}:${job.dedupe_key}`);
     const status = !failed ? 'SUCCEEDED' : job.attempts >= MAX_ATTEMPTS ? 'DEAD' : 'RETRY';
     await this.prisma.job.update({

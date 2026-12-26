@@ -6,10 +6,12 @@ export interface RatePlan {
   monthly: { amount: number | null; start: string; end: string; weekdays: number[] };
   unit_minutes: number;
   overtime_hourly: number;
+  overtime_changes?: Array<{ from: string; hourly: number }>;
   temp: { weekday: TempCareRates; holiday: TempCareRates };
   night: { start: string; end: string; weekday_rate: number; holiday_rate: number; morning_extra_until: string | null };
-  meals: { mode: 'NONE' } | { mode: 'MONTHLY'; amount: number } | { mode: 'PER_DAY'; weekday: number; holiday: number };
+  meals: { mode: 'NONE' } | { mode: 'MONTHLY'; amount: number; from?: string | null; holiday_per_meal?: number | null } | { mode: 'PER_DAY'; weekday: number; holiday: number };
   sick_leave: { refund_from_day: number; refund_ratio: number; daily_fee: number | null };
+  personal_leave?: { refund_from_day: number; refund_ratio: number } | null;
   festival_bonuses: Array<{ label: string; amount: number | null }>;
 }
 export type Template = 'NEW_BABY' | 'OLD_BABY';
@@ -25,7 +27,7 @@ export interface PlanResponse {
 
 export interface BillLine {
   key: string;
-  type: 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'SICK_REFUND' | 'EXTRA';
+  type: 'BASE' | 'OVERTIME' | 'TEMP' | 'NIGHT' | 'MEAL' | 'SICK_REFUND' | 'LEAVE_REFUND' | 'EXTRA';
   label: string;
   date: string | null;
   detail: string;

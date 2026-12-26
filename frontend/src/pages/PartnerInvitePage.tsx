@@ -67,7 +67,7 @@ export function PartnerInvitePage() {
           </>
         )}
       >
-        核對碼 {details.inviter} 的保母邀請你一起照顧寶寶{details.children ? `（目前 ${details.children} 個）` : ''}。對方確認後，兩人的寶寶全部共用，兩人都能記錄，也都能改收費方式和帳單。如果你是家長，請不要接受
+        核對碼 {details.inviter} 的保母邀請你一起照顧寶寶{details.children ? `（目前 ${details.children} 個）` : ''}。對方確認後，兩人的寶寶全部共用，兩人都能記錄，也都能修改收費方式和帳單。如果你是家長，請不要接受
       </InviteResult>
     );
   };

@@ -47,14 +47,14 @@ const day = (iso: string | null) => new Intl.DateTimeFormat('en-CA', { timeZone:
 
 /** What a row still lacks before it can be saved. */
 function missing(r: Row): string | null {
-  if (!r.time) return '請填時間';
-  if (r.event_type === 'FEED' && !(Number(r.amount) > 0)) return '請填奶量';
-  if (r.event_type === 'MEAL' && !r.description.trim()) return '請填吃了什麼';
+  if (!r.time) return '請填寫時間';
+  if (r.event_type === 'FEED' && !(Number(r.amount) > 0)) return '請填寫奶量';
+  if (r.event_type === 'MEAL' && !r.description.trim()) return '請填寫吃了什麼';
   const fields = EDIT_FIELDS[r.event_type] || [];
   const empty = fields.find((f) => f.required && blank(r.payload[f.key]));
-  if (empty) return `請填${empty.label}`;
-  if (r.event_type === 'GROWTH_MEASUREMENT' && fields.every((f) => blank(r.payload[f.key]))) return '請至少填一項';
-  if (fields.some((f) => f.kind === 'number' && !blank(r.payload[f.key]) && !(Number(r.payload[f.key]) > 0))) return '請填正確的數字';
+  if (empty) return `請填寫${empty.label}`;
+  if (r.event_type === 'GROWTH_MEASUREMENT' && fields.every((f) => blank(r.payload[f.key]))) return '請至少填寫一項';
+  if (fields.some((f) => f.kind === 'number' && !blank(r.payload[f.key]) && !(Number(r.payload[f.key]) > 0))) return '請填寫正確的數字';
   return null;
 }
 
@@ -129,7 +129,7 @@ export const AiFillSheet: React.FC<{
       }
       onDone(saved);
     } catch (e) {
-      setError(`${saved ? `已存 ${saved} 筆，` : ''}其餘存檔失敗：${(e as Error).message}`);
+      setError(`${saved ? `已儲存 ${saved} 筆，` : ''}其餘存檔失敗：${(e as Error).message}`);
       if (saved) onDone(-saved);
     } finally { setBusy(false); }
   }

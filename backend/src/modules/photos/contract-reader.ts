@@ -3,12 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import sharp = require('sharp');
 import { DEFAULT_CLAUDE_MODEL } from '../ai/provider/claude-care-extraction.provider';
-import { ContractReading, READ_PROMPT, READING_SCHEMA } from '../billing/contract-plan';
+import { ContractReading, READ_PROMPT, READING_SCHEMA, toReading } from '../billing/contract-plan';
 
 /** What the AI looks at: Claude reads images best at about this size. */
 const LOOK_LONG_EDGE = 1568;
 /** Pages read in one go: the fee terms are on a few pages, and each page costs time. */
-export const MAX_PAGES_READ = 6;
+export const MAX_PAGES_READ = 8;
 
 /**
  * Reads the fee terms off the stored contract photos. Those are the copies with personal data
@@ -45,6 +45,6 @@ export class ContractReader {
     if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') throw new Error(`no usable answer (${res.stop_reason})`);
     const text = (res.content as any[]).filter((b) => b.type === 'text').map((b) => b.text).join('');
     this.logger.log(`contract read: ${images.length} pages`);
-    return JSON.parse(text) as ContractReading;
+    return toReading(JSON.parse(text));
   }
 }

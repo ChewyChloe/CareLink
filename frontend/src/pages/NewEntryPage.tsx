@@ -61,13 +61,13 @@ export const NewEntryPage: React.FC = () => {
   const keepWithId = (label: string, body: Record<string, unknown>) =>
     saveRecordWithId({ userId: user?.id || '', childId: child!.id, childName: child!.displayAlias, label, body });
   const keep = async (label: string, body: Record<string, unknown>) => (await keepWithId(label, body)).how;
-  const OFFLINE_SAVED = '沒有網路，已先存在手機，有網路會自動送出';
+  const OFFLINE_SAVED = '沒有網路，已先儲存在手機，有網路會自動送出';
 
   const save = async ({ eventType, time, payload, photos = [] }: EntrySubmission) => {
     const { how, eventId } = await keepWithId(active?.label || '', { event_type: eventType, occurred_at: time, payload });
     setActive(null);
     if (how === 'queued') {
-      toast(photos.length ? '沒有網路，紀錄先存在手機；照片沒有送出，有網路後到日誌那筆紀錄補上' : OFFLINE_SAVED);
+      toast(photos.length ? '沒有網路，紀錄先儲存在手機；照片沒有送出，有網路後到日誌那筆紀錄補上' : OFFLINE_SAVED);
       return;
     }
     summary.reload();
@@ -77,7 +77,7 @@ export const NewEntryPage: React.FC = () => {
       try { await uploadPhoto(`/api/care-events/${eventId}/photos`, f); sent++; } catch (e) { failed = (e as Error).message; break; }
     }
     const label = `已記錄${child!.displayAlias}的${active?.label}`;
-    toast(failed ? `${label}，但照片沒傳成功（${failed}），可以到日誌那筆紀錄補上` : sent ? `${label}和 ${sent} 張照片` : label);
+    toast(failed ? `${label}，但照片沒有上傳成功（${failed}），可以到日誌那筆紀錄補上` : sent ? `${label}和 ${sent} 張照片` : label);
   };
 
   // Records the AI filled in, checked by the caregiver: each saved through the usual entry.
@@ -112,7 +112,7 @@ export const NewEntryPage: React.FC = () => {
     return (
       <>
         <div className="flex flex-col items-center gap-1 -mt-1">
-          <h2 className="text-[34px] leading-[44px] text-ink font-heavy">今天要記什麼？</h2>
+          <h2 className="text-[34px] leading-[44px] text-ink font-heavy">今天要記錄什麼？</h2>
           <svg viewBox="0 0 220 12" className="w-56 h-3 text-dot-orange" aria-hidden><path d="M4 8 C 60 3, 150 3, 216 7" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg>
           <p className="text-[15px] text-ink-2 mt-1">{summary.loading ? '讀取今天的紀錄…' : `今天已記錄 ${s?.total_records ?? 0} 筆`}</p>
         </div>

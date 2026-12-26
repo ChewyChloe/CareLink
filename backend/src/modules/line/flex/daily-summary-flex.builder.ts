@@ -105,7 +105,7 @@ function timeline(input: DailySummaryInput, items: Row[]) {
       contents: [text(r.time, { size: 'sm', color: C.ink2, flex: 0, wrap: false }), ...img(base, r.icon, '22px'), text(r.text, { size: 'sm', flex: 1 })],
     });
   });
-  if (items.length > MAX_ROWS) contents.push(text(`還有 ${items.length - MAX_ROWS} 筆，打開日誌看全部`, { size: 'xs', color: C.ink3, margin: 'md' }));
+  if (items.length > MAX_ROWS) contents.push(text(`還有 ${items.length - MAX_ROWS} 筆，打開日誌查看全部`, { size: 'xs', color: C.ink3, margin: 'md' }));
   return { type: 'box', layout: 'vertical', backgroundColor: C.raised, cornerRadius: 'lg', paddingAll: 'md', margin: 'lg', contents };
 }
 

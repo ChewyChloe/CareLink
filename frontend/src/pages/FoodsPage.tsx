@@ -52,12 +52,12 @@ export function FoodsPage() {
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">
           <div className="flex-1">
             <h2 className="text-[24px] leading-8 text-ink font-heavy">{child.name}試過 {foods.filter((f) => f.times).length} 種食物</h2>
-            <p className="text-[15px] leading-6 text-ink-2 mt-1">從副食品紀錄自動整理。點食物可以改標記，保母和家長看到同一份</p>
+            <p className="text-[15px] leading-6 text-ink-2 mt-1">從副食品紀錄自動整理。點食物可以修改標記，保母和家長看到同一份</p>
           </div>
           <CareIcon name="baby-food" size={84} />
         </section>
-        <Button variant="tonal" block icon="add" onClick={() => { setError(''); setEdit({ food: '', fresh: true, status: 'AVOID', note: '' }); }}>自己加一種食物</Button>
-        {foods.length === 0 && <EmptyState icon="restaurant" title="還沒有食物" description="記副食品時寫上內容，例如「南瓜粥半碗」，就會出現在這裡" />}
+        <Button variant="tonal" block icon="add" onClick={() => { setError(''); setEdit({ food: '', fresh: true, status: 'AVOID', note: '' }); }}>自己新增一種食物</Button>
+        {foods.length === 0 && <EmptyState icon="restaurant" title="還沒有食物" description="記錄副食品時寫上內容，例如「南瓜粥半碗」，就會出現在這裡" />}
         {GROUPS.map((g) => {
           const list = foods.filter((f) => g.has.includes(f.status));
           if (!list.length) return null;
@@ -96,10 +96,10 @@ export function FoodsPage() {
   return (
     <Page title="副食品試吃" back="/children" plainBack headerExtra={kids.length > 1 ? <ChildTabs items={kids} value={child?.id} onChange={select} /> : undefined}>
       {body()}
-      <BottomSheet open={Boolean(edit)} onClose={() => setEdit(null)} title={edit?.fresh ? '加一種食物' : edit?.food || ''}
+      <BottomSheet open={Boolean(edit)} onClose={() => setEdit(null)} title={edit?.fresh ? '新增食物' : edit?.food || ''}
         footer={edit && (
           <div className="flex flex-col gap-2">
-            <Button block loading={busy} disabled={!edit.food.trim() || !edit.status} onClick={() => edit.status && save(edit.status)}>存起來</Button>
+            <Button block loading={busy} disabled={!edit.food.trim() || !edit.status} onClick={() => edit.status && save(edit.status)}>儲存</Button>
             {edit.item?.marked && <Button block variant="ghost" disabled={busy} onClick={() => save(null)}>取消標記，照紀錄判斷</Button>}
           </div>
         )}>
@@ -113,7 +113,7 @@ export function FoodsPage() {
             {edit.fresh && <Field label="食物名稱">{(id) => <TextInput id={id} maxLength={20} placeholder="例如 花生" value={edit.food} onChange={(e) => setEdit({ ...edit, food: e.target.value })} />}</Field>}
             <ChoiceChips<Mark | ''> label="標記" value={edit.status} onChange={(status) => setEdit({ ...edit, status })}
               options={[{ value: 'OK', label: '可以吃' }, { value: 'WATCH', label: '留意' }, { value: 'AVOID', label: '先不要吃' }]} />
-            <Field label="備註（可以不填）">{(id) => <TextInput id={id} maxLength={200} placeholder="例如 醫師說 1 歲後再試" value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />}</Field>
+            <Field label="備註（選填）">{(id) => <TextInput id={id} maxLength={200} placeholder="例如 醫師說 1 歲後再試" value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />}</Field>
             {error && <InlineAlert tone="error">{error}</InlineAlert>}
           </div>
         )}

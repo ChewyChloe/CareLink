@@ -31,8 +31,8 @@ export const BillQueries: React.FC<{
             </div>
             <p className="text-[16px] text-ink"><span className="text-ink-2 text-[14px]">家長 {day(q.asked_at)}　</span>{q.question}</p>
             {q.answer && <p className="text-[16px] text-ink rounded-[14px] bg-well px-3 py-2"><span className="text-ink-2 text-[14px]">保母 {q.answered_at ? day(q.answered_at) : ''}　</span>{q.answer}</p>}
-            {q.can_answer && <Button size="sm" variant="tonal" className="self-start" onClick={() => { setAnswering(q); setText(q.answer || ''); }}>{q.answer ? '改回覆' : '回覆'}</Button>}
-            {q.can_close && <Button size="sm" variant="tonal" className="self-start" disabled={busy} onClick={() => onClose(q.id)}>{q.answer ? '清楚了' : '不用問了'}</Button>}
+            {q.can_answer && <Button size="sm" variant="tonal" className="self-start" onClick={() => { setAnswering(q); setText(q.answer || ''); }}>{q.answer ? '修改回覆' : '回覆'}</Button>}
+            {q.can_close && <Button size="sm" variant="tonal" className="self-start" disabled={busy} onClick={() => onClose(q.id)}>{q.answer ? '清楚了' : '不用詢問了'}</Button>}
           </li>
         ))}
       </ul>
@@ -42,7 +42,7 @@ export const BillQueries: React.FC<{
           <div className="flex flex-col gap-3">
             <p className="text-[16px] text-ink">{answering.question}</p>
             <TextArea aria-label="回覆" rows={4} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder="例如：離開紀錄是 18:40" />
-            <p className="text-[14px] text-ink-2">如果是紀錄記錯了，到日誌改好後重新送出帳單，家長會看到新的</p>
+            <p className="text-[14px] text-ink-2">如果紀錄有誤，到日誌修改後重新送出帳單，家長會看到新的</p>
           </div>
         )}
       </BottomSheet>
@@ -56,15 +56,15 @@ export const AskSheet: React.FC<{ line: BillLine | null; busy: boolean; onClose:
   React.useEffect(() => { setText(''); }, [line?.key]);
   return (
     <BottomSheet open={!!line} onClose={onClose} title="這筆有疑問"
-      footer={<Button block size="lg" loading={busy} disabled={!text.trim()} onClick={() => onAsk(text.trim())}>問保母</Button>}>
+      footer={<Button block size="lg" loading={busy} disabled={!text.trim()} onClick={() => onAsk(text.trim())}>詢問保母</Button>}>
       {line && (
         <div className="flex flex-col gap-3">
           <div className="rounded-[16px] bg-well px-3 py-2">
             <div className="flex justify-between gap-3 text-[17px] text-ink"><span>{line.label}</span><span className="whitespace-nowrap">{line.amount === null ? '待設定' : money(line.amount)}</span></div>
             {line.detail && <p className="text-[14px] text-ink-2">{line.detail}</p>}
           </div>
-          <TextArea aria-label="想問什麼" rows={4} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder="例如：那天我記得 18:20 就到了" />
-          <p className="text-[14px] text-ink-2">保母會收到 LINE，回覆後你也會收到。問和答都會留在這張帳單上</p>
+          <TextArea aria-label="想詢問什麼" rows={4} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder="例如：那天我記得 18:20 就到了" />
+          <p className="text-[14px] text-ink-2">保母會收到 LINE，回覆後你也會收到。疑問和回覆都會留在這張帳單上</p>
         </div>
       )}
     </BottomSheet>

@@ -75,13 +75,13 @@ export interface DoneInput { child: string; time: string; overtime: number | nul
 export function pickupDoneCard(i: DoneInput) {
   const detail = i.overtime && i.cash
     ? [`延托 ${fmtSpan(i.overtime)} 已算進 ${i.month} 月帳單`, '這筆延托費今天收現金了嗎？']
-    : ['今天沒有到達紀錄，延托還算不出來。補記到達時間後會自動算進帳單'];
+    : ['今天沒有到達紀錄，還無法計算延托。補上到達時間後會自動計入帳單'];
   const footer: any[] = [];
   if (i.overtime && i.cash) {
     footer.push(sunButton('已收現金', { type: 'postback', data: `action=pickup_cash&child=${i.cash.childId}&period=${i.cash.period}&key=${i.cash.key}`, displayText: '已收現金' }));
-    footer.push(linkButton('月底一起算', { type: 'postback', data: 'action=pickup_monthly', displayText: '月底一起算' }));
+    footer.push(linkButton('月底一起結算', { type: 'postback', data: 'action=pickup_monthly', displayText: '月底一起結算' }));
   }
-  if (i.appUrl) footer.push(linkButton(i.overtime && i.cash ? '時間不對？到 App 改' : '到 App 補記', { type: 'uri', uri: i.appUrl }));
+  if (i.appUrl) footer.push(linkButton(i.overtime && i.cash ? '時間不對？到 App 修改' : '到 App 補記', { type: 'uri', uri: i.appUrl }));
   const f: Face = { title: `已記下${i.child}接走`, big: i.time, detail, tint: C.okSoft };
   return { alt: `已記下${i.child} ${i.time} 接走`, flex: card(i.assetBase, f, footer.length ? footer : [text(' ')]) };
 }

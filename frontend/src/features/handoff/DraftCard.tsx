@@ -35,9 +35,9 @@ export const DraftCard: React.FC<{
         <p className="text-[17px] leading-6 text-ink">
           {itemTitle(draft)}{urgent && <span className="ml-2 text-[14px] text-accent">急</span>}
         </p>
-        <p className="text-[15px] text-ink-2 mt-0.5">{amount || '訊息裡沒寫數量'}</p>
+        <p className="text-[15px] text-ink-2 mt-0.5">{amount || '訊息裡沒有寫數量'}</p>
         <p className="text-[14px] text-ink-2 mt-0.5">期限 {due || '明天'}</p>
-        {missing.length > 0 && <p className="text-[14px] text-ink-2 mt-0.5">訊息裡沒寫{missing.join('、')}</p>}
+        {missing.length > 0 && <p className="text-[14px] text-ink-2 mt-0.5">訊息裡沒有寫{missing.join('、')}</p>}
       </div>
       {canConfirm ? (
         <div className="flex items-center gap-5">

@@ -268,7 +268,7 @@ export class CareReminderWorker implements OnModuleInit, OnModuleDestroy {
       : { title: `保母${day}${info.holiday ? '放假' : '照常收托'}`, big: md(date),
         detail: [refs.state === null || refs.state === undefined ? '改回照行事曆' : info.name || ''], sticker: 'calendar', tint: NOTICE_TINT.sun, byline: '保母設定' };
     const liffId = liffIdFromEnv();
-    const flex = buildNoticeBubble(face, { appUrl: liffId ? `https://liff.line.me/${liffId}/holidays` : null, assetBase: publicAssetBase(), buttonLabel: '看假日' });
+    const flex = buildNoticeBubble(face, { appUrl: liffId ? `https://liff.line.me/${liffId}/holidays` : null, assetBase: publicAssetBase(), buttonLabel: '查看假日' });
     const sent = new Set(refs.sent || []);
     let failed = false;
     for (const k of kids) {

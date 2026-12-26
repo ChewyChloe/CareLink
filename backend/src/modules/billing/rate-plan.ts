@@ -33,6 +33,8 @@ export interface RatePlan {
   unit_minutes: number;
   /** 延托: pickup after the scheduled end on a regular day. */
   overtime_hourly: number;
+  /** 延托 prices that start on a later date, e.g. when the contract follows each year's 最低工資. */
+  overtime_changes?: Array<{ from: string; hourly: number }>;
   /** 臨托: a stay outside regular day care. */
   temp: { weekday: TempCareRates; holiday: TempCareRates };
   /** 夜托: a stay that runs overnight, charged per night. */
@@ -47,7 +49,13 @@ export interface RatePlan {
   /** 副食費. */
   meals:
     | { mode: 'NONE' }
-    | { mode: 'MONTHLY'; amount: number }
+    | {
+        mode: 'MONTHLY'; amount: number;
+        /** The month 副食 begins: charged from that month on. null = not started; absent = always charged. */
+        from?: string | null;
+        /** 假日餐食 per meal, on top: counted from the 用餐 records of a holiday stay. */
+        holiday_per_meal?: number | null;
+      }
     | { mode: 'PER_DAY'; weekday: number; holiday: number };
   /** Sick leave with a hospital receipt: refund from day N. */
   sick_leave: {
@@ -56,6 +64,8 @@ export interface RatePlan {
     /** The day's fee the ratio applies to. null = not agreed yet; the bill shows 待設定. */
     daily_fee: number | null;
   };
+  /** The family keeps the child home (not a refundable illness): refund from day N. Absent or null = no refund. */
+  personal_leave?: { refund_from_day: number; refund_ratio: number } | null;
   /** Bonuses agreed on paper (佳節禮金). Amount null = not agreed yet. */
   festival_bonuses: Array<{ label: string; amount: number | null }>;
 }
@@ -103,6 +113,15 @@ export const RATE_PLAN_TEMPLATES: Record<'NEW_BABY' | 'OLD_BABY', RatePlan> = {
   },
 };
 
+/** The 延托 price in force on a date. */
+export function overtimeOn(p: RatePlan, date: string): number {
+  let hourly = p.overtime_hourly;
+  let since = '';
+  for (const c of p.overtime_changes || []) if (c.from <= date && c.from > since) { hourly = c.hourly; since = c.from; }
+  return hourly;
+}
+
+const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const money = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 1_000_000;
 
@@ -115,7 +134,7 @@ export function validateRatePlan(p: RatePlan): string[] {
     if (!money(v)) errors.push(`${label}要是 0 到 1,000,000 的整數`);
   };
   if (!p || p.version !== 1) return ['費率方案格式不正確'];
-  if (!p.name?.trim()) errors.push('請填方案名稱');
+  if (!p.name?.trim()) errors.push('請填寫方案名稱');
   price(p.monthly.amount, '月費', true);
   time(p.monthly.start, '日托開始');
   time(p.monthly.end, '日托結束');
@@ -134,7 +153,22 @@ export function validateRatePlan(p: RatePlan): string[] {
   if (p.night.morning_extra_until !== null) time(p.night.morning_extra_until, '夜托早上另計');
   price(p.night.weekday_rate, '平日夜托');
   price(p.night.holiday_rate, '假日夜托');
-  if (p.meals.mode === 'MONTHLY') price(p.meals.amount, '副食月費');
+  if (p.overtime_changes !== undefined) {
+    if (!Array.isArray(p.overtime_changes) || p.overtime_changes.length > 10) errors.push('延托調整最多 10 次');
+    else for (const c of p.overtime_changes) {
+      if (!ISO_DATE.test(c?.from)) errors.push('延托調整要填寫開始日期');
+      price(c?.hourly, '調整後的延托時薪');
+    }
+  }
+  if (p.personal_leave) {
+    if (!(Number.isInteger(p.personal_leave.refund_from_day) && p.personal_leave.refund_from_day >= 1)) errors.push('事假退費起算日要是 1 以上的整數');
+    if (!(p.personal_leave.refund_ratio >= 0 && p.personal_leave.refund_ratio <= 1)) errors.push('事假退費比例要在 0 到 1 之間');
+  }
+  if (p.meals.mode === 'MONTHLY') {
+    price(p.meals.amount, '副食月費');
+    if (p.meals.from != null && !ISO_DATE.test(p.meals.from)) errors.push('開始餵副食品的日期不正確');
+    if (p.meals.holiday_per_meal != null) price(p.meals.holiday_per_meal, '假日餐食');
+  }
   else if (p.meals.mode === 'PER_DAY') { price(p.meals.weekday, '平日副食'); price(p.meals.holiday, '假日副食'); }
   else if (p.meals.mode !== 'NONE') errors.push('副食計費方式不正確');
   if (!(Number.isInteger(p.sick_leave.refund_from_day) && p.sick_leave.refund_from_day >= 1)) errors.push('病假退費起算日要是 1 以上的整數');

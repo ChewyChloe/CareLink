@@ -79,7 +79,7 @@ describe('疑問、對帳、補助、試算、文件期限 (live PostgreSQL)', (
       const m = await bills.askQuery(ids.mom, ids.child, P, 'OVERTIME:2026-11-10', '那天我記得 18:20 就到了');
       expect(m.queries).toHaveLength(1);
       expect(m.queries[0]).toMatchObject({ line_label: '延托', line_amount: 196, status: 'OPEN', can_close: true, can_answer: false });
-      await expect(bills.askQuery(ids.mom, ids.child, P, 'OVERTIME:2026-11-10', '再問一次')).rejects.toThrow('已經問過');
+      await expect(bills.askQuery(ids.mom, ids.child, P, 'OVERTIME:2026-11-10', '再問一次')).rejects.toThrow('已經詢問過');
       await drain();
       expect(pushes).toHaveLength(1);
       expect(pushes[0].to).toBe(`load-${run}-caregiver`);
@@ -109,7 +109,7 @@ describe('疑問、對帳、補助、試算、文件期限 (live PostgreSQL)', (
   });
 
   describe('月底對帳', () => {
-    it('保母填自己算的，系統指出差在哪一筆；家長看不到', async () => {
+    it('保母填寫自己算的，系統指出差在哪一筆；家長看不到', async () => {
       const live = await bills.month(ids.caregiver, ids.child, P);
       const total = live.bill!.subtotal;
       // She charged the 40 minutes as half an hour: 98 instead of 196.
@@ -187,6 +187,24 @@ describe('疑問、對帳、補助、試算、文件期限 (live PostgreSQL)', (
       expect((await compliance.overview(ids.caregiver)).tasks.filter((x) => x.kind === 'INFECTION')).toHaveLength(1);
     });
 
+    it('收托滿半年 → 更新兒童資料卡；領補助的孩子連續請假 15 天 → 補助異動通報', async () => {
+      const day = (n: number) => new Date(new Date(Date.now() - n * 864e5).toISOString().slice(0, 10) + 'T00:00:00Z');
+      const half = new Date(); half.setUTCMonth(half.getUTCMonth() - 6); half.setUTCDate(half.getUTCDate() - 3);
+      await prisma.careRelationship.update({ where: { id: ids.rel }, data: { starts_at: half } });
+      await prisma.childAbsence.createMany({ data: Array.from({ length: 14 }, (_, i) => ({ child_id: ids.child, date: day(i + 1), kind: 'PERSONAL', created_by: ids.caregiver })) });
+      let kinds = (await compliance.overview(ids.caregiver)).tasks.map((t) => t.kind);
+      expect(kinds).toContain('CARD_REVIEW');
+      expect(kinds).not.toContain('SUBSIDY_CHANGE');
+      await prisma.childAbsence.create({ data: { child_id: ids.child, date: day(15), kind: 'PERSONAL', created_by: ids.caregiver } });
+      const o = await compliance.overview(ids.caregiver);
+      kinds = o.tasks.map((t) => t.kind);
+      expect(kinds.filter((k) => k === 'SUBSIDY_CHANGE')).toHaveLength(1);
+      expect(o.tasks.find((t) => t.kind === 'SUBSIDY_CHANGE')!.deadline).toBe('15 日內');
+      await prisma.childAbsence.deleteMany({ where: { child_id: ids.child } });
+      await prisma.complianceTask.deleteMany({ where: { user_id: ids.caregiver, kind: { in: ['CARD_REVIEW', 'SUBSIDY_CHANGE'] } } });
+      await prisma.careRelationship.update({ where: { id: ids.rel }, data: { starts_at: started } });
+    });
+
     it('按已送就不再算；可以改回來', async () => {
       const o = await compliance.overview(ids.caregiver);
       const id = o.tasks.find((t) => t.kind === 'START')!.id;
@@ -197,7 +215,7 @@ describe('疑問、對帳、補助、試算、文件期限 (live PostgreSQL)', (
       expect((await compliance.setTask(ids.caregiver, id, 'OPEN')).tasks.find((t) => t.id === id)!.open).toBe(true);
     });
 
-    it('換證與體檢日期：填上次體檢日自動算兩年後', async () => {
+    it('換證與體檢日期：填寫上次體檢日自動算兩年後', async () => {
       const soon = new Date(Date.now() + 8 * 3600_000 + 30 * 864e5).toISOString().slice(0, 10);
       let o = await compliance.setDocument(ids.caregiver, 'REGISTRATION', { due_date: soon });
       expect(o.documents.find((d) => d.kind === 'REGISTRATION')).toMatchObject({ due_date: soon, days_left: 30, urgency: 'SOON' });

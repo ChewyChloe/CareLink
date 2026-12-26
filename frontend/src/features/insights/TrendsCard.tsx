@@ -40,7 +40,7 @@ export const TrendsCard: React.FC<{ childId: string; preview?: TrendsData }> = (
         <Card tone={t.status === 'READY' ? 'ok' : 'well'} className="flex items-center gap-3">
           <CareIcon name={t.status === 'READY' ? 'confirm' : 'journal'} size={40} />
           <p className="text-[16px] leading-7 text-ink">
-            {t.status === 'READY' ? '吃、睡、換尿布都和平常差不多' : `再記 ${left} 天，就能和寶寶平常的樣子比較`}
+            {t.status === 'READY' ? '吃、睡、換尿布都和平常差不多' : `再記錄 ${left} 天，就能和寶寶平常的樣子比較`}
           </p>
         </Card>
       )}

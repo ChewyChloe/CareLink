@@ -30,7 +30,7 @@ export const ReadReceipt: React.FC<{
     icon = 'done_all'; tone = 'bg-ok-chip text-ink';
     text = viewedAt ? `家長已讀 ${when(viewedAt)}` : '家長已讀';
   } else {
-    text = '家長還沒看這天的日誌';
+    text = '家長還沒查看這天的日誌';
   }
   return (
     <p className="flex items-center gap-1" role="status" aria-live="polite">

@@ -78,6 +78,6 @@ describe('cash on the day', () => {
     const r = await svc.handle({ text: '今天延托收了現金', userId: 'u1', children: [{ id: 'c1', displayAlias: '湯圓' }], inGroup: false, now });
     expect(bills.setCash).toHaveBeenCalledWith('u1', 'c1', '2026-12', 'OVERTIME:2026-12-08', true);
     expect(bills.setCash).toHaveBeenCalledTimes(1);
-    expect(r!.text).toContain('收了現金');
+    expect(r!.text).toContain('已收現金');
   });
 });

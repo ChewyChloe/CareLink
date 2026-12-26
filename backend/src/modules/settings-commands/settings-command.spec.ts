@@ -133,7 +133,7 @@ describe('SettingsCommandService', () => {
 
   it('shows a price change as a card and saves it only on 確認修改', async () => {
     const r = await svc.handle({ ...base, text: '月費 20000' });
-    expect(r!.flex!.alt).toBe('湯圓的收費方式要這樣改嗎？');
+    expect(r!.flex!.alt).toBe('湯圓的收費方式要這樣修改嗎？');
     const json = JSON.stringify(r!.flex!.contents);
     expect(json).toContain('19,000 元 → 20,000 元');
     expect(json).toContain('action=rate_plan&c=c1&k=ma:20000');

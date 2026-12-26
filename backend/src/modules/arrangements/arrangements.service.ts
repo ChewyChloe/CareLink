@@ -78,13 +78,13 @@ export class ArrangementsService {
   }
 
   validate(input: CreateArrangementInput, today = taipeiToday()) {
-    if (!ARRANGEMENT_KINDS.includes(input.kind as ArrangementKind)) throw new BadRequestException('請選臨托、延托或夜托');
+    if (!ARRANGEMENT_KINDS.includes(input.kind as ArrangementKind)) throw new BadRequestException('請選擇臨托、延托或夜托');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.care_date) || isNaN(Date.parse(input.care_date))) throw new BadRequestException('日期格式要是 YYYY-MM-DD');
     if (input.care_date < today) throw new BadRequestException('不能安排已經過去的日子');
     for (const [v, label] of [[input.start_time, '開始時間'], [input.end_time, '接回時間']] as const) {
       if (v && !HHMM.test(v)) throw new BadRequestException(`${label}格式要是 HH:MM`);
     }
-    if (input.kind === 'OVERTIME' && !input.end_time) throw new BadRequestException('延托請填預計幾點接');
+    if (input.kind === 'OVERTIME' && !input.end_time) throw new BadRequestException('延托請填寫預計幾點接');
     if (input.kind === 'TEMP' && input.start_time && input.end_time && input.end_time <= input.start_time) throw new BadRequestException('接回時間要晚於開始時間');
     if (input.note && input.note.length > 200) throw new BadRequestException('備註最多 200 字');
   }
@@ -165,7 +165,7 @@ export class ArrangementsService {
     const a = await this.prisma.careArrangement.findUnique({ where: { id } });
     if (!a) throw new NotFoundException('找不到這筆托育安排');
     const grant = await this.grantFor(userId, a.child_id);
-    if (a.status !== 'PENDING' && a.status !== 'ACCEPTED') throw new ConflictException('這筆安排已經不能改');
+    if (a.status !== 'PENDING' && a.status !== 'ACCEPTED') throw new ConflictException('這筆安排已經不能修改');
     if (a.status === 'PENDING' && a.requested_by !== userId) throw new ForbiddenException('還沒回覆的安排，請先回覆');
     const next = {
       care_date: dateKey(a.care_date), kind: a.kind,

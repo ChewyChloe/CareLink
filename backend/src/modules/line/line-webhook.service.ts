@@ -454,7 +454,7 @@ export class LineWebhookService {
     } catch (err: any) {
       const status = err?.status;
       const text = status === 403 ? (String(err.message).includes('另一方') ? '這是你提出的安排，要等對方回覆喔' : '你沒有這個孩子的照護權限')
-        : status === 409 ? '這筆安排已經回覆過、取消，或剛被更新了，請打開 CareLink 看最新狀態'
+        : status === 409 ? '這筆安排已經回覆過、取消，或剛被更新了，請打開 CareLink 查看最新狀態'
         : status === 404 ? '找不到這筆安排，可能已經取消了'
         : '現在沒辦法回覆，請打開 CareLink 再試一次';
       await say(text);
@@ -474,7 +474,7 @@ export class LineWebhookService {
     if (!this.pickups) return done('postback_received');
     try {
       if (action === 'pickup_monthly') {
-        await say('好，這筆延托月底帳單一起算');
+        await say('好，這筆延托月底帳單一起結算');
         return done('confirmed');
       }
       if (action === 'pickup_later') {
@@ -484,7 +484,7 @@ export class LineWebhookService {
       }
       if (action === 'pickup_cash') {
         const r = await this.pickups.paidInCash(userId, params.get('child') || '', params.get('period') || '', params.get('key') || '');
-        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托收了現金，月底帳單不會再算一次`);
+        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托已收現金，月底帳單不會重複計算`);
         return done('confirmed');
       }
       const r = await this.pickups.pickedUp(userId, params.get('event') || '');
@@ -611,8 +611,8 @@ export class LineWebhookService {
       return { eventId: event.webhookEventId, eventType: 'postback', status: 'confirmed', receiptId } as any;
     }
     if (action === 'rate_plan' || action === 'rate_plan_cancel') {
-      const reply = action === 'rate_plan_cancel' ? '好，收費方式沒有改'
-        : this.settingsCommands ? await this.settingsCommands.confirmRatePlan(user.id, params.get('c') || '', params.get('k') || '') : '現在沒辦法改，請打開 CareLink 再試一次';
+      const reply = action === 'rate_plan_cancel' ? '好，收費方式沒有修改'
+        : this.settingsCommands ? await this.settingsCommands.confirmRatePlan(user.id, params.get('c') || '', params.get('k') || '') : '現在沒辦法修改，請打開 CareLink 再試一次';
       if (this.lineMessagingService && event.replyToken) await this.lineMessagingService.replyTextMessage(event.replyToken, reply).catch(() => undefined);
       return { eventId: event.webhookEventId, eventType: 'postback', status: action === 'rate_plan' && reply.startsWith('已改好') ? 'confirmed' : 'postback_received', receiptId } as any;
     }

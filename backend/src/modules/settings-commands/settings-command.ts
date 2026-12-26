@@ -358,7 +358,7 @@ export function applyRateChanges<P extends Record<string, any>>(plan: P, c: Rate
       case 'ns': p.night.start = v; break;
       case 'ne': p.night.end = v; break;
       case 'mpd': p.meals = { mode: 'PER_DAY', weekday: num(v), holiday: p.meals?.mode === 'PER_DAY' ? p.meals.holiday : num(v) }; break;
-      case 'mm': p.meals = { mode: 'MONTHLY', amount: num(v) }; break;
+      case 'mm': p.meals = { ...(p.meals?.mode === 'MONTHLY' ? p.meals : {}), mode: 'MONTHLY', amount: num(v) }; break;
       case 'um': p.unit_minutes = num(v); break;
       case 'mx': p.night.morning_extra_until = v; break;
       case 'sf': p.sick_leave.refund_from_day = num(v); break;

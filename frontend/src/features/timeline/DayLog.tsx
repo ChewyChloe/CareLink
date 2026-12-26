@@ -97,8 +97,8 @@ export const DayLog: React.FC<{
           <EmptyState
             icon="edit_calendar"
             title={isToday ? '今天還沒有已確認的紀錄' : '這天沒有已確認的紀錄'}
-            description={canWrite ? '可以手動記一筆，或在 LINE 傳訊息給 CareLink 整理' : '保母記錄並確認後，會出現在這裡'}
-            action={canWrite ? <Button onClick={onAdd}>記一筆</Button> : undefined}
+            description={canWrite ? '可以手動記錄一筆，或在 LINE 傳訊息給 CareLink 整理' : '保母記錄並確認後，會出現在這裡'}
+            action={canWrite ? <Button onClick={onAdd}>新增紀錄</Button> : undefined}
             className="py-8"
           />
         ) : (

@@ -43,10 +43,10 @@ export class MedicationService extends CareAccessBase {
 
   async create(userId: string, childId: string, input: { medicine_name: string; dosage_text: string; note?: string; due_at: string[] }, now = new Date()) {
     const grant = await this.assertChildAccess(childId, userId);
-    if (isCaregiver(grant.role)) throw new ForbiddenException('餵藥單要由家長填');
+    if (isCaregiver(grant.role)) throw new ForbiddenException('餵藥單要由家長填寫');
     const medicine = input.medicine_name.trim();
     const dosage = input.dosage_text.trim();
-    if (!medicine || !dosage) throw new BadRequestException('請填藥名和劑量');
+    if (!medicine || !dosage) throw new BadRequestException('請填寫藥名和劑量');
     const times = [...new Set(input.due_at.map((t) => new Date(t).getTime()))].sort((a, b) => a - b);
     if (!times.length || times.length > MAX_DOSES) throw new BadRequestException(`一次可以排 1 到 ${MAX_DOSES} 個時間`);
     if (times.some((t) => Number.isNaN(t) || t < now.getTime() - 5 * 60_000 || t > now.getTime() + MAX_AHEAD_MS)) throw new BadRequestException('時間要在現在之後、兩個禮拜以內');
@@ -118,7 +118,7 @@ export class MedicationService extends CareAccessBase {
         throw e;
       }
     }
-    return { childId: o.child_id, message: `記好了：${taipeiTime(now)} 餵了${o.medicine_name} ${o.dosage_text}` };
+    return { childId: o.child_id, message: `已記錄：${taipeiTime(now)} 餵了${o.medicine_name} ${o.dosage_text}` };
   }
 
   async skip(userId: string, id: string, reason?: string, now = new Date()) {

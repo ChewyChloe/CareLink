@@ -204,6 +204,6 @@ export function validate(cat: EntryCategory, v: Values): Record<string, string> 
       else if (f.max !== undefined && n > f.max) errors[f.key] = `${f.label}不能大於 ${f.max}`;
     }
   }
-  if (cat.key === 'GROWTH_MEASUREMENT' && !['height', 'weight', 'head'].some((k) => (v[k] ?? '').trim())) errors.height = '至少填一項量測值';
+  if (cat.key === 'GROWTH_MEASUREMENT' && !['height', 'weight', 'head'].some((k) => (v[k] ?? '').trim())) errors.height = '至少填寫一項量測值';
   return errors;
 }

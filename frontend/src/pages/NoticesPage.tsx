@@ -80,7 +80,7 @@ export function NoticesPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" description="登入 LINE 後才能設定通知" action={<Button onClick={login}>以 LINE 登入</Button>} />;
-    if (!child) return <EmptyState icon="child_care" title="還沒有寶寶" description="有寶寶之後，就能選哪些紀錄要馬上通知" />;
+    if (!child) return <EmptyState icon="child_care" title="還沒有寶寶" description="有寶寶之後，就能選擇哪些紀錄要馬上通知" />;
     return (
       <>
         <section className="rounded-[22px] bg-sun-soft pl-5 pr-3 py-4 flex items-center gap-3">

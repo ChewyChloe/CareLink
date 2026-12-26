@@ -55,7 +55,9 @@ export class ComplianceService {
       if (started && r.child.subsidy?.quasi_public) data.push(this.add(userId, r.child_id, 'SUBSIDY', r.id, r.starts_at));
       const ended = r.child.archived_at && r.child.archived_at >= since ? r.child.archived_at : r.status === 'ENDED' && r.ends_at && r.ends_at >= since && r.ends_at <= now ? r.ends_at : null;
       if (ended) data.push(this.add(userId, r.child_id, 'END', r.id, ended));
+      if (ended && r.child.subsidy?.quasi_public) data.push(this.add(userId, r.child_id, 'SUBSIDY_CHANGE', `${r.id}:end`, ended));
     }
+    data.push(...await this.cardReviews(userId, now, since), ...await this.longLeaves(userId, now));
 
     const children = await this.caredFor(userId, now);
     if (children.length) {
@@ -86,6 +88,46 @@ export class ComplianceService {
     return (await this.prisma.complianceTask.createMany({ data, skipDuplicates: true })).count;
   }
 
+
+  /** 臺北市's 兒童資料卡 is looked through at least every half year, counted from the day care began. */
+  private async cardReviews(userId: string, now: Date, since: Date) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { city: true } });
+    if (user?.city !== '臺北市') return [];
+    const rels = await this.prisma.careRelationship.findMany({ where: { caregiver_user_id: userId, status: 'ACTIVE', child: { archived_at: null } }, select: { id: true, child_id: true, starts_at: true } });
+    return rels.flatMap((r) => {
+      for (let n = 1; n <= 12; n++) {
+        const at = new Date(r.starts_at);
+        at.setUTCMonth(at.getUTCMonth() + 6 * n);
+        if (at > now) break;
+        if (at >= since) return [this.add(userId, r.child_id, 'CARD_REVIEW', `${r.id}:${n}`, at)];
+      }
+      return [];
+    });
+  }
+
+  /** A child with the subsidy away 15 days in a row (weekends and holidays in between count): the subsidy has to be reported. */
+  private async longLeaves(userId: string, now: Date) {
+    const children = await this.prisma.childSubsidy.findMany({ where: { quasi_public: true, child_id: { in: await this.caredFor(userId, now) } }, select: { child_id: true } });
+    if (!children.length) return [];
+    const from = new Date(now.getTime() - 60 * DAY);
+    const rows = await this.prisma.childAbsence.findMany({ where: { child_id: { in: children.map((c) => c.child_id) }, date: { gte: from, lte: now } }, orderBy: { date: 'asc' } });
+    const calendar = new Map((await this.prisma.calendarDay.findMany({ where: { date: { gte: from, lte: now } } })).map((c) => [c.date.getTime(), c.is_holiday]));
+    const off = (t: number) => calendar.get(t) ?? [0, 6].includes(new Date(t).getUTCDay());
+    return children.flatMap(({ child_id: childId }) => {
+      const out: ReturnType<ComplianceService['add']>[] = [];
+      let first = 0;
+      let last = 0;
+      for (const t of rows.filter((r) => r.child_id === childId).map((r) => r.date.getTime())) {
+        let joined = first > 0;
+        for (let d = last + DAY; joined && d < t; d += DAY) if (!off(d)) joined = false;
+        if (!joined) first = t;
+        last = t;
+        const day = new Date(first).toISOString().slice(0, 10);
+        if ((t - first) / DAY + 1 >= 15 && !out.some((x) => x.ref === `${childId}:leave:${day}`)) out.push(this.add(userId, childId, 'SUBSIDY_CHANGE', `${childId}:leave:${day}`, new Date(first + 14 * DAY)));
+      }
+      return out;
+    });
+  }
 
   async overview(userId: string, now = new Date()) {
     await this.caregiverOnly(userId);
@@ -118,7 +160,7 @@ export class ComplianceService {
       records: await this.recordDays(userId, now),
       points_note: city === '臺北市'
         ? '記分依「臺北市居家托育人員輔導管理原則」：一年內累計，3 到 5 分暫停媒合 3 個月，同一項再犯加倍。'
-        : city ? `${city}的考核方式請看你的居家托育服務中心公告；這裡只列全國辦法規定的期限。` : '填了縣市（假日與縣市）後，有公告記分的縣市會顯示分數。',
+        : city ? `${city}的考核方式請看你的居家托育服務中心公告；這裡只列全國辦法規定的期限。` : '填寫縣市（假日與縣市）後，有公告記分的縣市會顯示分數。',
       national_note: NATIONAL_NOTE,
       training_hours: TRAINING_HOURS,
     };

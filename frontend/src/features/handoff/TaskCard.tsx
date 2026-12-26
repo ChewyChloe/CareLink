@@ -70,7 +70,7 @@ export const TaskCard: React.FC<{
     return (
       <li className="py-3">
         <TaskText task={task} role={role} aside={task.status === 'PENDING' && (
-          <button type="button" className={cx(textLink, 'shrink-0 -my-2.5')} onClick={() => onShop(task)}>看購買選項</button>
+          <button type="button" className={cx(textLink, 'shrink-0 -my-2.5')} onClick={() => onShop(task)}>查看購買選項</button>
         )} />
         {cancel && <div className="flex justify-end">{cancel}</div>}
       </li>

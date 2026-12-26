@@ -227,7 +227,7 @@ export class ManualEventService extends CareAccessBase {
     if (!result) {
       const again = await this.replay(childId, userId, dto.client_ref!);
       if (again) return again;
-      throw new ConflictException('這筆紀錄已經存過了');
+      throw new ConflictException('這筆紀錄已經儲存過了');
     }
 
     // Tell the parents about important records; the record is saved either way.
