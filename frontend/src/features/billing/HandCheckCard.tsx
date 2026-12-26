@@ -10,7 +10,7 @@ const GROUPS: Array<[CheckGroup, string, string[]]> = [
 const digits = (v: string) => v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '');
 
 /**
- * 和我自己計算的金額核對: the caregiver types the total she worked out by hand; the page says whether it
+ * 核對我計算的金額: the caregiver types the total she worked out by hand; the page says whether it
  * matches and, when it does not, which lines would explain the difference. Only she sees it.
  */
 export const HandCheckCard: React.FC<{
@@ -33,8 +33,8 @@ export const HandCheckCard: React.FC<{
 
   return (
     <section aria-labelledby="hand-check" className="rounded-[22px] bg-paper-raised border border-rule px-4 py-4 flex flex-col gap-3">
-      <h2 id="hand-check" className="text-[20px] font-heavy text-ink">和我自己計算的金額核對</h2>
-      <p className="text-[14px] text-ink-2">填寫你自己計算的這個月總共多少（包含當天已收的現金）。只有你看得到</p>
+      <h2 id="hand-check" className="text-[20px] font-heavy text-ink">核對我計算的金額</h2>
+      <p className="text-[14px] text-ink-2">請填寫你計算的本月總額（包含當天已收的現金），只有你看得到</p>
       <label className="flex flex-col gap-1 text-[15px] text-ink">我計算的總金額
         <TextInput inputMode="numeric" value={total} placeholder={`系統計算的是 ${bill.subtotal}`} onChange={(e) => setTotal(digits(e.target.value))} className="text-[18px]" />
       </label>
@@ -54,16 +54,20 @@ export const HandCheckCard: React.FC<{
       </div>
 
       {check && (check.match ? (
-        <InlineAlert tone="success" title="一樣">你計算的和系統計算的都是 {money(check.system_total)}</InlineAlert>
+        <InlineAlert tone="success" title="一樣">你和系統計算的金額都是 {money(check.system_total)}</InlineAlert>
       ) : (
         <div className="flex flex-col gap-2">
           <InlineAlert tone="warning" title={`差 ${money(Math.abs(check.diff))}`}>
-            你計算的 {money(check.hand_total)}，系統計算的 {money(check.system_total)}，你計算的比較{check.diff < 0 ? '少' : '多'}
+            你計算的金額是 {money(check.hand_total)}，系統計算的金額是 {money(check.system_total)}
           </InlineAlert>
           {check.hints.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {check.hints.map((h) => <li key={h.text} className="rounded-[16px] bg-sun-soft px-3 py-2 text-[16px] text-ink">{h.text}</li>)}
-            </ul>
+            <div className="rounded-[16px] bg-sun-soft px-3 py-2 text-[16px] text-ink">
+              {/* The total alone cannot tell which line it was: several can explain the same gap. */}
+              {check.hints.length > 1 && check.groups.filter((g) => g.diff).length <= 1 && <p className="pb-2 font-heavy">有 {check.hints.length} 種可能，通常只有其中一種是差額的原因，請逐筆核對</p>}
+              <ul>
+                {check.hints.map((h, i) => <li key={h.text} className={cx(check.hints.length > 1 && 'py-2', i > 0 && 'dash-rule bg-top')}>{h.text}</li>)}
+              </ul>
+            </div>
           ) : <p className="text-[15px] text-ink-2">看不出是哪一筆。{detail ? '對一下各項的數字' : '按「分項填寫」，一項一項比比看'}</p>}
           {check.groups.some((g) => g.diff !== null) && (
             <ul className="rounded-[18px] bg-paper border border-rule px-3">
@@ -78,7 +82,7 @@ export const HandCheckCard: React.FC<{
               ))}
             </ul>
           )}
-          <p className="text-[14px] text-ink-2">系統是照收費方式和到達、離開時間計算的。如果紀錄有誤，到日誌修改；如果是契約寫的不一樣，到收費方式修改</p>
+          <p className="text-[14px] text-ink-2">系統依照收費方式和到達、離開時間計算。紀錄有誤請到日誌修改，與契約不同請到收費方式修改</p>
         </div>
       ))}
     </section>

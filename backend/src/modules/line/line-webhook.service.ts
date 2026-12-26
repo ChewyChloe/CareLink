@@ -484,7 +484,7 @@ export class LineWebhookService {
       }
       if (action === 'pickup_cash') {
         const r = await this.pickups.paidInCash(userId, params.get('child') || '', params.get('period') || '', params.get('key') || '');
-        await say(`已記下：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托已收現金，月底帳單不會重複計算`);
+        await say(`已記錄：${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))} 的延托現金收款，月底帳單不會重複計算`);
         return done('confirmed');
       }
       const r = await this.pickups.pickedUp(userId, params.get('event') || '');

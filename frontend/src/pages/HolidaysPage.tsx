@@ -115,7 +115,7 @@ export function HolidaysPage() {
               {settings.data.cities.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          {!settings.data.city && <InlineAlert tone="info">還沒選擇縣市：國定假日照常計算，颱風假選擇縣市後才會計入</InlineAlert>}
+          {!settings.data.city && <InlineAlert tone="info">還沒選擇縣市，目前只計算國定假日，選擇縣市後才會計算颱風假</InlineAlert>}
         </section>
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}

@@ -82,7 +82,7 @@ export function HandoffPage() {
    */
   const act = async (kind: 'draft' | 'task', id: string, path: string, done: string | null) => {
     const owned = kind === 'draft' ? data.drafts.some((d) => d.id === id) : data.reminders.some((r) => r.id === id);
-    if (!childId || active.current !== childId || !data.ready || !owned) { setActionError('請等候目前孩子資料載入後再操作'); return; }
+    if (!childId || active.current !== childId || !data.ready || !owned) { setActionError('孩子的資料正在載入，請稍後再試'); return; }
     setActionError(null);
     try {
       await api(path, { method: 'POST' });
@@ -100,7 +100,7 @@ export function HandoffPage() {
   };
 
   const create = async ({ itemName, quantity, dueAt }: NewReminder) => {
-    if (!childId || active.current !== childId || !data.ready) throw new Error('請等候目前孩子資料載入後再操作');
+    if (!childId || active.current !== childId || !data.ready) throw new Error('孩子的資料正在載入，請稍後再試');
     await api('/api/supply-reminders', {
       method: 'POST',
       body: { child_id: childId, item_name: itemName, quantity: quantity || undefined, due_at: new Date(dueAt).toISOString() },
@@ -112,7 +112,7 @@ export function HandoffPage() {
 
   const body = () => {
     if (!user) return <EmptyState icon="login" title="請先登入" description="登入後才能查看用品交接" />;
-    if (!childId) return <EmptyState icon="lock" title="無法查看這位孩子" description="未取得這位孩子的權限，請向家長確認邀請" />;
+    if (!childId) return <EmptyState icon="lock" title="無法查看這位孩子" description="你沒有這位孩子的權限，請向家長確認邀請" />;
     if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />;
     if (!data.ready) return <LoadingState label="載入交接中" rows={3} />;
 
@@ -178,7 +178,7 @@ export function HandoffPage() {
         {!isCaregiver && draftSection}
 
         {activeTasks.length === 0 && drafts.length === 0 && (
-          <Quiet text={isCaregiver ? '用品快用完時，按上面的「新增提醒」請家長準備' : '保母需要補用品時會列在這裡，也會用 LINE 通知你'} />
+          <Quiet text={isCaregiver ? '用品快用完時，按上方的「新增提醒」請家長準備' : '保母需要補用品時會列在這裡，也會用 LINE 通知你'} />
         )}
 
         {finished.length > 0 && (

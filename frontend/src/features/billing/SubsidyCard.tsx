@@ -66,13 +66,13 @@ export const SubsidySettings: React.FC<{ childId: string; onSaved?: () => void }
             <ChoiceChips label="第幾名子女" value={String(c.birth_order) as '1' | '2' | '3'} onChange={(v) => setC({ ...c, birth_order: Number(v) })} options={[{ value: '1', label: '第 1 個' }, { value: '2', label: '第 2 個' }, { value: '3', label: '第 3 個以上' }]} />
           </div>
           <p className="text-[16px] text-ink">照表每月補助 <span className="font-heavy">{money(table)}</span></p>
-          <label className="flex flex-col gap-1 text-[14px] text-ink-2">核定金額和表上不一樣才填寫
+          <label className="flex flex-col gap-1 text-[14px] text-ink-2">核定金額（與上方不同才需要填寫）
             <TextInput inputMode="numeric" value={c.amount === null ? '' : String(c.amount)} placeholder={`照表 ${table}`} onChange={(e) => setC({ ...c, amount: num(e.target.value) })} />
           </label>
           <label className="flex flex-col gap-1 text-[14px] text-ink-2">你的準公共契約上的每月收費上限
             <TextInput inputMode="numeric" value={c.fee_cap === null ? '' : String(c.fee_cap)} placeholder="填寫後，月費超過時會提醒你" onChange={(e) => setC({ ...c, fee_cap: num(e.target.value) })} />
           </label>
-          <p className="text-[14px] text-ink-2">金額來自{d.source.rule}，{d.source.since}。各縣市另有加碼的不在這裡，實際以核定為準</p>
+          <p className="text-[14px] text-ink-2">金額來自{d.source.rule}，{d.source.since}，不包含各縣市的加碼補助，實際以核定為準</p>
         </>
       )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}

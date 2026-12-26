@@ -172,7 +172,7 @@ describe('A: comments clear only after the server saved them', () => {
     await settleAll();
     expect(screen.getByRole('textbox')).toHaveValue('合成留言原文');
     expect(text()).toMatch(/原文已保留/);
-    expect(text()).not.toMatch(/已保存留言/);
+    expect(text()).not.toMatch(/留言已儲存/);
     document.body.innerHTML = '';
 
     setup('GUARDIAN', table);
@@ -181,11 +181,11 @@ describe('A: comments clear only after the server saved them', () => {
     fireEvent.click(screen.getByRole('button', { name: /保存留言/ }));
     await settleAll();
     expect(screen.getByRole('textbox')).toHaveValue('');
-    expect(text()).toMatch(/已保存留言/);
+    expect(text()).toMatch(/留言已儲存/);
     expect(table).toHaveLength(1);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '下一則尚未保存的文字' } });
     await settleAll();
-    expect(text()).not.toMatch(/已保存留言/);
+    expect(text()).not.toMatch(/留言已儲存/);
     document.body.innerHTML = '';
 
     setup('CAREGIVER', table);

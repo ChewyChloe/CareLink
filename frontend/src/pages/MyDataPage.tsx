@@ -71,7 +71,7 @@ export function MyDataPage() {
       <div className="flex flex-col gap-3 text-[16px] leading-7 text-ink-2">
         {pending.kind === 'withdraw' && <p>撤回後你就看不到{pending.child.alias}的紀錄，也不會再收到提醒。保母保存的紀錄不會因此刪除；要刪除，請告訴保母，或寫信到 {OPERATOR.email}</p>}
         {pending.kind === 'child' && <p>{pending.child.alias}的所有紀錄、照片、帳單和托育安排都會刪除，家長也看不到了。刪除後無法復原，需要的帳單請先另存 PDF</p>}
-        {pending.kind === 'account' && <p>你新增的寶寶會連同所有紀錄一起刪除；你看得到的其他寶寶，你就不再看得到；你傳過的訊息原文會清除。你在別人的寶寶日誌裡留下的紀錄會保留，但不再顯示是誰寫的。刪除後無法復原，之後再用 LINE 登入會是全新的帳號</p>}
+        {pending.kind === 'account' && <p>你新增的寶寶會連同所有紀錄一起刪除，你也無法再查看其他寶寶，傳送過的訊息原文會清除。你在別人的寶寶日誌裡留下的紀錄會保留，但不再顯示是誰寫的。刪除後無法復原，之後再用 LINE 登入會是全新的帳號</p>}
         {pending.kind !== 'withdraw' && (
           <label className="flex flex-col gap-1.5">
             <span>請輸入「{confirmWord}」確認</span>

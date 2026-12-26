@@ -85,7 +85,7 @@ describe('Flex Message Schema Structural Validation (flex-message.schema.spec)',
     expect(serialized).toContain('配方奶');
     expect(serialized).toContain('13:10');
     expect(serialized).toContain('開始午睡');
-    expect(serialized).toContain('還沒儲存成紀錄，確認沒問題再按確認');
+    expect(serialized).toContain('目前是草稿，內容沒問題請按確認');
   });
 
   it('should generate a valid Success Flex Bubble conforming to LINE Flex specification', () => {
