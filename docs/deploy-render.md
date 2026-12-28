@@ -155,7 +155,7 @@ LINE 迷你 App 只能在手機 LINE 裡登入，在電腦會出現「請用 LIN
 
 1. 到 modal.com 註冊並綁定付款方式，在 Usage & Billing 把 Workspace budget 設成 30 美元以內。每月有 30 美元免費額度，超過會自動扣款，所以上限一定要設。
 2. 打開 [架設筆記本](https://colab.research.google.com/github/ChewyChloe/CareLink/blob/master/docs/notebooks/deploy_modal.ipynb)，照順序按每一格。會打指令的人也可以直接 `modal deploy asr-service/modal_app.py`。
-3. 在 Render 填 `TAIGI_ASR_URL`（筆記本會印出來）和 `TAIGI_ASR_TOKEN`（Modal 的 Proxy Token，兩段用小數點接起來：`wk-….ws-…`）。
+3. 在 Render 填 `TAIGI_ASR_URL`（筆記本會印出來）和 `TAIGI_ASR_TOKEN`（Modal 的 Proxy Token，兩段用小數點接起來：`wk-….ws-…`；要在 Manage Environments 勾選 `main`，沒勾會被拒絕）。
 
 接上以後：
 
